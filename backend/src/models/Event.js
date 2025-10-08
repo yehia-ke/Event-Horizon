@@ -1,0 +1,59 @@
+import mongoose from 'mongoose';
+
+// Base Event schema
+const eventSchema = new mongoose.Schema(
+  {
+    eventType: { type: String, enum: ['workshop', 'trip', 'bazaar', 'booth', 'conference'], required: true },
+    ownerId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+    location: { type: String, required: true },
+    eventName: { type: String, required: true },
+    description: { type: String, required: true },
+    startTime: { type: Date, required: true },
+    endTime: { type: Date, required: true },
+    registrationDeadline: { type: Date, required: true }
+  },
+  { 
+    timestamps: true,
+    discriminatorKey: 'eventType' // This field will determine the child type
+  }
+);
+
+// Base Event model
+export const Event = mongoose.model('Event', eventSchema);
+
+// Child models (discriminators)
+export const Workshop = Event.discriminator('workshop', new mongoose.Schema({
+  fullAgenda: { type: String, required: true },
+  faculty: { type: String, required: true },
+  budget: { type: Number, required: true },
+  fundingSource: { type: String, required: true },
+  extraResources: { type: String },
+  capacity: { type: Number, required: true },
+  participants: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }]
+}));
+
+export const Trip = Event.discriminator('trip', new mongoose.Schema({
+  price: { type: Number, required: true },
+  capacity: { type: Number, required: true },
+  participants: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }]
+}));
+
+export const Bazaar = Event.discriminator('bazaar', new mongoose.Schema({
+  companies: [{
+    vendorParticipants: { type: mongoose.Schema.Types.ObjectId, ref: 'Vendor', required: true },
+    boothSize: { type: String, enum: ['2x2', '4x4'], required: true }
+  }]
+}));
+
+export const Booth = Event.discriminator('booth', new mongoose.Schema({
+  vendorParticipants: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Vendor', required: true }],
+  size: { type: String, enum: ['2x2', '4x4'], required: true }
+}));
+
+export const Conference = Event.discriminator('conference', new mongoose.Schema({
+  fullAgenda: { type: String, required: true },
+  websiteLink: { type: String, required: true },
+  budget: { type: Number, required: true },
+  fundingSource: { type: String, required: true },
+  extraResources: { type: String }
+}));
