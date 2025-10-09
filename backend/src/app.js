@@ -2,6 +2,10 @@ import express from 'express';
 import morgan from 'morgan';
 import cors from 'cors';
 import authRoutes from './routes/auth.js';
+import courtRoutes from './routes/court.js';
+import eventRoutes from './routes/event.js';
+import sessionRoutes from './routes/session.js';
+import userRoutes from './routes/user.js';
 
 const app = express();
 
@@ -12,6 +16,10 @@ app.use(express.json());
 app.get('/api/health', (req, res) => res.json({ ok: true }));
 
 app.use('/api/auth', authRoutes);
+app.use('/api/courts', courtRoutes);
+app.use('/api/events', eventRoutes);
+app.use('/api/sessions', sessionRoutes);
+app.use('/api/users', userRoutes);
 
 // Not found
 app.use((req, res, next) => {
