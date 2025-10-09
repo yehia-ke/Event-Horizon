@@ -1,0 +1,69 @@
+const API_BASE = (import.meta.env.VITE_API_BASE as string) || 'http://localhost:4000'
+
+type ReqOptions = RequestInit & { body?: unknown }
+
+export async function api<T = unknown>(path: string, options: ReqOptions = {}): Promise<T> {
+  const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null
+
+  const headers: Record<string, string> = {
+    'Accept': 'application/json',
+  }
+
+  if (!(options && options.headers)) headers['Content-Type'] = 'application/json'
+
+  if (token) headers['Authorization'] = `Bearer ${token}`
+
+  const init: RequestInit = {
+    ...options,
+    headers: {
+      ...headers,
+      ...(options.headers || {}),
+    },
+  }
+
+  if (options.body && typeof options.body !== 'string') {
+    init.body = JSON.stringify(options.body)
+  }
+
+  const res = await fetch(`${API_BASE}${path}`, init)
+  // debug: log request
+  try {
+    console.debug('[api] request]', init.method || 'GET', `${API_BASE}${path}`)
+  } catch (err) {
+    // ignore logging errors
+    void err
+  }
+
+  const text = await res.text()
+  let data: unknown = undefined
+  try {
+    data = text ? JSON.parse(text) : undefined
+  } catch {
+    // not json
+    data = text
+  }
+
+  // debug: log response status and body
+  try {
+    console.debug('[api] response]', res.status, data)
+  } catch (err) {
+    void err
+  }
+
+  if (!res.ok) {
+    const message = (data as unknown && (data as { message?: string }).message) || res.statusText || 'Request failed'
+    const err = new Error(String(message))
+    ;(err as unknown as { status?: number }).status = res.status
+    ;(err as unknown as { body?: unknown }).body = data
+    console.error('[api] error]', res.status, data)
+    throw err
+  }
+
+  return data as T
+}
+
+export function setToken(token: string | null) {
+  if (typeof window === 'undefined') return
+  if (token) localStorage.setItem('token', token)
+  else localStorage.removeItem('token')
+}

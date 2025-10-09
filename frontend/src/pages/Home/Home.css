@@ -1,0 +1,4 @@
+/* Minimal styles for Home to avoid missing import errors. The project uses Tailwind for layout. */
+.logo {
+  height: 40px;
+}
