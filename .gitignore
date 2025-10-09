@@ -6,7 +6,7 @@ yarn-debug.log*
 yarn-error.log*
 lerna-debug.log*
 
-# Diagnostic reports (https://nodejs.org/api/report.html)
+# Diagnostic reports
 report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
 
 # Runtime data
@@ -25,23 +25,23 @@ coverage
 # nyc test coverage
 .nyc_output
 
-# Grunt intermediate storage (https://gruntjs.com/creating-plugins#storing-task-files)
+# Grunt intermediate storage
 .grunt
 
-# Bower dependency directory (https://bower.io/)
+# Bower dependency directory
 bower_components
 
 # node-waf configuration
 .lock-wscript
 
-# Compiled binary addons (https://nodejs.org/api/addons.html)
+# Compiled binary addons
 build/Release
 
 # Dependency directories
 node_modules/
 jspm_packages/
 
-# Snowpack dependency directory (https://snowpack.dev/)
+# Snowpack dependency directory
 web_modules/
 
 # TypeScript cache
@@ -70,7 +70,7 @@ web_modules/
 .env.*
 !.env.example
 
-# parcel-bundler cache (https://parceljs.org/)
+# parcel-bundler cache
 .cache
 .parcel-cache
 
@@ -84,8 +84,6 @@ dist
 
 # Gatsby files
 .cache/
-# Comment in the public line in if your project uses Gatsby and not Next.js
-# https://nextjs.org/blog/next-9-1#public-directory-support
 # public
 
 # vuepress build output
@@ -137,3 +135,119 @@ dist
 # Vite logs files
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
+
+# --- MERN Specific Additions ---
+
+# MongoDB database dumps
+dump/
+*.mongodb
+
+# SSL certs
+*.pem
+*.crt
+*.key
+
+# React build output
+build/
+static/
+*.map
+
+# React DevTools
+.react-devtools*
+
+# Redux DevTools
+redux-devtools-extension/
+
+# Express session files
+sessions/
+express-session/
+
+# Passport.js cache
+passport/
+
+# Temporary files often from uploads
+uploads/
+tmp/
+temp/
+*.tmp
+
+# Misc editor/project files
+.idea/
+*.sublime-project
+*.sublime-workspace
+*.swp
+*.swo
+*.bak
+*.orig
+*.rej
+
+# VSCode
+.vscode/
+.history/
+
+# Mac OS
+.DS_Store
+
+# Windows
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+
+# Linux
+*~
+.cache/
+.cache/
+
+# Test & Debug output
+test-output/
+tests/output/
+jest-coverage/
+cypress/
+cypress/screenshots/
+cypress/videos/
+
+# PM2 logs and runtime
+.pm2/
+ecosystem.config.js
+
+# Docker artifacts
+docker-compose.override.yml
+docker-compose.local.yml
+docker-compose.dev.yml
+docker-compose.prod.yml
+.docker/
+Dockerfile*
+.dockerignore
+
+# Build artifacts
+*.out
+*.exe
+*.dll
+*.so
+*.dylib
+
+# Misc
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Ignore custom environment configs
+.env.development.local
+.env.test.local
+.env.production.local
+
+# Ignore GraphQL codegen artifacts
+graphql.schema.json
+graphql.schema.graphql
+
+# Ignore storybook build artifacts
+storybook-static/
+.storybook/
+
+# Ignore Prisma artifacts
+prisma/migrations/
+prisma/dev.db
+prisma/*.sqlite
+
+# Ignore Husky hooks
+.husky/_/
