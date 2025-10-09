@@ -8,6 +8,7 @@
 	border-radius: 12px;
 	box-shadow: 0 6px 18px rgba(0,0,0,0.6);
 	border: 1px solid rgba(39,30,55,0.6);
+	overflow: visible; /* allow native select dropdowns to overflow */
 }
 
 .signup-form h2 {

@@ -1,6 +1,7 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import logo from "../../assets/react.svg"; // Adjust path as needed
+import { logout } from '../../api/auth'
 
 const navLinks = [
   { label: "Home", to: "home" },
@@ -18,6 +19,14 @@ const scrollToSection = (id: string) => {
 
 const SimpleScrollNavbar: React.FC = () => {
   const navigate = useNavigate();
+  const [loggedIn, setLoggedIn] = useState(false)
+
+  useEffect(() => {
+    setLoggedIn(Boolean(localStorage.getItem('token')))
+    const onStorage = () => setLoggedIn(Boolean(localStorage.getItem('token')))
+    window.addEventListener('storage', onStorage)
+    return () => window.removeEventListener('storage', onStorage)
+  }, [])
 
   return (
     <nav
@@ -40,18 +49,31 @@ const SimpleScrollNavbar: React.FC = () => {
         ))}
       </div>
       <div className="flex items-center gap-3">
-        <button
-          onClick={() => navigate("/login")}
-          className="bg-[#271E37] text-white font-medium px-4 py-2 rounded-lg shadow hover:opacity-90 transition-opacity"
-        >
-          Login
-        </button>
-        <button
-          onClick={() => navigate("/signup")}
-          className="bg-[#111] text-white font-medium px-4 py-2 rounded-lg shadow hover:opacity-90 transition-opacity"
-        >
-          Get Started
-        </button>
+        {!loggedIn ? (
+          <>
+            <button
+              onClick={() => navigate("/login")}
+              className="bg-[#271E37] text-white font-medium px-4 py-2 rounded-lg shadow hover:opacity-90 transition-opacity"
+            >
+              Login
+            </button>
+            <button
+              onClick={() => navigate("/signup")}
+              className="bg-[#111] text-white font-medium px-4 py-2 rounded-lg shadow hover:opacity-90 transition-opacity"
+            >
+              Get Started
+            </button>
+          </>
+        ) : (
+          <>
+            <button
+              onClick={() => { logout(); setLoggedIn(false); navigate('/') }}
+              className="bg-red-600 text-white font-medium px-4 py-2 rounded-lg shadow hover:opacity-90 transition-opacity"
+            >
+              Logout
+            </button>
+          </>
+        )}
       </div>
     </nav>
   );

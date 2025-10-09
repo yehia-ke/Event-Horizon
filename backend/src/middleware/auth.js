@@ -15,4 +15,38 @@ export function requireAuth(req, res, next) {
   }
 }
 
+export async function authenticateToken(req, res, next) {
+  const authHeader = req.headers.authorization || '';
+  const [, token] = authHeader.split(' '); // "Bearer <token>"
+  if (!token) return res.status(401).json({ message: 'Missing token' });
+
+  try {
+    const payload = jwt.verify(token, process.env.JWT_SECRET);
+    
+    // Fetch user details to ensure user still exists and get current role
+    const user = await User.findById(payload.id);
+    if (!user) {
+      return res.status(401).json({ message: 'User not found' });
+    }
+
+    req.user = {
+      id: user._id,
+      email: user.email,
+      role: user.role,
+      emailVerified: user.emailVerified
+    };
+    
+    return next();
+  } catch (err) {
+    return res.status(401).json({ message: 'Invalid or expired token' });
+  }
+}
+
+export function requireAdmin(req, res, next) {
+  if (req.user.role !== 'admin') {
+    return res.status(403).json({ message: 'Admin access required' });
+  }
+  next();
+}
+
 

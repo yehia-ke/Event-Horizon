@@ -1,8 +1,12 @@
 import express from 'express';
-import { getAllUsers } from '../controllers/UserController.js';
+import { getAllUsers, createAdminUser, deleteUser, toggleUserStatus } from '../controllers/UserController.js';
+import { authenticateToken, requireAdmin } from '../middleware/auth.js';
 
 const router = express.Router();
 
-router.get('/', getAllUsers);
+router.get('/', authenticateToken, requireAdmin, getAllUsers);
+router.post('/create-admin', authenticateToken, requireAdmin, createAdminUser);
+router.delete('/:userId', authenticateToken, requireAdmin, deleteUser);
+router.patch('/:userId/toggle-status', authenticateToken, requireAdmin, toggleUserStatus);
 
 export default router;

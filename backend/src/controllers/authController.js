@@ -2,6 +2,7 @@ import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
 import Joi from 'joi';
 import { User } from '../models/User.js';
+import { SignupRequest } from '../models/SignupRequest.js';
 
 const registerSchema = Joi.object({
   role: Joi.string().valid('student','staff','professor','ta','admin','events_office','vendor').required(),
@@ -20,10 +21,62 @@ export async function register(req, res, next) {
     const { value, error } = registerSchema.validate(req.body);
     if (error) return res.status(400).json({ message: error.message });
 
+    // Server-side enforcement: specific email domain rules per role
+    const emailLower = String(value.email).toLowerCase();
+    
+    if (value.role === 'student') {
+      if (!emailLower.endsWith('@student.guc.edu.eg')) {
+        return res.status(400).json({ message: 'Student accounts must use @student.guc.edu.eg email' });
+      }
+    } else if (['staff', 'professor', 'ta'].includes(value.role)) {
+      if (!emailLower.endsWith('@guc.edu.eg')) {
+        return res.status(400).json({ message: 'Staff, Professor, and TA accounts must use @guc.edu.eg email' });
+      }
+    }
+
     const existing = await User.findOne({ email: value.email });
     if (existing) return res.status(409).json({ message: 'Email already used' });
 
+    // Check for duplicate GUC ID for roles that use it
+    if (['student', 'staff', 'professor', 'ta'].includes(value.role) && value.gucId) {
+      const existingGucId = await User.findOne({ 
+        role: { $in: ['student', 'staff', 'professor', 'ta'] },
+        gucId: value.gucId 
+      });
+      if (existingGucId) return res.status(409).json({ message: 'GUC ID already used' });
+    }
+
+    // Hash password early so we can store it on pending requests if needed
     const passwordHash = await bcrypt.hash(value.password, 10);
+
+    // If role requires admin approval, create a SignupRequest instead
+    const needsApprovalRoles = ['staff', 'professor', 'ta'];
+    if (needsApprovalRoles.includes(value.role)) {
+      // ensure no existing pending request
+      const existingReq = await SignupRequest.findOne({ email: value.email, status: 'pending' });
+      if (existingReq) return res.status(409).json({ message: 'Signup request already pending' });
+
+      // Check for duplicate GUC ID in pending signup requests
+      if (value.gucId) {
+        const existingGucIdReq = await SignupRequest.findOne({ 
+          status: 'pending',
+          'data.gucId': value.gucId 
+        });
+        if (existingGucIdReq) return res.status(409).json({ message: 'GUC ID already used in a pending request' });
+      }
+
+      const request = await SignupRequest.create({
+        role: value.role,
+        email: value.email,
+        passwordHash,
+        data: {
+          firstName: value.firstName,
+          lastName: value.lastName,
+          gucId: value.gucId
+        }
+      });
+      return res.status(202).json({ message: 'Signup request submitted and awaiting admin approval', requestId: request._id });
+    }
 
     // Build create payload depending on role so discriminators get the right fields
     const createData = {
@@ -63,6 +116,13 @@ export async function login(req, res, next) {
     const passwordValid = await bcrypt.compare(value.password, user.passwordHash);
     if (!passwordValid) return res.status(401).json({ message: 'Invalid email or password' });
 
+    // Check if user is blocked (only for roles that have status field, admin cannot be blocked)
+    if (['student', 'staff', 'professor', 'ta', 'vendor', 'events_office'].includes(user.role)) {
+      if (user.status === 'blocked') {
+        return res.status(403).json({ message: 'Your account is blocked. Please contact support.' });
+      }
+    }
+
     const token = signToken(user);
     res.json({ token, user: publicUser(user) });
   } catch (err) {
@@ -73,6 +133,64 @@ export async function login(req, res, next) {
 export async function me(req, res) {
   const user = await User.findById(req.user.id).lean();
   res.json({ user: user && publicUser(user) });
+}
+
+export async function verifyEmail(req, res, next) {
+  try {
+    const { token } = req.query
+    if (!token) return res.status(400).json({ message: 'Missing token' })
+    let payload
+    try { payload = jwt.verify(String(token), process.env.JWT_SECRET || 'dev') } catch (err) { return res.status(400).json({ message: 'Invalid or expired token' }) }
+    
+    // If token references a signupRequestId, finalize the signup flow: create
+    // the actual User document from the SignupRequest (only if approved).
+    if (payload && payload.signupRequestId) {
+      const signupReq = await SignupRequest.findById(String(payload.signupRequestId))
+      if (!signupReq) return res.status(404).json({ message: 'Signup request not found' })
+      
+      // Check if already completed
+      if (signupReq.status === 'completed') {
+        const existing = await User.findOne({ email: signupReq.email })
+        if (existing) {
+          return res.json({ ok: true, message: 'Account already verified and created successfully' })
+        }
+        // If completed but no user exists, something went wrong, allow re-creation
+      } else if (signupReq.status !== 'approved') {
+        return res.status(400).json({ message: 'Signup request not approved' })
+      }
+
+      // Create the final User document from the signup request data
+      const createData = {
+        role: signupReq.role,
+        email: signupReq.email,
+        passwordHash: signupReq.passwordHash,
+        ...signupReq.data
+      }
+      const existing = await User.findOne({ email: signupReq.email })
+      if (existing) return res.json({ ok: true, message: 'Account already verified and created successfully' })
+      
+      const user = await User.create(createData)
+      
+      // Mark the signup request as completed and set verification time
+      signupReq.status = 'completed'
+      signupReq.verifiedAt = new Date()
+      await signupReq.save()
+      
+      // Mark user's emailVerified true
+      user.emailVerified = true
+      await user.save()
+      return res.json({ ok: true, message: 'Account created successfully' })
+    }
+
+    // Otherwise the token should reference an existing user id (standard verification)
+    const id = payload && (payload.id || payload._id)
+    if (!id) return res.status(400).json({ message: 'Invalid token payload' })
+    const user = await User.findById(String(id))
+    if (!user) return res.status(404).json({ message: 'User not found' })
+    user.emailVerified = true
+    await user.save()
+    res.json({ ok: true })
+  } catch (err) { next(err) }
 }
 
 function signToken(user) {
@@ -86,6 +204,7 @@ function publicUser(u) {
   if (u.firstName) base.firstName = u.firstName;
   if (u.lastName) base.lastName = u.lastName;
   if (u.gucId) base.gucId = u.gucId;
+  if (u.status) base.status = u.status;
   if (u.adminName) base.adminName = u.adminName;
   if (u.eventName) base.eventName = u.eventName;
   if (u.companyName) base.companyName = u.companyName;

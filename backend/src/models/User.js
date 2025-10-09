@@ -6,6 +6,7 @@ const userSchema = new mongoose.Schema(
   {
     role: { type: String, enum: ['student', 'staff', 'professor', 'ta', 'admin', 'events_office', 'vendor'], required: true },
     email: { type: String, required: true, unique: true, lowercase: true },
+      emailVerified: { type: Boolean, default: false },
     passwordHash: { type: String, required: true }
   },
   { 
@@ -25,29 +26,39 @@ export const User = mongoose.model('User', userSchema);
 export const Student = User.discriminator('student', new mongoose.Schema({
   firstName: { type: String, required: true },
   lastName: { type: String, required: true },
-  gucId: { type: String, required: true },
+  gucId: { type: String, required: true, index: true },
   registeredEvents: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Event' }]
+}, { toJSON: { virtuals: true } }).add({
+  status: { type: String, enum: ['active', 'blocked'], default: 'active' }
 }));
+
+// Add status to non-admin users: active | blocked
 
 export const Staff = User.discriminator('staff', new mongoose.Schema({
   firstName: { type: String, required: true },
   lastName: { type: String, required: true },
-  gucId: { type: String, required: true },
+  gucId: { type: String, required: true, index: true },
   registeredEvents: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Event' }]
+}, { toJSON: { virtuals: true } }).add({
+  status: { type: String, enum: ['active', 'blocked'], default: 'active' }
 }));
 
 export const Professor = User.discriminator('professor', new mongoose.Schema({
   firstName: { type: String, required: true },
   lastName: { type: String, required: true },
-  gucId: { type: String, required: true },
+  gucId: { type: String, required: true, index: true },
   registeredEvents: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Event' }]
+}, { toJSON: { virtuals: true } }).add({
+  status: { type: String, enum: ['active', 'blocked'], default: 'active' }
 }));
 
 export const TA = User.discriminator('ta', new mongoose.Schema({
   firstName: { type: String, required: true },
   lastName: { type: String, required: true },
-  gucId: { type: String, required: true },
+  gucId: { type: String, required: true, index: true },
   registeredEvents: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Event' }]
+}, { toJSON: { virtuals: true } }).add({
+  status: { type: String, enum: ['active', 'blocked'], default: 'active' }
 }));
 
 export const Admin = User.discriminator('admin', new mongoose.Schema({
@@ -56,10 +67,14 @@ export const Admin = User.discriminator('admin', new mongoose.Schema({
 
 export const EventsOffice = User.discriminator('events_office', new mongoose.Schema({
   eventName: { type: String, required: true }
+}, { toJSON: { virtuals: true } }).add({
+  status: { type: String, enum: ['active', 'blocked'], default: 'active' }
 }));
 
 export const Vendor = User.discriminator('vendor', new mongoose.Schema({
   companyName: { type: String, required: true },
   firstName: { type: String, required: true },
   lastName: { type: String, required: true }
+}, { toJSON: { virtuals: true } }).add({
+  status: { type: String, enum: ['active', 'blocked'], default: 'active' }
 }));
