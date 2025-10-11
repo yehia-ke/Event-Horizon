@@ -7,6 +7,7 @@ import Login from '../pages/Login/Login'
 import Signup from '../pages/Signup/Signup'
 import VerifyEmail from '../pages/VerifyEmail/VerifyEmail'
 import AdminDashboard from '../pages/Admin/Dashboard'
+import EventAdmin from '../pages/Admin/EventAdmin'
 import StudentHome from '../pages/Student/StudentHome'
 import StaffHome from '../pages/Staff/StaffHome'
 import ProfessorHome from '../pages/Professor/ProfessorHome'
@@ -33,6 +34,7 @@ const AppRoutes: React.FC = () => {
       <Route path="/unauthorized" element={<Unauthorized />} />
       
       {/* Protected Role-based Routes */}
+      <Route path="/admin/events" element={<RequireAdmin><EventAdmin /></RequireAdmin>} />
       <Route path="/admin" element={<RequireAdmin><AdminDashboard /></RequireAdmin>} />
       <Route path="/student" element={<ProtectedRoute allowedRoles={['student']}><StudentHome /></ProtectedRoute>} />
       <Route path="/staff" element={<ProtectedRoute allowedRoles={['staff']}><StaffHome /></ProtectedRoute>} />
