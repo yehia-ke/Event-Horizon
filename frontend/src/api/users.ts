@@ -1,5 +1,17 @@
 import { api } from './client'
 
+export interface User {
+  _id: string
+  name: string
+  email: string
+  role: string
+}
+
+export async function getUserById(userId: string): Promise<User> {
+  const response = await api<User>(`/api/users/${userId}`)
+  return response
+}
+
 export async function getAllUsers() {
   return api('/api/users', {
     method: 'GET',

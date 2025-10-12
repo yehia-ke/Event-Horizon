@@ -12,7 +12,7 @@ import debugRoutes from './routes/debug.js';
 const app = express();
 
 app.use(morgan('dev'));
-app.use(cors({ origin: 'http://localhost:5000', credentials: false }));
+app.use(cors());
 app.use(express.json());
 
 app.get('/api/health', (req, res) => res.json({ ok: true }));

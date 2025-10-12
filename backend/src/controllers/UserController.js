@@ -1,3 +1,14 @@
+// Get user by ID
+export async function getUserById(req, res, next) {
+  try {
+    const { userId } = req.params;
+    const user = await User.findById(userId).lean();
+    if (!user) return res.status(404).json({ message: 'User not found' });
+    res.json(user);
+  } catch (err) {
+    next(err);
+  }
+}
 import Joi from 'joi';
 import bcrypt from 'bcryptjs';
 import { User, Admin, EventsOffice } from '../models/User.js';
