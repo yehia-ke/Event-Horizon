@@ -16,9 +16,9 @@ export async function getAllCourts(req, res, next) {
   }
 }
 
-// New function to get available courts by type, date, and optional time
+// New function to get available courts by courtType, date, and optional time
 const getAvailableCourtsSchema = Joi.object({
-  type: Joi.string().required(),
+  courtType: Joi.string().required(), // change from type to courtType
   date: Joi.date().iso().required(),
   time: Joi.string().optional() // e.g., "14:00"
 });
@@ -28,10 +28,10 @@ export async function getAvailableCourts(req, res, next) {
     const { value, error } = getAvailableCourtsSchema.validate(req.query);
     if (error) return res.status(400).json({ message: error.message });
 
-    const { type, date, time } = value;
+    const { courtType, date, time } = value;
 
-    // Find courts of the requested type
-    const courts = await Court.find({ type }).lean();
+    // Find courts of the requested courtType
+    const courts = await Court.find({ courtType }).lean();
 
     // Find sessions/bookings for these courts on the requested date (and time if provided)
     let sessionQuery = {

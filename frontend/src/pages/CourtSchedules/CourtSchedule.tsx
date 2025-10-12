@@ -19,7 +19,7 @@ export default function CourtSchedule() {
   // Fetch available courts
   function fetchAvailableCourts(e: React.FormEvent) {
     e.preventDefault();
-    CourtService.getAvailableCourts({ type, date, time: time || undefined })
+    CourtService.getAvailableCourts({ courtType: type, date, time: time || undefined })
       .then(setAvailableCourts)
       .catch(() => setAvailableCourts([]));
   }
@@ -35,10 +35,32 @@ export default function CourtSchedule() {
           <ul className="text-gray-300">
             {courts.length === 0 && <li>No courts found.</li>}
             {courts.map((court) => (
-              <li key={court._id}>
-                <span className="font-bold">{court.name}</span> ({court.type})
-              </li>
-            ))}
+          <li key={court._id} className="mb-4">
+            <div className="font-bold text-[#a78bfa] capitalize">
+              {court.courtType} Court
+            </div>
+            <div className="text-gray-300 text-sm">
+              Available Slots:
+              {court.availableSlots && court.availableSlots.length > 0 ? (
+                <ul className="ml-4 list-disc">
+                  {court.availableSlots.map((slot, idx) => (
+                    <li key={idx}>
+                      {new Date(slot).toLocaleString(undefined, {
+                        weekday: "short",
+                        hour: "2-digit",
+                        minute: "2-digit",
+                        day: "numeric",
+                        month: "short"
+                      })}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <span> None</span>
+              )}
+            </div>
+          </li>
+        ))}
           </ul>
         </div>
 
@@ -76,13 +98,50 @@ export default function CourtSchedule() {
             </button>
           </form>
           <ul className="text-gray-300">
-            {availableCourts.length === 0 && <li>No available courts found.</li>}
-            {availableCourts.map((court) => (
-              <li key={court._id}>
-                <span className="font-bold">{court.name}</span> ({court.type})
-              </li>
-            ))}
-          </ul>
+          {availableCourts.length === 0 && <li>No available courts found.</li>}
+          {availableCourts.map((court) => (
+            <li key={court._id} className="mb-4">
+              <span className="font-bold text-[#a78bfa]">{court.courtType}</span>
+              <br />
+              {court.availableSlots && court.availableSlots.length > 0 ? (
+                <>
+                  <small className="text-green-400">
+                    Available slots: {court.availableSlots.length}
+                  </small>
+                  <ul className="ml-4 mt-1 list-disc text-sm text-gray-400">
+                    {court.availableSlots.map((slot: any, index: number) => {
+                      if (typeof slot === "string") {
+                        // slot is a simple datetime string
+                        return (
+                          <li key={index}>
+                            {new Date(slot).toLocaleString(undefined, {
+                              hour: "2-digit",
+                              minute: "2-digit",
+                              weekday: "short",
+                              day: "numeric",
+                              month: "short",
+                            })}
+                          </li>
+                        );
+                      } else {
+                        // slot is an object { startTime, endTime }
+                        return (
+                          <li key={index}>
+                            {slot.startTime && slot.endTime
+                              ? `${slot.startTime} - ${slot.endTime}`
+                              : slot.time || "Time not specified"}
+                          </li>
+                        );
+                      }
+                    })}
+                  </ul>
+                </>
+              ) : (
+                <small className="text-red-400">No available slots listed.</small>
+              )}
+            </li>
+          ))}
+        </ul>
         </div>
       </div>
     </div>

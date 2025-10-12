@@ -2,8 +2,8 @@ import { api } from './client';
 
 export interface CourtType {
   _id: string;
-  name: string;
-  type: string;
+  courtType: string;
+  availableSlots: string[];
   // Add other fields as needed
 }
 
@@ -21,7 +21,7 @@ class CourtService {
   async getAllCourts() {
     try {
       // GET /courts
-      const response = await api<CourtResponse>('/courts');
+      const response = await api<CourtResponse>('/api/courts');
       return response.courts;
     } catch (error) {
       console.error("Failed to get courts:", error);
@@ -33,7 +33,7 @@ class CourtService {
   async getCourtById(id: string) {
     try {
       // GET /courts/:id
-      const response = await api<SingleCourtResponse>(`/courts/${id}`);
+      const response = await api<SingleCourtResponse>(`/api/courts/${id}`);
       return response.court;
     } catch (error) {
       console.error("Failed to get court:", error);
@@ -41,12 +41,12 @@ class CourtService {
     }
   }
 
-  // Get available courts by type, date, and optional time
-  async getAvailableCourts(params: { type: string; date: string; time?: string }) {
+  // Get available courts by courtType, date, and optional time
+  async getAvailableCourts(params: { courtType: string; date: string; time?: string }) {
     try {
       // Build query string for GET request
       const query = new URLSearchParams(params as Record<string, string>).toString();
-      const response = await api<CourtResponse>(`/courts/available?${query}`);
+      const response = await api<CourtResponse>(`/api/courts/available?${query}`);
       return response.courts;
     } catch (error) {
       console.error("Failed to get available courts:", error);
