@@ -29,7 +29,13 @@ export default function StudentHome() {
             This is your student dashboard. Here you can view and register for events, 
             manage your registrations, and access student-specific features.
           </p>
-
+          <button 
+            onClick={() => navigate("/gym-schedule")} 
+            className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg mb-6 transition-colors duration-200 font-medium"
+          >
+            View Gym Schedule
+          </button>
+          
           <button
             onClick = {() => navigate('/court-schedules')} // to redirect student to court schedules page
             className="bg-[#a78bfa] hover:bg-[#8b5cf6] text-white px-6 py-3 rounded-lg transition-all duration-200 font-medium"

@@ -23,6 +23,7 @@ import RequireAdmin from '../components/RequireAdmin/RequireAdmin'
 import ProtectedRoute from '../components/ProtectedRoute/ProtectedRoute'
 import AuthGuard from '../components/AuthGuard/AuthGuard'
 import RoleBasedRedirect from '../components/RoleBasedRedirect/RoleBasedRedirect'
+import GymSchedule from '../pages/GymSchedule/GymSchedule'
 
 const AppRoutes: React.FC = () => {
   return (
@@ -43,6 +44,7 @@ const AppRoutes: React.FC = () => {
       <Route path="/events-office" element={<ProtectedRoute allowedRoles={['events_office']}><EventsOfficeHome /></ProtectedRoute>} />
       <Route path="/vendor" element={<ProtectedRoute allowedRoles={['vendor']}><VendorHome /></ProtectedRoute>} />
       <Route path="/court-schedules" element={<ProtectedRoute allowedRoles={['student']}><CourtSchedule /></ProtectedRoute>} />
+      <Route path="/gym-schedule" element={<ProtectedRoute allowedRoles={['student','staff','ta','professor','events_office']}><GymSchedule /></ProtectedRoute>}></Route>
 
       <Route path="*" element={<NotFound />} />
     </Routes>
