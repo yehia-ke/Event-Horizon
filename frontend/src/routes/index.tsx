@@ -15,6 +15,7 @@ import EventsOfficeHome from '../pages/EventsOffice/EventsOfficeHome'
 import VendorHome from '../pages/Vendor/VendorHome'
 import Unauthorized from '../pages/Unauthorized/Unauthorized'
 import NotFound from '../pages/NotFound/NotFound'
+import WorkshopCreate from '../pages/Workshop/WorkshopCreate.tsx'
 
 // Components
 import RequireAdmin from '../components/RequireAdmin/RequireAdmin'
@@ -40,7 +41,7 @@ const AppRoutes: React.FC = () => {
       <Route path="/ta" element={<ProtectedRoute allowedRoles={['ta']}><TAHome /></ProtectedRoute>} />
       <Route path="/events-office" element={<ProtectedRoute allowedRoles={['events_office']}><EventsOfficeHome /></ProtectedRoute>} />
       <Route path="/vendor" element={<ProtectedRoute allowedRoles={['vendor']}><VendorHome /></ProtectedRoute>} />
-      
+      <Route path="/workshops/create" element={<ProtectedRoute allowedRoles={['professor']}><WorkshopCreate /></ProtectedRoute>} />
       <Route path="*" element={<NotFound />} />
     </Routes>
   )
