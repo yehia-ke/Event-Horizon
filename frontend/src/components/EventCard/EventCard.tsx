@@ -6,9 +6,11 @@ import { formatDate } from '../../utils/date'
 
 interface EventCardProps {
   event: Event
+  onParticipantsUpdate?: (eventId: string, userId: string, isRegistering: boolean) => void
+  onEventUpdate?: () => void
 }
 
-export default function EventCard({ event }: EventCardProps) {
+export default function EventCard({ event, onParticipantsUpdate, onEventUpdate }: EventCardProps) {
   const [organizer, setOrganizer] = useState<User | null>(null)
   const [isRegistering, setIsRegistering] = useState(false)
   const [isUnregistering, setIsUnregistering] = useState(false)
@@ -57,21 +59,44 @@ export default function EventCard({ event }: EventCardProps) {
   const currentUserId = getCurrentUserId()
   // Some event types may not have participants
   const participants = Array.isArray((event as any).participants) ? (event as any).participants : []
-  // Track participants in local state for instant UI update
-  const [localParticipants, setLocalParticipants] = useState(participants)
-  useEffect(() => { setLocalParticipants(participants) }, [participants])
-  const isRegistered = currentUserId && localParticipants.some(
+  const isRegistered = currentUserId && participants.some(
     (id: any) => typeof id === 'string' ? id === currentUserId : id?._id === currentUserId
   )
 
   const handleRegister = async () => {
+    if (!currentUserId) return
+    
     setIsRegistering(true)
     setRegistrationError(null)
+    setRegistrationSuccess(false)
+    
+    // Store original state for rollback
+    const wasRegistered = isRegistered
+    
     try {
+      // 1. OPTIMISTIC UPDATE - Update parent state immediately
+      if (onParticipantsUpdate) {
+        onParticipantsUpdate(event._id, currentUserId, true)
+      }
+      
+      // 2. API CALL - Update database
       await registerForEvent(event._id)
+      
+      // 3. SUCCESS - Show confirmation
       setRegistrationSuccess(true)
-      setLocalParticipants([...localParticipants, currentUserId])
+      
+      // 4. BACKGROUND SYNC - Refresh data after delay if needed
+      setTimeout(() => {
+        if (onEventUpdate) {
+          onEventUpdate()
+        }
+      }, 3000) // Refresh after 3 seconds to ensure consistency
+      
     } catch (error) {
+      // 5. REVERT ON ERROR - Rollback optimistic update
+      if (onParticipantsUpdate && !wasRegistered) {
+        onParticipantsUpdate(event._id, currentUserId, false)
+      }
       setRegistrationError(error instanceof Error ? error.message : 'Failed to register for event')
     } finally {
       setIsRegistering(false)
@@ -79,15 +104,36 @@ export default function EventCard({ event }: EventCardProps) {
   }
 
   const handleUnregister = async () => {
+    if (!currentUserId) return
+    
     setIsUnregistering(true)
     setRegistrationError(null)
+    setRegistrationSuccess(false)
+    
+    // Store original state for rollback
+    const wasRegistered = isRegistered
+    
     try {
+      // 1. OPTIMISTIC UPDATE - Update parent state immediately
+      if (onParticipantsUpdate) {
+        onParticipantsUpdate(event._id, currentUserId, false)
+      }
+      
+      // 2. API CALL - Update database
       await unregisterForEvent(event._id)
-      setRegistrationSuccess(false)
-      setLocalParticipants(localParticipants.filter(
-        (id: any) => (typeof id === 'string' ? id !== currentUserId : id?._id !== currentUserId)
-      ))
+      
+      // 3. BACKGROUND SYNC - Refresh data after delay if needed
+      setTimeout(() => {
+        if (onEventUpdate) {
+          onEventUpdate()
+        }
+      }, 3000) // Refresh after 3 seconds to ensure consistency
+      
     } catch (error) {
+      // 4. REVERT ON ERROR - Rollback optimistic update
+      if (onParticipantsUpdate && wasRegistered) {
+        onParticipantsUpdate(event._id, currentUserId, true)
+      }
       setRegistrationError(error instanceof Error ? error.message : 'Failed to unregister for event')
     } finally {
       setIsUnregistering(false)

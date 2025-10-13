@@ -11,24 +11,28 @@ export default function Events() {
   const [error, setError] = useState<string | null>(null)
   const [search, setSearch] = useState('')
   const [showOnlyMine, setShowOnlyMine] = useState(false)
+  const [refreshTrigger, setRefreshTrigger] = useState(0)
+
+  // Fetch events from MongoDB
+  const fetchEventsFromDB = async () => {
+    try {
+      setLoading(true)
+      const fetchedEvents = await getAllEvents()
+      // Sort events by start time, upcoming first
+      fetchedEvents.sort((a, b) => new Date(a.startTime).getTime() - new Date(b.startTime).getTime())
+      setEvents(fetchedEvents)
+      setError(null)
+    } catch (err) {
+      setError('Failed to load events. Please try again later.')
+      console.error('Error fetching events:', err)
+    } finally {
+      setLoading(false)
+    }
+  }
 
   useEffect(() => {
-    const fetchEvents = async () => {
-      try {
-        const fetchedEvents = await getAllEvents()
-        // Sort events by start time, upcoming first
-        fetchedEvents.sort((a, b) => new Date(a.startTime).getTime() - new Date(b.startTime).getTime())
-        setEvents(fetchedEvents)
-      } catch (err) {
-        setError('Failed to load events. Please try again later.')
-        console.error('Error fetching events:', err)
-      } finally {
-        setLoading(false)
-      }
-    }
-
-    fetchEvents()
-  }, [])
+    fetchEventsFromDB()
+  }, [refreshTrigger])
 
   function getCurrentUserId() {
     const token = localStorage.getItem('token')
@@ -52,7 +56,48 @@ export default function Events() {
     return user.name || user.email || 'Unknown'
   }
 
-  // Filter events by search and registration
+  // Update local events state when EventCard modifies participants
+  const updateEventParticipants = (eventId: string, userId: string, isRegistering: boolean) => {
+    setEvents(prevEvents =>
+      prevEvents.map(event => {
+        if (event._id === eventId) {
+          const currentParticipants = Array.isArray((event as any).participants)
+            ? [...(event as any).participants]
+            : []
+
+          if (isRegistering) {
+            // Add user to participants if not already there
+            if (!currentParticipants.some((id: any) =>
+              typeof id === 'string' ? id === userId : id?._id === userId
+            )) {
+              currentParticipants.push(userId)
+            }
+          } else {
+            // Remove user from participants
+            return {
+              ...event,
+              participants: currentParticipants.filter((id: any) =>
+                typeof id === 'string' ? id !== userId : id?._id !== userId
+              )
+            }
+          }
+
+          return {
+            ...event,
+            participants: currentParticipants
+          }
+        }
+        return event
+      })
+    )
+  }
+
+  // Refresh function to force re-fetch from MongoDB
+  const refreshEvents = () => {
+    setRefreshTrigger(prev => prev + 1)
+  }
+
+  // ALWAYS use the current events state for filtering
   const filteredEvents = events.filter(event => {
     const eventName = event.eventName?.toLowerCase() || ''
     const eventType = event.eventType?.toLowerCase() || ''
@@ -64,7 +109,8 @@ export default function Events() {
     const matchesSearch = eventName.includes(q) || eventType.includes(q) || organizerName.includes(q)
     if (!matchesSearch) return false
     if (!showOnlyMine) return true
-    // Only show events where user is a participant
+
+    // Use CURRENT participants data (local state)
     const participants = Array.isArray((event as any).participants) ? (event as any).participants : []
     return currentUserId && participants.some(
       (id: any) => typeof id === 'string' ? id === currentUserId : id?._id === currentUserId
@@ -86,10 +132,10 @@ export default function Events() {
             onClick={() => navigate('/student')}
             className="bg-[#271E37] hover:bg-[#332447] text-white px-6 py-2.5 rounded-lg transition-all duration-200 font-medium flex items-center gap-2 group"
           >
-            <svg 
-              className="w-5 h-5 transform transition-transform group-hover:-translate-x-1" 
-              fill="none" 
-              stroke="currentColor" 
+            <svg
+              className="w-5 h-5 transform transition-transform group-hover:-translate-x-1"
+              fill="none"
+              stroke="currentColor"
               viewBox="0 0 24 24"
             >
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
@@ -97,7 +143,8 @@ export default function Events() {
             Back to Dashboard
           </button>
         </div>
-        <div className="mb-8 flex items-center gap-3">
+
+        <div className="mb-8 flex items-center gap-3 flex-wrap">
           <input
             type="text"
             value={search}
@@ -107,9 +154,20 @@ export default function Events() {
           />
           <button
             onClick={() => setShowOnlyMine(v => !v)}
-            className={`ml-2 px-4 py-2 rounded-lg font-medium transition-all duration-200 border border-[#a78bfa] ${showOnlyMine ? 'bg-[#a78bfa] text-white' : 'bg-[#1a1629] text-[#a78bfa]'}`}
+            className={`px-4 py-2 rounded-lg font-medium transition-all duration-200 border border-[#a78bfa] ${showOnlyMine ? 'bg-[#a78bfa] text-white' : 'bg-[#1a1629] text-[#a78bfa]'}`}
           >
             {showOnlyMine ? 'Show All Events' : 'Show Only My Registered Events'}
+          </button>
+
+          {/* Manual refresh button */}
+          <button
+            onClick={refreshEvents}
+            className="px-4 py-2 rounded-lg font-medium bg-[#1a1629] text-[#a78bfa] border border-[#a78bfa] hover:bg-[#a78bfa] hover:text-white transition-all duration-200 flex items-center gap-2"
+          >
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+            Refresh Events
           </button>
         </div>
 
@@ -148,7 +206,12 @@ export default function Events() {
               ) : (
                 <div className="space-y-6">
                   {upcomingEvents.map(event => (
-                    <EventCard key={event._id} event={event} />
+                    <EventCard
+                      key={event._id}
+                      event={event}
+                      onParticipantsUpdate={updateEventParticipants}
+                      onEventUpdate={refreshEvents}
+                    />
                   ))}
                 </div>
               )}
@@ -175,7 +238,12 @@ export default function Events() {
               ) : (
                 <div className="space-y-6">
                   {pastEvents.map(event => (
-                    <EventCard key={event._id} event={event} />
+                    <EventCard
+                      key={event._id}
+                      event={event}
+                      onParticipantsUpdate={updateEventParticipants}
+                      onEventUpdate={refreshEvents}
+                    />
                   ))}
                 </div>
               )}
