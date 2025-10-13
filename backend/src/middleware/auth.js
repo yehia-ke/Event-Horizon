@@ -49,4 +49,18 @@ export function requireAdmin(req, res, next) {
   next();
 }
 
+export function requireEventsOffice(req, res, next) {
+  if (req.user.role !== 'events_office') {
+    return res.status(403).json({ message: 'Events Office access required' });
+  }
+  next();
+}
+
+export function requireAdminOrEventsOffice(req, res, next) {
+  if (req.user.role !== 'admin' && req.user.role !== 'events_office') {
+    return res.status(403).json({ message: 'Admin or Events Office access required' });
+  }
+  next();
+}
+
 
