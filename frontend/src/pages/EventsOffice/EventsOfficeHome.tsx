@@ -9,9 +9,14 @@ export default function EventsOfficeHome() {
     navigate('/login')
   }
 
+  function handleCreateBazaar() {
+    navigate('/bazaars/new')
+  }
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-[#271E37] to-[#1a1629] p-6">
       <div className="max-w-7xl mx-auto">
+        {/* Header */}
         <div className="flex justify-between items-center mb-8">
           <h1 className="text-3xl font-bold text-[#a78bfa]">Events Office Dashboard</h1>
           <button
@@ -21,13 +26,22 @@ export default function EventsOfficeHome() {
             Logout
           </button>
         </div>
-        
+
+        {/* Main Content */}
         <div className="bg-[#1a1629] bg-opacity-95 rounded-xl shadow-xl p-6 border border-[#271E37]">
           <h2 className="text-2xl font-semibold text-[#a78bfa] mb-6">Welcome, Events Office!</h2>
-          <p className="text-gray-300">
+          <p className="text-gray-300 mb-6">
             This is your events office dashboard. Here you can create and manage events, 
             view registrations, and access event management features.
           </p>
+
+          {/* Create Bazaar Button */}
+          <button
+            onClick={handleCreateBazaar}
+            className="bg-[#a78bfa] hover:bg-[#8b5cf6] text-white px-6 py-3 rounded-lg transition-colors duration-200 font-medium"
+          >
+            ➕ Create Bazaar
+          </button>
         </div>
       </div>
     </div>

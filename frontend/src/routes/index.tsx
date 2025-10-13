@@ -15,6 +15,10 @@ import EventsOfficeHome from '../pages/EventsOffice/EventsOfficeHome'
 import VendorHome from '../pages/Vendor/VendorHome'
 import Unauthorized from '../pages/Unauthorized/Unauthorized'
 import NotFound from '../pages/NotFound/NotFound'
+import CreateBazaar from '../pages/Bazaar/CreateBazaar';
+
+
+
 
 // Components
 import RequireAdmin from '../components/RequireAdmin/RequireAdmin'
@@ -31,6 +35,8 @@ const AppRoutes: React.FC = () => {
       <Route path="/verify-email" element={<VerifyEmail />} />
       <Route path="/dashboard" element={<RoleBasedRedirect />} />
       <Route path="/unauthorized" element={<Unauthorized />} />
+      <Route path="/bazaars/new" element={<CreateBazaar />} />
+
       
       {/* Protected Role-based Routes */}
       <Route path="/admin" element={<RequireAdmin><AdminDashboard /></RequireAdmin>} />
