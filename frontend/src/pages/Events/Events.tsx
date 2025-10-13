@@ -13,6 +13,40 @@ export default function Events() {
   const [showOnlyMine, setShowOnlyMine] = useState(false)
   const [refreshTrigger, setRefreshTrigger] = useState(0)
 
+  // Get current user info from JWT
+  function getCurrentUserInfo() {
+    const token = localStorage.getItem('token')
+    if (!token) return null
+    try {
+      const payload = JSON.parse(atob(token.split('.')[1]))
+      return {
+        id: payload.id || payload._id || null,
+        userType: payload.userType || null
+      }
+    } catch {
+      return null
+    }
+  }
+
+  const currentUserInfo = getCurrentUserInfo()
+  const currentUserType = currentUserInfo?.userType
+
+  // Get dashboard path based on user type
+  function getDashboardPath(userType: string | null): string {
+    switch (userType) {
+      case 'student': return '/student'
+      case 'staff': return '/staff'
+      case 'professor': return '/professor'
+      case 'ta': return '/ta'
+      case 'events_office': return '/events-office'
+      case 'admin': return '/admin'
+      case 'vendor': return '/vendor'
+      default: return '/dashboard'
+    }
+  }
+
+  const dashboardPath = getDashboardPath(currentUserType)
+
   // Fetch events from MongoDB
   const fetchEventsFromDB = async () => {
     try {
@@ -58,16 +92,16 @@ export default function Events() {
 
   // Update local events state when EventCard modifies participants
   const updateEventParticipants = (eventId: string, userId: string, isRegistering: boolean) => {
-    setEvents(prevEvents =>
+    setEvents(prevEvents => 
       prevEvents.map(event => {
         if (event._id === eventId) {
-          const currentParticipants = Array.isArray((event as any).participants)
-            ? [...(event as any).participants]
+          const currentParticipants = Array.isArray((event as any).participants) 
+            ? [...(event as any).participants] 
             : []
-
+          
           if (isRegistering) {
             // Add user to participants if not already there
-            if (!currentParticipants.some((id: any) =>
+            if (!currentParticipants.some((id: any) => 
               typeof id === 'string' ? id === userId : id?._id === userId
             )) {
               currentParticipants.push(userId)
@@ -76,12 +110,12 @@ export default function Events() {
             // Remove user from participants
             return {
               ...event,
-              participants: currentParticipants.filter((id: any) =>
+              participants: currentParticipants.filter((id: any) => 
                 typeof id === 'string' ? id !== userId : id?._id !== userId
               )
             }
           }
-
+          
           return {
             ...event,
             participants: currentParticipants
@@ -109,7 +143,7 @@ export default function Events() {
     const matchesSearch = eventName.includes(q) || eventType.includes(q) || organizerName.includes(q)
     if (!matchesSearch) return false
     if (!showOnlyMine) return true
-
+    
     // Use CURRENT participants data (local state)
     const participants = Array.isArray((event as any).participants) ? (event as any).participants : []
     return currentUserId && participants.some(
@@ -129,13 +163,13 @@ export default function Events() {
             <p className="text-gray-400">Discover and join upcoming events at your university</p>
           </div>
           <button
-            onClick={() => navigate('/student')}
+            onClick={() => navigate(dashboardPath)}
             className="bg-[#271E37] hover:bg-[#332447] text-white px-6 py-2.5 rounded-lg transition-all duration-200 font-medium flex items-center gap-2 group"
           >
-            <svg
-              className="w-5 h-5 transform transition-transform group-hover:-translate-x-1"
-              fill="none"
-              stroke="currentColor"
+            <svg 
+              className="w-5 h-5 transform transition-transform group-hover:-translate-x-1" 
+              fill="none" 
+              stroke="currentColor" 
               viewBox="0 0 24 24"
             >
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
@@ -143,7 +177,7 @@ export default function Events() {
             Back to Dashboard
           </button>
         </div>
-
+        
         <div className="mb-8 flex items-center gap-3 flex-wrap">
           <input
             type="text"
@@ -158,7 +192,7 @@ export default function Events() {
           >
             {showOnlyMine ? 'Show All Events' : 'Show Only My Registered Events'}
           </button>
-
+          
           {/* Manual refresh button */}
           <button
             onClick={refreshEvents}
@@ -206,9 +240,9 @@ export default function Events() {
               ) : (
                 <div className="space-y-6">
                   {upcomingEvents.map(event => (
-                    <EventCard
-                      key={event._id}
-                      event={event}
+                    <EventCard 
+                      key={event._id} 
+                      event={event} 
                       onParticipantsUpdate={updateEventParticipants}
                       onEventUpdate={refreshEvents}
                     />
@@ -238,9 +272,9 @@ export default function Events() {
               ) : (
                 <div className="space-y-6">
                   {pastEvents.map(event => (
-                    <EventCard
-                      key={event._id}
-                      event={event}
+                    <EventCard 
+                      key={event._id} 
+                      event={event} 
                       onParticipantsUpdate={updateEventParticipants}
                       onEventUpdate={refreshEvents}
                     />

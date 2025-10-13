@@ -31,18 +31,28 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate }
     fetchOrganizer()
   }, [event.ownerId])
 
-  // Get current user ID from JWT in localStorage
-  function getCurrentUserId() {
+  // Get current user info from JWT in localStorage
+  function getCurrentUserInfo() {
     const token = localStorage.getItem('token')
     if (!token) return null
     try {
-      // JWT: header.payload.signature
       const payload = JSON.parse(atob(token.split('.')[1]))
-      return payload.id || payload._id || null
+      return {
+        id: payload.id || payload._id || null,
+        userType: payload.userType || null
+      }
     } catch {
       return null
     }
   }
+
+  const currentUserInfo = getCurrentUserInfo()
+  const currentUserId = currentUserInfo?.id
+  const currentUserType = currentUserInfo?.userType
+
+  // Allowed user types who can register for events
+  const allowedUserTypes = ['Student', 'Staff', 'TA', 'Professor']
+  const canRegister = currentUserType && allowedUserTypes.includes(currentUserType)
 
   // Helper to get display name for any user type
   function getDisplayName(user: User | null): string {
@@ -56,7 +66,6 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate }
     return 'Unknown'
   }
 
-  const currentUserId = getCurrentUserId()
   // Some event types may not have participants
   const participants = Array.isArray((event as any).participants) ? (event as any).participants : []
   const isRegistered = currentUserId && participants.some(
@@ -64,7 +73,7 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate }
   )
 
   const handleRegister = async () => {
-    if (!currentUserId) return
+    if (!currentUserId || !canRegister) return
     
     setIsRegistering(true)
     setRegistrationError(null)
@@ -104,7 +113,7 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate }
   }
 
   const handleUnregister = async () => {
-    if (!currentUserId) return
+    if (!currentUserId || !canRegister) return
     
     setIsUnregistering(true)
     setRegistrationError(null)
@@ -325,30 +334,36 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate }
                   Registered Successfully
                 </div>
               ) : isRegistered ? (
-                <button
-                  onClick={handleUnregister}
-                  disabled={isUnregistering}
-                  className={`px-6 py-2 rounded-lg font-medium transition-all duration-200 flex items-center gap-2
-                    ${isUnregistering
-                      ? 'bg-red-500/20 text-red-300 cursor-not-allowed'
-                      : 'bg-red-600 hover:bg-red-700 text-white'
-                    }`}
-                >
-                  {isUnregistering ? (
-                    <>
-                      <div className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin"></div>
-                      Unregistering...
-                    </>
-                  ) : (
-                    <>
-                      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                      </svg>
-                      Unregister
-                    </>
-                  )}
-                </button>
-              ) : (
+                canRegister ? (
+                  <button
+                    onClick={handleUnregister}
+                    disabled={isUnregistering}
+                    className={`px-6 py-2 rounded-lg font-medium transition-all duration-200 flex items-center gap-2
+                      ${isUnregistering
+                        ? 'bg-red-500/20 text-red-300 cursor-not-allowed'
+                        : 'bg-red-600 hover:bg-red-700 text-white'
+                      }`}
+                  >
+                    {isUnregistering ? (
+                      <>
+                        <div className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin"></div>
+                        Unregistering...
+                      </>
+                    ) : (
+                      <>
+                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                        Unregister
+                      </>
+                    )}
+                  </button>
+                ) : (
+                  <div className="px-4 py-2 bg-gray-500/20 text-gray-300 rounded-lg text-sm">
+                    Registered (Cannot modify)
+                  </div>
+                )
+              ) : canRegister ? (
                 <button
                   onClick={handleRegister}
                   disabled={isRegistering}
@@ -372,6 +387,10 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate }
                     </>
                   )}
                 </button>
+              ) : (
+                <div className="px-4 py-2 bg-gray-500/20 text-gray-300 rounded-lg text-sm">
+                  Registration not available for your user type
+                </div>
               )}
             </div>
           )}

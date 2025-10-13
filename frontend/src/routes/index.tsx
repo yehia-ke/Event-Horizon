@@ -32,7 +32,7 @@ const AppRoutes: React.FC = () => {
       <Route path="/verify-email" element={<VerifyEmail />} />
       <Route path="/dashboard" element={<RoleBasedRedirect />} />
       <Route path="/unauthorized" element={<Unauthorized />} />
-      
+
       {/* Protected Role-based Routes */}
       <Route path="/admin" element={<RequireAdmin><AdminDashboard /></RequireAdmin>} />
       <Route path="/student" element={<ProtectedRoute allowedRoles={['student']}><StudentHome /></ProtectedRoute>} />
@@ -40,9 +40,26 @@ const AppRoutes: React.FC = () => {
       <Route path="/professor" element={<ProtectedRoute allowedRoles={['professor']}><ProfessorHome /></ProtectedRoute>} />
       <Route path="/ta" element={<ProtectedRoute allowedRoles={['ta']}><TAHome /></ProtectedRoute>} />
       <Route path="/events-office" element={<ProtectedRoute allowedRoles={['events_office']}><EventsOfficeHome /></ProtectedRoute>} />
-  <Route path="/events" element={<ProtectedRoute allowedRoles={['student']}><Events /></ProtectedRoute>} />
+      <Route
+        path="/events"
+        element={
+          <ProtectedRoute
+            allowedRoles={[
+              'student',
+              'staff',
+              'professor',
+              'ta',
+              'events_office',
+              'admin'
+            ]}
+          >
+            <Events />
+          </ProtectedRoute>
+        }
+      />
+
       <Route path="/vendor" element={<ProtectedRoute allowedRoles={['vendor']}><VendorHome /></ProtectedRoute>} />
-      
+
       <Route path="*" element={<NotFound />} />
     </Routes>
   )
