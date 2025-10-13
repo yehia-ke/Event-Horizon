@@ -11,7 +11,8 @@ const eventSchema = new mongoose.Schema(
     startTime: { type: Date, required: true },
     endTime: { type: Date, required: true },
     registrationDeadline: { type: Date, required: true },
-    status: { type: String, enum: ['pending', 'approved', 'rejected', 'published'], default: 'pending' }
+    status: { type: String, enum: ['pending', 'approved', 'rejected', 'published'], default: 'pending' },
+    editRequested: { type: Boolean, default: false }
   },
   { 
     timestamps: true,

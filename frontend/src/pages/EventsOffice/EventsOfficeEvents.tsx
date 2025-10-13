@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { getCurrentUser, logout } from '../../api/auth'
-import { getAllEvents, approveWorkshop, publishWorkshop, rejectWorkshop } from '../../api/events'
+import { getAllEvents, approveWorkshop, publishWorkshop, rejectWorkshop, makePendingWorkshop, unpublishWorkshop, requestWorkshopEdit, deleteEvent } from '../../api/events'
 
 type User = {
   _id: string
@@ -58,6 +58,25 @@ export default function EventsOfficeEvents() {
   const [eventFilter, setEventFilter] = useState<string>('all')
   const [autoRefresh, setAutoRefresh] = useState<boolean>(true)
   const [lastRefresh, setLastRefresh] = useState<Date>(new Date())
+
+  // Helper function to get participant count for different event types
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  function getParticipantCount(event: any): number {
+    switch (event.eventType) {
+      case 'workshop':
+      case 'trip':
+        return event.participants ? event.participants.length : 0
+      case 'bazaar':
+        return event.companies ? event.companies.length : 0
+      case 'booth':
+        return event.vendorParticipants ? event.vendorParticipants.length : 0
+      case 'conference':
+        // Conferences don't have direct participant tracking in the model
+        return 0
+      default:
+        return 0
+    }
+  }
 
   useEffect(() => {
     loadCurrentUser()
@@ -158,10 +177,58 @@ export default function EventsOfficeEvents() {
     }
   }
 
-  // Filter events based on selected filter (only show workshops)
+  async function handleMakePendingWorkshop(eventId: string) {
+    try {
+      await makePendingWorkshop(eventId)
+      loadEvents()
+    } catch (err: unknown) {
+      const msg = (err && typeof err === 'object' && 'message' in err) ? (err as { message?: unknown }).message : String(err)
+      alert(`Failed to make workshop pending: ${typeof msg === 'string' ? msg : 'Unknown error'}`)
+    }
+  }
+
+  async function handleUnpublishWorkshop(eventId: string) {
+    try {
+      await unpublishWorkshop(eventId)
+      loadEvents()
+    } catch (err: unknown) {
+      const msg = (err && typeof err === 'object' && 'message' in err) ? (err as { message?: unknown }).message : String(err)
+      alert(`Failed to unpublish workshop: ${typeof msg === 'string' ? msg : 'Unknown error'}`)
+    }
+  }
+
+  async function handleRequestWorkshopEdit(eventId: string, eventName: string) {
+    if (!confirm(`Request edit from the creator of "${eventName}"? They will be notified to make changes.`)) {
+      return
+    }
+
+    try {
+      await requestWorkshopEdit(eventId)
+      loadEvents()
+      alert('Edit request sent to workshop creator successfully')
+    } catch (err: unknown) {
+      const msg = (err && typeof err === 'object' && 'message' in err) ? (err as { message?: unknown }).message : String(err)
+      alert(`Failed to request edit: ${typeof msg === 'string' ? msg : 'Unknown error'}`)
+    }
+  }
+
+  async function handleDeleteEvent(eventId: string, eventName: string) {
+    if (!confirm(`Are you sure you want to delete the event "${eventName}"? This action cannot be undone.`)) {
+      return
+    }
+
+    try {
+      await deleteEvent(eventId)
+      loadEvents() // Reload events to show updated list
+      alert('Event deleted successfully')
+    } catch (err: unknown) {
+      const msg = (err && typeof err === 'object' && 'message' in err) ? (err as { message?: unknown }).message : String(err)
+      alert(`Failed to delete event: ${typeof msg === 'string' ? msg : 'Unknown error'}`)
+    }
+  }
+
+  // Filter events based on selected filter (show all events)
   const filteredEvents = events.filter(event => {
-    // Only show workshops since that's what events office manages
-    if (event.eventType !== 'workshop') return false
     if (eventFilter === 'all') return true
     return (event.status || 'pending') === eventFilter
   })
@@ -181,6 +248,23 @@ export default function EventsOfficeEvents() {
         return 'text-red-400 bg-red-900 bg-opacity-30 border-red-800'
       default:
         return 'text-gray-400 bg-gray-900 bg-opacity-30 border-gray-800'
+    }
+  }
+
+  function getEventTypeColor(eventType: string) {
+    switch (eventType) {
+      case 'workshop':
+        return 'bg-purple-900 bg-opacity-30 text-purple-400 border-purple-800'
+      case 'trip':
+        return 'bg-blue-900 bg-opacity-30 text-blue-400 border-blue-800'
+      case 'bazaar':
+        return 'bg-green-900 bg-opacity-30 text-green-400 border-green-800'
+      case 'booth':
+        return 'bg-yellow-900 bg-opacity-30 text-yellow-400 border-yellow-800'
+      case 'conference':
+        return 'bg-red-900 bg-opacity-30 text-red-400 border-red-800'
+      default:
+        return 'bg-gray-900 bg-opacity-30 text-gray-400 border-gray-800'
     }
   }
 
@@ -240,32 +324,41 @@ export default function EventsOfficeEvents() {
                   ))}
                 </select>
               </div>
-              
-              <div className="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  id="auto-refresh"
-                  checked={autoRefresh}
-                  onChange={(e) => setAutoRefresh(e.target.checked)}
-                  className="rounded border-gray-600 bg-[#1a1629] text-[#a78bfa] focus:ring-[#a78bfa] focus:ring-offset-0"
-                />
-                <label htmlFor="auto-refresh" className="text-sm text-gray-300">
-                  Auto-refresh (30s)
-                </label>
-              </div>
             </div>
 
             <div className="flex items-center gap-4">
-              <div className="text-xs text-gray-400">
-                Last updated: {lastRefresh.toLocaleTimeString()}
+              {/* Auto-refresh controls */}
+              <div className="flex items-center gap-2 bg-[#1a1629] bg-opacity-95 px-3 py-2 rounded-lg border border-[#271E37]">
+                <button
+                  onClick={handleRefresh}
+                  disabled={eventsLoading}
+                  className="flex items-center gap-1 text-[#a78bfa] hover:text-white transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
+                  title="Refresh now"
+                >
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                  </svg>
+                  <span className="text-sm">{eventsLoading ? 'Loading...' : 'Refresh'}</span>
+                </button>
+                <div className="h-4 w-px bg-[#271E37]"></div>
+                <label className="flex items-center gap-2 text-sm text-gray-300">
+                  <input
+                    type="checkbox"
+                    checked={autoRefresh}
+                    onChange={(e) => setAutoRefresh(e.target.checked)}
+                    className="form-checkbox h-3 w-3 text-[#a78bfa] bg-transparent border-[#271E37] rounded focus:ring-[#a78bfa] focus:ring-1"
+                  />
+                  <span>Auto-refresh</span>
+                </label>
+                {lastRefresh && (
+                  <>
+                    <div className="h-4 w-px bg-[#271E37]"></div>
+                    <span className="text-xs text-gray-400">
+                      Last: {lastRefresh.toLocaleTimeString()}
+                    </span>
+                  </>
+                )}
               </div>
-              <button
-                onClick={handleRefresh}
-                disabled={eventsLoading}
-                className="bg-[#a78bfa] hover:bg-white hover:text-[#271E37] text-white px-4 py-2 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {eventsLoading ? 'Loading...' : 'Refresh'}
-              </button>
             </div>
           </div>
         </div>
@@ -274,7 +367,7 @@ export default function EventsOfficeEvents() {
         <div className="bg-[#271E37] bg-opacity-60 border border-gray-600 rounded-lg p-6">
           <div className="flex justify-between items-center mb-4">
             <h2 className="text-xl font-semibold text-white">
-              Workshop Events ({filteredEvents.length})
+              All Events ({filteredEvents.length})
             </h2>
           </div>
 
@@ -293,7 +386,7 @@ export default function EventsOfficeEvents() {
             <div className="space-y-4">
               {filteredEvents.length === 0 ? (
                 <p className="text-gray-400 italic text-center py-8">
-                  {eventFilter === 'all' ? 'No workshops found' : `No ${eventFilter} workshops found`}
+                  {eventFilter === 'all' ? 'No events found' : `No ${eventFilter} events found`}
                 </p>
               ) : (
                 <div className="grid gap-4">
@@ -303,9 +396,15 @@ export default function EventsOfficeEvents() {
                         <div className="flex-1">
                           <div className="flex items-center gap-2 mb-1">
                             <h3 className="text-lg font-semibold text-white">{event.eventName}</h3>
-                            <span className="text-xs bg-[#a78bfa] bg-opacity-20 text-white px-2 py-1 rounded-full border border-[#a78bfa] border-opacity-30">
+                            <span className={`text-xs px-2 py-1 rounded-full border ${getEventTypeColor(event.eventType)}`}>
                               {event.eventType}
                             </span>
+                            {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
+                            {(event as any).editRequested && (
+                              <span className="text-xs px-2 py-1 rounded-full border border-yellow-400 text-yellow-400 bg-yellow-900 bg-opacity-20">
+                                Edit Requested
+                              </span>
+                            )}
                           </div>
                           <p className="text-gray-300 text-sm mb-2">{event.description}</p>
                           <div className="text-xs text-gray-400 space-y-1">
@@ -314,6 +413,7 @@ export default function EventsOfficeEvents() {
                             <div>⏰ Registration deadline: {formatDate(event.registrationDeadline)}</div>
                             {event.faculty && <div>🏫 Faculty: {event.faculty}</div>}
                             {event.capacity && <div>👥 Capacity: {event.capacity}</div>}
+                            <div>👤 Registered: {getParticipantCount(event)}</div>
                           </div>
                           <div className="text-xs text-gray-500">
                             Created by: {event.ownerId.email} ({event.ownerId.role})
@@ -323,10 +423,12 @@ export default function EventsOfficeEvents() {
                           <span className={`px-2 py-1 rounded-full text-xs font-medium border ${getStatusColor(event.status || 'pending')}`}>
                             {event.status ? (event.status.charAt(0).toUpperCase() + event.status.slice(1)) : 'Pending'}
                           </span>
-                          {event.eventType === 'workshop' && (
-                            <div className="flex gap-2">
-                              {(event.status === 'pending' || !event.status) && (
-                                <>
+                          <div className="flex gap-2">
+                            {/* Workshop-specific buttons */}
+                            {event.eventType === 'workshop' && (
+                              <>
+                                {/* Approve button - for pending and rejected workshops */}
+                                {(event.status === 'pending' || !event.status || event.status === 'rejected') && (
                                   <button 
                                     onClick={() => handleApproveWorkshop(event._id)}
                                     className="text-green-400 hover:text-green-300 transition-colors p-1" 
@@ -336,6 +438,21 @@ export default function EventsOfficeEvents() {
                                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                                     </svg>
                                   </button>
+                                )}
+                                
+                                {/* Publish button - only for approved workshops */}
+                                {event.status === 'approved' && (
+                                  <button 
+                                    onClick={() => handlePublishWorkshop(event._id)}
+                                    className="text-[#a78bfa] hover:text-white transition-colors px-3 py-1 bg-[#271E37] rounded-lg border border-[#a78bfa] text-xs" 
+                                    title="Publish Workshop"
+                                  >
+                                    Publish
+                                  </button>
+                                )}
+                                
+                                {/* Reject button - only for pending and approved workshops */}
+                                {(event.status === 'pending' || !event.status || event.status === 'approved') && (
                                   <button 
                                     onClick={() => handleRejectWorkshop(event._id)}
                                     className="text-red-400 hover:text-red-300 transition-colors p-1" 
@@ -345,21 +462,64 @@ export default function EventsOfficeEvents() {
                                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
                                     </svg>
                                   </button>
-                                </>
-                              )}
-                              {event.status === 'approved' && (
-                                <button 
-                                  onClick={() => handlePublishWorkshop(event._id)}
-                                  className="text-[#a78bfa] hover:text-white transition-colors px-3 py-1 bg-[#271E37] rounded-lg border border-[#a78bfa] text-xs" 
-                                  title="Publish Workshop"
-                                >
-                                  Publish
-                                </button>
-                              )}
-                            </div>
-                          )}
+                                )}
+                                
+                              </>
+                            )}
+                            
+                            {/* Delete button - for all events */}
+                            <button 
+                              onClick={() => handleDeleteEvent(event._id, event.eventName)}
+                              className="text-orange-400 hover:text-orange-300 hover:bg-orange-900 hover:bg-opacity-30 transition-colors p-1 rounded-lg border border-orange-800 border-opacity-30" 
+                              title={`Delete ${event.eventType.charAt(0).toUpperCase() + event.eventType.slice(1)}`}
+                            >
+                              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                              </svg>
+                            </button>
+                          </div>
                         </div>
                       </div>
+                      
+                      {/* Make Pending button - bottom right of the whole card */}
+                      {event.eventType === 'workshop' && (event.status === 'rejected' || event.status === 'approved') && (
+                        <div className="mt-3 flex justify-end">
+                          <button 
+                            onClick={() => handleMakePendingWorkshop(event._id)}
+                            className="text-yellow-400 hover:text-yellow-300 transition-colors px-2 py-1 bg-[#271E37] rounded border border-yellow-400 text-xs" 
+                            title="Make Pending"
+                          >
+                            Make Pending
+                          </button>
+                        </div>
+                      )}
+                      
+                      {/* Unpublish button - bottom right of the whole card */}
+                      {event.eventType === 'workshop' && event.status === 'published' && (
+                        <div className="mt-3 flex justify-end">
+                          <button 
+                            onClick={() => handleUnpublishWorkshop(event._id)}
+                            className="text-blue-400 hover:text-blue-300 transition-colors px-2 py-1 bg-[#271E37] rounded border border-blue-400 text-xs" 
+                            title="Unpublish Workshop"
+                          >
+                            Unpublish
+                          </button>
+                        </div>
+                      )}
+                      
+                      {/* Request Edit button - bottom right of the whole card */}
+                      {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
+                      {event.eventType === 'workshop' && event.ownerId.role === 'professor' && !(event as any).editRequested && (
+                        <div className="mt-3 flex justify-end">
+                          <button 
+                            onClick={() => handleRequestWorkshopEdit(event._id, event.eventName)}
+                            className="text-purple-400 hover:text-purple-300 transition-colors px-2 py-1 bg-[#271E37] rounded border border-purple-400 text-xs" 
+                            title="Request Edit from Creator"
+                          >
+                            Request Edit
+                          </button>
+                        </div>
+                      )}
 
                       {/* Expandable Details for Workshops */}
                       {event.eventType === 'workshop' && event.fullAgenda && (

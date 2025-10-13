@@ -190,6 +190,8 @@ export async function approveWorkshop(req, res, next) {
     }
     
     event.status = 'approved';
+    // Clear edit request when workshop is processed
+    event.editRequested = false;
     await event.save();
     
     res.json({ message: 'Workshop approved successfully', event });
@@ -237,7 +239,13 @@ export async function rejectWorkshop(req, res, next) {
       return res.status(400).json({ message: 'Only workshops can be rejected' });
     }
     
+    if (event.status === 'published') {
+      return res.status(400).json({ message: 'Cannot reject published workshops' });
+    }
+    
     event.status = 'rejected';
+    // Clear edit request when workshop is processed
+    event.editRequested = false;
     await event.save();
     
     res.json({ message: 'Workshop rejected successfully', event });
@@ -255,9 +263,147 @@ export async function deleteEvent(req, res, next) {
       return res.status(404).json({ message: 'Event not found' });
     }
     
+    // Check if anyone has registered for this event
+    let hasRegistrations = false;
+    let registrationCount = 0;
+    
+    switch (event.eventType) {
+      case 'workshop':
+      case 'trip':
+        // Check participants array
+        if (event.participants && event.participants.length > 0) {
+          hasRegistrations = true;
+          registrationCount = event.participants.length;
+        }
+        break;
+        
+      case 'bazaar':
+        // Check companies array with vendorParticipants
+        if (event.companies && event.companies.length > 0) {
+          hasRegistrations = true;
+          registrationCount = event.companies.length;
+        }
+        break;
+        
+      case 'booth':
+        // Check vendorParticipants array
+        if (event.vendorParticipants && event.vendorParticipants.length > 0) {
+          hasRegistrations = true;
+          registrationCount = event.vendorParticipants.length;
+        }
+        break;
+        
+      case 'conference':
+        // Conferences don't have direct participant tracking in the model
+        // But we should still check if users have this event in their registeredEvents
+        break;
+    }
+    
+    // Additional check: Look for users who have this event in their registeredEvents
+    const User = (await import('../models/User.js')).User;
+    const usersWithThisEvent = await User.countDocuments({
+      registeredEvents: eventId
+    });
+    
+    if (usersWithThisEvent > 0) {
+      hasRegistrations = true;
+      registrationCount = Math.max(registrationCount, usersWithThisEvent);
+    }
+    
+    if (hasRegistrations) {
+      return res.status(400).json({ 
+        message: `Cannot delete event. ${registrationCount} user(s) have already registered for this event.` 
+      });
+    }
+    
     await Event.findByIdAndDelete(eventId);
     
     res.json({ message: 'Event deleted successfully' });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function makePendingWorkshop(req, res, next) {
+  try {
+    const { eventId } = req.params;
+    
+    const event = await Event.findById(eventId);
+    if (!event) {
+      return res.status(404).json({ message: 'Event not found' });
+    }
+    
+    if (event.eventType !== 'workshop') {
+      return res.status(400).json({ message: 'Only workshops can be made pending' });
+    }
+    
+    if (event.status === 'pending') {
+      return res.status(400).json({ message: 'Workshop is already pending' });
+    }
+    
+    event.status = 'pending';
+    await event.save();
+    
+    res.json({ message: 'Workshop status changed to pending successfully', event });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function unpublishWorkshop(req, res, next) {
+  try {
+    const { eventId } = req.params;
+    
+    const event = await Event.findById(eventId);
+    if (!event) {
+      return res.status(404).json({ message: 'Event not found' });
+    }
+    
+    if (event.eventType !== 'workshop') {
+      return res.status(400).json({ message: 'Only workshops can be unpublished' });
+    }
+    
+    if (event.status !== 'published') {
+      return res.status(400).json({ message: 'Workshop must be published to unpublish' });
+    }
+    
+    event.status = 'approved';
+    await event.save();
+    
+    res.json({ message: 'Workshop unpublished successfully', event });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function requestWorkshopEdit(req, res, next) {
+  try {
+    const { eventId } = req.params;
+    
+    const event = await Event.findById(eventId);
+    if (!event) {
+      return res.status(404).json({ message: 'Event not found' });
+    }
+    
+    if (event.eventType !== 'workshop') {
+      return res.status(400).json({ message: 'Only workshops can have edit requests' });
+    }
+    
+    // Check if event creator is a professor
+    const User = (await import('../models/User.js')).User;
+    const creator = await User.findById(event.ownerId);
+    if (!creator || creator.role !== 'professor') {
+      return res.status(400).json({ message: 'Edit requests can only be made for workshops created by professors' });
+    }
+    
+    if (event.editRequested) {
+      return res.status(400).json({ message: 'Edit request has already been made for this workshop' });
+    }
+    
+    event.editRequested = true;
+    await event.save();
+    
+    res.json({ message: 'Edit request sent to workshop creator successfully', event });
   } catch (err) {
     next(err);
   }

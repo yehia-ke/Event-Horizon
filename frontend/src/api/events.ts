@@ -16,6 +16,18 @@ export async function rejectWorkshop(eventId: string) {
   return api(`/api/events/${eventId}/reject`, { method: 'POST' })
 }
 
+export async function makePendingWorkshop(eventId: string) {
+  return api(`/api/events/${eventId}/make-pending`, { method: 'POST' })
+}
+
+export async function unpublishWorkshop(eventId: string) {
+  return api(`/api/events/${eventId}/unpublish`, { method: 'POST' })
+}
+
+export async function requestWorkshopEdit(eventId: string) {
+  return api(`/api/events/${eventId}/request-edit`, { method: 'POST' })
+}
+
 export async function deleteEvent(eventId: string) {
   return api(`/api/events/${eventId}`, { method: 'DELETE' })
 }

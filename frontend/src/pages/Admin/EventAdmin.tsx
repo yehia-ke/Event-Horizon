@@ -59,6 +59,25 @@ export default function EventAdmin() {
   const [autoRefresh, setAutoRefresh] = useState<boolean>(true)
   const [lastRefresh, setLastRefresh] = useState<Date>(new Date())
 
+  // Helper function to get participant count for different event types
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  function getParticipantCount(event: any): number {
+    switch (event.eventType) {
+      case 'workshop':
+      case 'trip':
+        return event.participants ? event.participants.length : 0
+      case 'bazaar':
+        return event.companies ? event.companies.length : 0
+      case 'booth':
+        return event.vendorParticipants ? event.vendorParticipants.length : 0
+      case 'conference':
+        // Conferences don't have direct participant tracking in the model
+        return 0
+      default:
+        return 0
+    }
+  }
+
   useEffect(() => {
     loadCurrentUser()
     loadEvents()
@@ -296,25 +315,18 @@ export default function EventAdmin() {
                         <div className="flex-1">
                           <div className="flex items-center gap-2 mb-1">
                             <h3 className="text-lg font-semibold text-white">{event.eventName}</h3>
-                            <span className="text-xs bg-[#271E37] text-[#a78bfa] px-2 py-1 rounded-full border border-[#a78bfa]">
+                            <span className={`text-xs px-2 py-1 rounded-full border ${getEventTypeColor(event.eventType)}`}>
                               {event.eventType}
                             </span>
                           </div>
                           <p className="text-gray-300 text-sm mb-2">{event.description}</p>
-                          <div className="flex items-center gap-4 text-sm text-gray-400 mb-2">
-                            <div className="flex items-center gap-1">
-                              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
-                              </svg>
-                              <span>{event.location}</span>
-                            </div>
-                            <div className="flex items-center gap-1">
-                              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                              </svg>
-                              <span>{formatDate(event.startTime)}</span>
-                            </div>
+                          <div className="text-xs text-gray-400 space-y-1">
+                            <div>📍 {event.location}</div>
+                            <div>📅 {formatDate(event.startTime)} - {formatDate(event.endTime)}</div>
+                            <div>⏰ Registration deadline: {formatDate(event.registrationDeadline)}</div>
+                            {event.faculty && <div>🏫 Faculty: {event.faculty}</div>}
+                            {event.capacity && <div>👥 Capacity: {event.capacity}</div>}
+                            <div>👤 Registered: {getParticipantCount(event)}</div>
                           </div>
                           <div className="text-xs text-gray-500">
                             Created by: {event.ownerId.email} ({event.ownerId.role})
@@ -324,18 +336,18 @@ export default function EventAdmin() {
                           <span className={`px-2 py-1 rounded-full text-xs font-medium border ${getStatusColor(event.status || 'pending')}`}>
                             {event.status ? (event.status.charAt(0).toUpperCase() + event.status.slice(1)) : 'Pending'}
                           </span>
-                          <span className={`text-xs px-2 py-1 rounded-full border ${getEventTypeColor(event.eventType)}`}>
-                            {event.eventType}
-                          </span>
-                          <button 
-                            onClick={() => handleDeleteEvent(event._id, event.eventName)}
-                            className="text-red-400 hover:text-red-300 hover:bg-red-900 hover:bg-opacity-30 transition-colors p-2 rounded-lg border border-red-800 border-opacity-30" 
-                            title="Delete Event"
-                          >
-                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                            </svg>
-                          </button>
+                          <div className="flex gap-2">
+                            {/* Delete button - for all events */}
+                            <button 
+                              onClick={() => handleDeleteEvent(event._id, event.eventName)}
+                              className="text-orange-400 hover:text-orange-300 hover:bg-orange-900 hover:bg-opacity-30 transition-colors p-1 rounded-lg border border-orange-800 border-opacity-30" 
+                              title={`Delete ${event.eventType.charAt(0).toUpperCase() + event.eventType.slice(1)}`}
+                            >
+                              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                              </svg>
+                            </button>
+                          </div>
                         </div>
                       </div>
                       <div className="text-xs text-gray-500">
