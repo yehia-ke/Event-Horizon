@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { getCurrentUser, logout } from '../../api/auth'
+import { getAllEvents, deleteEvent } from '../../api/events'
 
 type User = {
   _id: string
@@ -17,15 +18,31 @@ type User = {
 
 type Event = {
   _id: string
-  name: string
-  description: string
+  eventType: 'workshop' | 'trip' | 'bazaar' | 'booth' | 'conference'
+  ownerId: {
+    _id: string
+    email: string
+    role: string
+    firstName?: string
+    lastName?: string
+  }
   location: string
-  startDate: string
-  endDate: string
-  status: 'draft' | 'published' | 'cancelled'
-  createdBy: string
+  eventName: string
+  description: string
+  startTime: string
+  endTime: string
+  registrationDeadline: string
+  status: 'pending' | 'approved' | 'rejected' | 'published'
   createdAt: string
   updatedAt: string
+  // Workshop-specific fields (when eventType is 'workshop')
+  fullAgenda?: string
+  faculty?: string
+  budget?: number
+  fundingSource?: string
+  extraResources?: string
+  capacity?: number
+  participants?: string[]
 }
 
 export default function EventAdmin() {
@@ -38,7 +55,7 @@ export default function EventAdmin() {
   const [events, setEvents] = useState<Event[]>([])
   const [eventsLoading, setEventsLoading] = useState<boolean>(false)
   const [eventsError, setEventsError] = useState<string | null>(null)
-  const [eventFilter, setEventFilter] = useState<string>('all')
+  const [eventTypeFilter, setEventTypeFilter] = useState<string>('all')
   const [autoRefresh, setAutoRefresh] = useState<boolean>(true)
   const [lastRefresh, setLastRefresh] = useState<Date>(new Date())
 
@@ -78,50 +95,20 @@ export default function EventAdmin() {
     setEventsLoading(true)
     setEventsError(null)
     try {
-      // TODO: Replace with actual API call when events API is ready
-      // const response = await api('/api/events', { method: 'GET' })
-      // setEvents(response.events || [])
-      
-      // Mock data for now
-      const mockEvents: Event[] = [
-        {
-          _id: '1',
-          name: 'Tech Conference 2025',
-          description: 'Annual technology conference featuring the latest innovations',
-          location: 'Convention Center',
-          startDate: '2025-11-15T09:00:00Z',
-          endDate: '2025-11-15T17:00:00Z',
-          status: 'published',
-          createdBy: 'admin1',
-          createdAt: '2025-10-01T10:00:00Z',
-          updatedAt: '2025-10-01T10:00:00Z'
-        },
-        {
-          _id: '2',
-          name: 'Workshop on AI',
-          description: 'Hands-on workshop covering artificial intelligence fundamentals',
-          location: 'Lab Building',
-          startDate: '2025-11-20T14:00:00Z',
-          endDate: '2025-11-20T16:00:00Z',
-          status: 'draft',
-          createdBy: 'admin1',
-          createdAt: '2025-10-05T14:30:00Z',
-          updatedAt: '2025-10-05T14:30:00Z'
-        },
-        {
-          _id: '3',
-          name: 'Networking Event',
-          description: 'Professional networking event for students and faculty',
-          location: 'Student Union',
-          startDate: '2025-12-01T18:00:00Z',
-          endDate: '2025-12-01T20:00:00Z',
-          status: 'cancelled',
-          createdBy: 'admin2',
-          createdAt: '2025-10-10T09:15:00Z',
-          updatedAt: '2025-10-10T09:15:00Z'
+      const response: unknown = await getAllEvents()
+      if (response && typeof response === 'object' && 'events' in response) {
+        const eventsData = (response as { events?: unknown }).events
+        if (Array.isArray(eventsData)) {
+          // Debug: log events to see their structure
+          console.log('Events received:', eventsData)
+          console.log('Events with missing status:', eventsData.filter(event => !event.status))
+          setEvents(eventsData as Event[])
+        } else {
+          setEvents([])
         }
-      ]
-      setEvents(mockEvents)
+      } else {
+        setEvents([])
+      }
     } catch (err: unknown) {
       const msg = (err && typeof err === 'object' && 'message' in err) ? (err as { message?: unknown }).message : String(err)
       setEventsError(typeof msg === 'string' ? msg : 'Failed to load events')
@@ -144,25 +131,59 @@ export default function EventAdmin() {
     navigate('/admin')
   }
 
-  // Filter events based on selected filter
+  async function handleDeleteEvent(eventId: string, eventName: string) {
+    if (!confirm(`Are you sure you want to delete the event "${eventName}"? This action cannot be undone.`)) {
+      return
+    }
+
+    try {
+      await deleteEvent(eventId)
+      loadEvents() // Reload events to show updated list
+      alert('Event deleted successfully')
+    } catch (err: unknown) {
+      const msg = (err && typeof err === 'object' && 'message' in err) ? (err as { message?: unknown }).message : String(err)
+      alert(`Failed to delete event: ${typeof msg === 'string' ? msg : 'Unknown error'}`)
+    }
+  }
+
+  // Filter events based on selected filter (show all event types)
   const filteredEvents = events.filter(event => {
-    if (eventFilter === 'all') return true
-    return event.status === eventFilter
+    if (eventTypeFilter === 'all') return true
+    return event.eventType === eventTypeFilter
   })
 
-  // Get unique event statuses for filter options
-  const availableStatuses = ['all', ...Array.from(new Set(events.map(event => event.status)))]
+  // Get unique event types for filter options
+  const availableEventTypes = ['all', ...Array.from(new Set(events.map(event => event.eventType)))]
 
   function getStatusColor(status: string) {
     switch (status) {
       case 'published':
         return 'text-green-400 bg-green-900 bg-opacity-30 border-green-800'
-      case 'draft':
+      case 'approved':
+        return 'text-blue-400 bg-blue-900 bg-opacity-30 border-blue-800'
+      case 'pending':
         return 'text-yellow-400 bg-yellow-900 bg-opacity-30 border-yellow-800'
-      case 'cancelled':
+      case 'rejected':
         return 'text-red-400 bg-red-900 bg-opacity-30 border-red-800'
       default:
         return 'text-gray-400 bg-gray-900 bg-opacity-30 border-gray-800'
+    }
+  }
+
+  function getEventTypeColor(eventType: string) {
+    switch (eventType) {
+      case 'workshop':
+        return 'bg-purple-900 bg-opacity-30 text-purple-400 border-purple-800'
+      case 'trip':
+        return 'bg-blue-900 bg-opacity-30 text-blue-400 border-blue-800'
+      case 'bazaar':
+        return 'bg-green-900 bg-opacity-30 text-green-400 border-green-800'
+      case 'booth':
+        return 'bg-yellow-900 bg-opacity-30 text-yellow-400 border-yellow-800'
+      case 'conference':
+        return 'bg-red-900 bg-opacity-30 text-red-400 border-red-800'
+      default:
+        return 'bg-gray-900 bg-opacity-30 text-gray-400 border-gray-800'
     }
   }
 
@@ -237,20 +258,16 @@ export default function EventAdmin() {
             <div className="flex items-center gap-4">
               {/* Filter dropdown */}
               <select
-                value={eventFilter}
-                onChange={(e) => setEventFilter(e.target.value)}
+                value={eventTypeFilter}
+                onChange={(e) => setEventTypeFilter(e.target.value)}
                 className="bg-[#271E37] bg-opacity-60 border border-gray-600 rounded-lg px-3 py-2 text-white text-sm"
               >
-                {availableStatuses.map(status => (
-                  <option key={status} value={status}>
-                    {status === 'all' ? 'All Events' : status.charAt(0).toUpperCase() + status.slice(1)}
+                {availableEventTypes.map(type => (
+                  <option key={type} value={type}>
+                    {type === 'all' ? 'All Event Types' : type.charAt(0).toUpperCase() + type.slice(1)}
                   </option>
                 ))}
               </select>
-              
-              <button className="bg-[#a78bfa] hover:bg-purple-400 text-[#271E37] px-4 py-2 rounded-lg font-medium transition-colors duration-200">
-                Create Event
-              </button>
             </div>
           </div>
 
@@ -269,7 +286,7 @@ export default function EventAdmin() {
             <div className="space-y-4">
               {filteredEvents.length === 0 ? (
                 <p className="text-gray-400 italic text-center py-8">
-                  {eventFilter === 'all' ? 'No events found' : `No ${eventFilter} events found`}
+                  {eventTypeFilter === 'all' ? 'No events found' : `No ${eventTypeFilter} events found`}
                 </p>
               ) : (
                 <div className="grid gap-4">
@@ -277,9 +294,14 @@ export default function EventAdmin() {
                     <div key={event._id} className="bg-[#271E37] bg-opacity-60 border border-gray-600 rounded-lg p-4">
                       <div className="flex justify-between items-start mb-3">
                         <div className="flex-1">
-                          <h3 className="text-lg font-semibold text-white mb-1">{event.name}</h3>
+                          <div className="flex items-center gap-2 mb-1">
+                            <h3 className="text-lg font-semibold text-white">{event.eventName}</h3>
+                            <span className="text-xs bg-[#271E37] text-[#a78bfa] px-2 py-1 rounded-full border border-[#a78bfa]">
+                              {event.eventType}
+                            </span>
+                          </div>
                           <p className="text-gray-300 text-sm mb-2">{event.description}</p>
-                          <div className="flex items-center gap-4 text-sm text-gray-400">
+                          <div className="flex items-center gap-4 text-sm text-gray-400 mb-2">
                             <div className="flex items-center gap-1">
                               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
@@ -291,26 +313,29 @@ export default function EventAdmin() {
                               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
                               </svg>
-                              <span>{formatDate(event.startDate)}</span>
+                              <span>{formatDate(event.startTime)}</span>
                             </div>
+                          </div>
+                          <div className="text-xs text-gray-500">
+                            Created by: {event.ownerId.email} ({event.ownerId.role})
                           </div>
                         </div>
                         <div className="flex items-center gap-3">
-                          <span className={`px-2 py-1 rounded-full text-xs font-medium border ${getStatusColor(event.status)}`}>
-                            {event.status.charAt(0).toUpperCase() + event.status.slice(1)}
+                          <span className={`px-2 py-1 rounded-full text-xs font-medium border ${getStatusColor(event.status || 'pending')}`}>
+                            {event.status ? (event.status.charAt(0).toUpperCase() + event.status.slice(1)) : 'Pending'}
                           </span>
-                          <div className="flex gap-2">
-                            <button className="text-[#a78bfa] hover:text-white transition-colors p-1" title="Edit">
-                              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                              </svg>
-                            </button>
-                            <button className="text-red-400 hover:text-red-300 transition-colors p-1" title="Delete">
-                              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                              </svg>
-                            </button>
-                          </div>
+                          <span className={`text-xs px-2 py-1 rounded-full border ${getEventTypeColor(event.eventType)}`}>
+                            {event.eventType}
+                          </span>
+                          <button 
+                            onClick={() => handleDeleteEvent(event._id, event.eventName)}
+                            className="text-red-400 hover:text-red-300 hover:bg-red-900 hover:bg-opacity-30 transition-colors p-2 rounded-lg border border-red-800 border-opacity-30" 
+                            title="Delete Event"
+                          >
+                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                            </svg>
+                          </button>
                         </div>
                       </div>
                       <div className="text-xs text-gray-500">

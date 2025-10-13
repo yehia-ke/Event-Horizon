@@ -10,7 +10,8 @@ const eventSchema = new mongoose.Schema(
     description: { type: String, required: true },
     startTime: { type: Date, required: true },
     endTime: { type: Date, required: true },
-    registrationDeadline: { type: Date, required: true }
+    registrationDeadline: { type: Date, required: true },
+    status: { type: String, enum: ['pending', 'approved', 'rejected', 'published'], default: 'pending' }
   },
   { 
     timestamps: true,
