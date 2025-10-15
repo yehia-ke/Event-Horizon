@@ -13,6 +13,11 @@ export default function EventsOfficeHome() {
     navigate('/bazaars/new')
   }
 
+  // ✅ New function to view all bazaars
+  function handleViewBazaars() {
+    navigate('/bazaars')
+  }
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-[#271E37] to-[#1a1629] p-6">
       <div className="max-w-7xl mx-auto">
@@ -35,13 +40,23 @@ export default function EventsOfficeHome() {
             view registrations, and access event management features.
           </p>
 
-          {/* Create Bazaar Button */}
-          <button
-            onClick={handleCreateBazaar}
-            className="bg-[#a78bfa] hover:bg-[#8b5cf6] text-white px-6 py-3 rounded-lg transition-colors duration-200 font-medium"
-          >
-            ➕ Create Bazaar
-          </button>
+          {/* Buttons Section */}
+          <div className="flex flex-wrap gap-4">
+            <button
+              onClick={handleCreateBazaar}
+              className="bg-[#a78bfa] hover:bg-[#8b5cf6] text-white px-6 py-3 rounded-lg transition-colors duration-200 font-medium"
+            >
+              ➕ Create Bazaar
+            </button>
+
+            {/* ✅ View Bazaars Button */}
+            <button
+              onClick={handleViewBazaars}
+              className="bg-[#4f46e5] hover:bg-[#4338ca] text-white px-6 py-3 rounded-lg transition-colors duration-200 font-medium"
+            >
+              🛍️ View Bazaars
+            </button>
+          </div>
         </div>
       </div>
     </div>

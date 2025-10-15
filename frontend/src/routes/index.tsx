@@ -15,7 +15,13 @@ import EventsOfficeHome from '../pages/EventsOffice/EventsOfficeHome'
 import VendorHome from '../pages/Vendor/VendorHome'
 import Unauthorized from '../pages/Unauthorized/Unauthorized'
 import NotFound from '../pages/NotFound/NotFound'
-import CreateBazaar from '../pages/Bazaar/CreateBazaar';
+import CreateBazaar from '../pages/Bazaar/CreateBazaar'
+import BazaarsList from '../pages/BazaarList/BazaarsList'
+import EditBazaar from '../pages/EditBazaar/editBazaar';
+import VendorApplyPage from "../pages/Vendorapply/VendorApply";
+import VendorApplications from "../pages/Vendorapply/VendorApplications";
+
+
 
 
 
@@ -36,6 +42,12 @@ const AppRoutes: React.FC = () => {
       <Route path="/dashboard" element={<RoleBasedRedirect />} />
       <Route path="/unauthorized" element={<Unauthorized />} />
       <Route path="/bazaars/new" element={<CreateBazaar />} />
+      <Route path="/bazaars" element={<BazaarsList />} />
+      <Route path="/bazaars/edit/:id" element={<EditBazaar />} />
+      <Route path="/vendor/apply/:bazaarId" element={<VendorApplyPage />} />
+      <Route path="/vendor/applications" element={<VendorApplications />} />
+
+
 
       
       {/* Protected Role-based Routes */}

@@ -1,146 +1,176 @@
-import React, { useState, type ChangeEvent, type FormEvent } from 'react';
-import axios from 'axios';
-import { useNavigate } from 'react-router-dom';
+import { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
+import { jwtDecode } from "jwt-decode";
 
-
-interface BazaarForm {
-  name: string;
-  startDate: string;
-  endDate: string;
-  location: string;
-  description: string;
-  registrationDeadline: string;
+interface TokenPayload {
+  id: string;
+  role: string;
+  exp: number;
 }
 
-const CreateBazaar: React.FC = () => {
+export default function CreateBazaarPage() {
   const navigate = useNavigate();
-  const [form, setForm] = useState<BazaarForm>({
-    name: '',
-    startDate: '',
-    endDate: '',
-    location: '',
-    description: '',
-    registrationDeadline: ''
-  });
-  const [message, setMessage] = useState<string>('');
+  const [name, setName] = useState("");
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
+  const [location, setLocation] = useState("");
+  const [description, setDescription] = useState("");
+  const [registrationDeadline, setRegistrationDeadline] = useState("");
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
 
-  const handleChange = (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-    setForm({ ...form, [e.target.name]: e.target.value });
-  };
-
-  const handleSubmit = async (e: FormEvent) => {
-    e.preventDefault();
-    const token = localStorage.getItem('token');
+  // 🔒 Only allow "events_office" role
+  useEffect(() => {
+    const token = localStorage.getItem("token");
     if (!token) {
-      setMessage('⚠️ You must be logged in.');
+      navigate("/login");
       return;
     }
 
     try {
-      const res = await axios.post(
-        'http://localhost:5000/api/bazaars',
-        form,
-        { headers: { Authorization: `Bearer ${token}` } }
-      );
-      setMessage('✅ Bazaar created successfully!');
-      setTimeout(() => navigate('/bazaars'), 1500); // Redirect after success
-    } catch (err: any) {
-      const errorMsg = err.response?.data?.message || 'An error occurred.';
-      setMessage('❌ ' + errorMsg);
+      const decoded = jwtDecode<TokenPayload>(token);
+      if (decoded.role !== "events_office") {
+        alert("🚫 You are not authorized to access this page.");
+        navigate("/");
+      }
+    } catch (err) {
+      console.error("Token decoding failed:", err);
+      navigate("/login");
     }
-  };
+  }, [navigate]);
+
+  // 📝 Handle form submit
+  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setError("");
+    setSuccess("");
+
+    const token = localStorage.getItem("token");
+    if (!token) {
+      setError("You must be logged in.");
+      return;
+    }
+
+    try {
+      const response = await fetch("http://localhost:5000/api/bazaars", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          name,
+          startDate,
+          endDate,
+          location,
+          description,
+          registrationDeadline,
+        }),
+      });
+
+      if (!response.ok) {
+        const data = await response.json();
+        throw new Error(data.message || "Error creating bazaar");
+      }
+
+      setSuccess("✅ Bazaar created successfully!");
+      setTimeout(() => navigate("/bazaars"), 1200);
+    } catch (err: any) {
+      console.error(err);
+      setError("❌ Error creating bazaar. Please try again.");
+    }
+  }
 
   return (
-    <div style={{
-      maxWidth: '600px',
-      margin: '40px auto',
-      padding: '20px',
-      border: '1px solid #ddd',
-      borderRadius: '12px',
-      boxShadow: '0 2px 6px rgba(0,0,0,0.1)'
-    }}>
-      <h2 style={{ textAlign: 'center', marginBottom: '20px' }}>Create Bazaar</h2>
-      
-      <form onSubmit={handleSubmit}>
-        <label>Bazaar Name</label>
-        <input
-          type="text"
-          name="name"
-          value={form.name}
-          onChange={handleChange}
-          required
-          style={{ width: '100%', marginBottom: '10px', padding: '8px' }}
-        />
+    <div className="min-h-screen bg-gradient-to-br from-[#271E37] to-[#1a1629] p-6">
+      <div className="max-w-3xl mx-auto bg-[#1a1629] bg-opacity-95 rounded-xl shadow-xl p-8 border border-[#271E37]">
+        <h1 className="text-3xl font-bold text-[#a78bfa] mb-6 text-center">
+          🛍️ Create New Bazaar
+        </h1>
 
-        <label>Start Date & Time</label>
-        <input
-          type="datetime-local"
-          name="startDate"
-          value={form.startDate}
-          onChange={handleChange}
-          required
-          style={{ width: '100%', marginBottom: '10px', padding: '8px' }}
-        />
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <input
+            type="text"
+            placeholder="Bazaar Name"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            className="w-full p-3 rounded-lg bg-[#271E37] text-white border border-[#3b2a5e] focus:ring-2 focus:ring-[#a78bfa]"
+            required
+          />
 
-        <label>End Date & Time</label>
-        <input
-          type="datetime-local"
-          name="endDate"
-          value={form.endDate}
-          onChange={handleChange}
-          required
-          style={{ width: '100%', marginBottom: '10px', padding: '8px' }}
-        />
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-gray-300 mb-1">Start Date & Time</label>
+              <input
+                type="datetime-local"
+                value={startDate}
+                onChange={(e) => setStartDate(e.target.value)}
+                className="w-full p-3 rounded-lg bg-[#271E37] text-white border border-[#3b2a5e] focus:ring-2 focus:ring-[#a78bfa]"
+                required
+              />
+            </div>
 
-        <label>Location</label>
-        <input
-          type="text"
-          name="location"
-          value={form.location}
-          onChange={handleChange}
-          required
-          style={{ width: '100%', marginBottom: '10px', padding: '8px' }}
-        />
+            <div>
+              <label className="block text-gray-300 mb-1">End Date & Time</label>
+              <input
+                type="datetime-local"
+                value={endDate}
+                onChange={(e) => setEndDate(e.target.value)}
+                className="w-full p-3 rounded-lg bg-[#271E37] text-white border border-[#3b2a5e] focus:ring-2 focus:ring-[#a78bfa]"
+                required
+              />
+            </div>
+          </div>
 
-        <label>Short Description</label>
-        <textarea
-          name="description"
-          value={form.description}
-          onChange={handleChange}
-          style={{ width: '100%', marginBottom: '10px', padding: '8px' }}
-        />
+          <input
+            type="text"
+            placeholder="Location"
+            value={location}
+            onChange={(e) => setLocation(e.target.value)}
+            className="w-full p-3 rounded-lg bg-[#271E37] text-white border border-[#3b2a5e] focus:ring-2 focus:ring-[#a78bfa]"
+            required
+          />
 
-        <label>Registration Deadline</label>
-        <input
-          type="datetime-local"
-          name="registrationDeadline"
-          value={form.registrationDeadline}
-          onChange={handleChange}
-          required
-          style={{ width: '100%', marginBottom: '10px', padding: '8px' }}
-        />
+          <textarea
+            placeholder="Description"
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            className="w-full p-3 rounded-lg bg-[#271E37] text-white border border-[#3b2a5e] focus:ring-2 focus:ring-[#a78bfa]"
+            rows={3}
+          />
 
-        <button
-          type="submit"
-          style={{
-            width: '100%',
-            padding: '10px',
-            backgroundColor: '#0066cc',
-            color: 'white',
-            border: 'none',
-            borderRadius: '8px',
-            cursor: 'pointer'
-          }}
-        >
-          Create Bazaar
-        </button>
-      </form>
+          <div>
+            <label className="block text-gray-300 mb-1">Registration Deadline</label>
+            <input
+              type="datetime-local"
+              value={registrationDeadline}
+              onChange={(e) => setRegistrationDeadline(e.target.value)}
+              className="w-full p-3 rounded-lg bg-[#271E37] text-white border border-[#3b2a5e] focus:ring-2 focus:ring-[#a78bfa]"
+              required
+            />
+          </div>
 
-      {message && (
-        <p style={{ textAlign: 'center', marginTop: '15px', color: '#333' }}>{message}</p>
-      )}
+          {error && <p className="text-red-500 font-medium">{error}</p>}
+          {success && <p className="text-green-500 font-medium">{success}</p>}
+
+          <div className="flex justify-between mt-6">
+            <button
+              type="button"
+              onClick={() => navigate("/events")}
+              className="bg-gray-600 hover:bg-gray-700 text-white px-6 py-3 rounded-lg font-medium transition-colors duration-200"
+            >
+              ⬅ Back to Dashboard
+            </button>
+
+            <button
+              type="submit"
+              className="bg-[#a78bfa] hover:bg-[#8b5cf6] text-white px-6 py-3 rounded-lg font-medium transition-colors duration-200"
+            >
+              ➕ Create Bazaar
+            </button>
+          </div>
+        </form>
+      </div>
     </div>
   );
-};
-
-export default CreateBazaar;
+}

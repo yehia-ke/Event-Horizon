@@ -5,8 +5,39 @@ import { authenticateToken, requireRole } from '../middleware/auth.js';
 const router = express.Router();
 
 /**
+ * ===========================
+ * PUBLIC / EVENTS OFFICE — GET ALL BAZAARS
+ * ===========================
+ */
+router.get('/', async (req, res) => {
+  try {
+    const bazaars = await Bazaar.find().sort({ startDate: 1 });
+    res.json(bazaars);
+  } catch (err) {
+    res.status(500).json({ message: 'Error fetching bazaars', error: err.message });
+  }
+});
+
+/**
+ * ===========================
+ * PUBLIC — GET SINGLE BAZAAR BY ID
+ * (for edit or details page)
+ * ===========================
+ */
+router.get('/:id', async (req, res) => {
+  try {
+    const bazaar = await Bazaar.findById(req.params.id);
+    if (!bazaar) return res.status(404).json({ message: 'Bazaar not found' });
+    res.json(bazaar);
+  } catch (err) {
+    res.status(500).json({ message: 'Error fetching bazaar', error: err.message });
+  }
+});
+
+/**
+ * ===========================
  * EVENTS OFFICE — CREATE BAZAAR
- * Only accessible to users with role: 'events_office'
+ * ===========================
  */
 router.post('/', authenticateToken, requireRole('events_office'), async (req, res) => {
   try {
@@ -33,15 +64,17 @@ router.post('/', authenticateToken, requireRole('events_office'), async (req, re
 });
 
 /**
+ * ===========================
  * EVENTS OFFICE — EDIT BAZAAR DETAILS
  * Only if the bazaar hasn’t started yet
+ * ===========================
  */
 router.put('/:id', authenticateToken, requireRole('events_office'), async (req, res) => {
   try {
     const bazaar = await Bazaar.findById(req.params.id);
     if (!bazaar) return res.status(404).json({ message: 'Bazaar not found' });
 
-    // Prevent editing if the bazaar has started
+    // Prevent editing if the bazaar has already started
     const now = new Date();
     if (now >= new Date(bazaar.startDate)) {
       return res.status(400).json({ message: 'Cannot edit a bazaar that has already started' });
@@ -57,7 +90,9 @@ router.put('/:id', authenticateToken, requireRole('events_office'), async (req, 
 });
 
 /**
+ * ===========================
  * VENDOR — APPLY TO JOIN A BAZAAR
+ * ===========================
  */
 router.post('/:id/apply', authenticateToken, requireRole('vendor'), async (req, res) => {
   try {
@@ -69,22 +104,20 @@ router.post('/:id/apply', authenticateToken, requireRole('vendor'), async (req, 
       return res.status(400).json({ message: 'Attendees and boothSize are required' });
     }
 
-    // prevent multiple applications from same vendor
+    // Prevent duplicate applications
     const alreadyApplied = bazaar.applications.some(app => app.vendor.toString() === req.user.id);
     if (alreadyApplied) {
       return res.status(400).json({ message: 'You already applied for this bazaar' });
     }
 
-    const application = {
+    bazaar.applications.push({
       vendor: req.user.id,
       attendees,
       boothSize,
       status: 'pending',
-    };
+    });
 
-    bazaar.applications.push(application);
     await bazaar.save();
-
     res.status(201).json({ message: 'Application submitted successfully', bazaar });
   } catch (err) {
     res.status(500).json({ message: 'Error applying to bazaar', error: err.message });
@@ -92,7 +125,9 @@ router.post('/:id/apply', authenticateToken, requireRole('vendor'), async (req, 
 });
 
 /**
- * VENDOR — APPLY FOR A BOOTH SETUP (separate form)
+ * ===========================
+ * VENDOR — APPLY FOR A BOOTH SETUP
+ * ===========================
  */
 router.post('/:id/booth', authenticateToken, requireRole('vendor'), async (req, res) => {
   try {
@@ -126,7 +161,9 @@ router.post('/:id/booth', authenticateToken, requireRole('vendor'), async (req, 
 });
 
 /**
- * VENDOR — VIEW MY APPLICATIONS (accepted/pending/rejected)
+ * ===========================
+ * VENDOR — VIEW MY APPLICATIONS
+ * ===========================
  */
 router.get('/my-applications', authenticateToken, requireRole('vendor'), async (req, res) => {
   try {
