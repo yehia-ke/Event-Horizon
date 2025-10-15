@@ -7,6 +7,7 @@ import {
   getVendorRequestsByEvent,
   updateVendorRequestStatus,
   approveVendorRequest,
+  getMyVendorRequests,  
   rejectVendorRequest
 } from '../controllers/VendorParticipationController.js';
 import { viewUpcomingBazaars } from '../controllers/vendorController.js';
@@ -17,7 +18,7 @@ const router = express.Router();
 router.post('/apply', createVendorRequest);
 
 // Vendor views all their applications (requires login)
-router.get('/applications', authenticateToken, getAllVendorRequests);
+// router.get('/applications', authenticateToken, getAllVendorRequests);
 
 // View upcoming bazaars
 router.get('/bazaars', authenticateToken, viewUpcomingBazaars);
@@ -29,5 +30,7 @@ router.get('/event/:eventId', authenticateToken, getVendorRequestsByEvent);
 router.put('/status/:requestId', authenticateToken, updateVendorRequestStatus);
 router.put('/approve/:requestId', authenticateToken, approveVendorRequest);
 router.put('/reject/:requestId', authenticateToken, rejectVendorRequest);
+
+router.get('/my-applications', authenticateToken, getMyVendorRequests);
 
 export default router;

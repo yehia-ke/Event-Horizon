@@ -28,12 +28,18 @@ export async function createVendorRequest(req, res, next) {
       return res.status(400).json({ message: 'Missing required fields' });
     }
 
+    let event;
     if (eventType === 'bazaar') {
-  event = await Bazaar.findById(eventId);
-} else {
-  event = await Event.findById(eventId);
-}
+      event = await Bazaar.findById(eventId);
+    } else if (eventType === 'booth') {
+      event = await Event.findById(eventId);
+    } else {
+      return res.status(400).json({ message: 'Invalid event type' });
+    }
 
+    if (!event) {
+      return res.status(404).json({ message: `${eventType} not found` });
+    }
 
     // ✅ Verify event exists
   //  const event = await Event.findById(eventId);
@@ -182,3 +188,4 @@ export async function rejectVendorRequest(req, res, next) {
   req.body.status = 'rejected';
   return updateVendorRequestStatus(req, res, next);
 }
+
