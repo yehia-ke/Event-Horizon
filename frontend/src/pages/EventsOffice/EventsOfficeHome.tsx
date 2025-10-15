@@ -44,6 +44,15 @@ export default function EventsOfficeHome() {
               </svg>
               <span>Vendor Requests</span>
             </button>
+            <button
+              onClick={() => navigate('/events-office/sessions')}
+              className="flex items-center gap-2 bg-[#271E37] bg-opacity-60 hover:bg-opacity-80 text-white px-4 py-2 rounded-lg transition-colors duration-200 border border-gray-600 hover:border-[#a78bfa]"
+            >
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
+              </svg>
+              <span>Gym Sessions</span>
+            </button>
           </div>
         </div>
         
