@@ -1,6 +1,6 @@
 import mongoose from 'mongoose';
 import Joi from 'joi';
-import { Event, Workshop, Trip } from '../models/Event.js';
+import { Event, Workshop, Trip, Conference } from '../models/Event.js';
 
 // Joi schema for optional query parameters (for future extensibility)
 const getEventsSchema = Joi.object({});
@@ -82,6 +82,189 @@ export async function getAllEvents(req, res, next) {
     const events = await Event.find().populate('ownerId').lean();
 
     res.json({ events });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// Joi schema for creating a conference
+const createConferenceSchema = Joi.object({
+  eventName: Joi.string().required(),
+  location: Joi.string().required(),
+  startTime: Joi.date().iso().required(),
+  endTime: Joi.date().iso().required(),
+  description: Joi.string().required(),
+  fullAgenda: Joi.string().required(),
+  websiteLink: Joi.string().uri().required(),
+  budget: Joi.number().min(0).required(),
+  fundingSource: Joi.string().valid('external', 'GUC').required(),
+  extraResources: Joi.string().allow('').optional(),
+  registrationDeadline: Joi.date().iso().required()
+});
+
+// Joi schema for updating a conference
+const updateConferenceSchema = Joi.object({
+  eventName: Joi.string().optional(),
+  location: Joi.string().optional(),
+  startTime: Joi.date().iso().optional(),
+  endTime: Joi.date().iso().optional(),
+  description: Joi.string().optional(),
+  fullAgenda: Joi.string().optional(),
+  websiteLink: Joi.string().uri().optional(),
+  budget: Joi.number().min(0).optional(),
+  fundingSource: Joi.string().valid('external', 'GUC').optional(),
+  extraResources: Joi.string().allow('').optional(),
+  registrationDeadline: Joi.date().iso().optional()
+}).min(1); // At least one field must be provided
+
+// Create a new conference
+export async function createConference(req, res, next) {
+  try {
+    const userId = req.user?.id;
+    
+    // Validate request body
+    const { value, error } = createConferenceSchema.validate(req.body);
+    if (error) {
+      return res.status(400).json({ success: false, message: error.details[0].message });
+    }
+
+    // Create conference
+    const conference = new Conference({
+      eventType: 'conference',
+      ownerId: userId,
+      ...value
+    });
+
+    await conference.save();
+    
+    // Populate owner data before sending response
+    await conference.populate('ownerId');
+
+    res.status(201).json({ 
+      success: true, 
+      message: 'Conference created successfully',
+      conference 
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// Get all conferences (only for the logged-in user)
+export async function getAllConferences(req, res, next) {
+  try {
+    const userId = req.user?.id;
+    
+    // Note: Conference.find() queries the 'events' collection 
+    // and filters for documents where eventType === 'conference'
+    // This is Mongoose's discriminator pattern
+    // Only return conferences created by the logged-in user
+    const conferences = await Conference.find({ ownerId: userId }).populate('ownerId').lean();
+    res.json({ success: true, conferences });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// Get a single conference by ID (only if user is the owner)
+export async function getConferenceById(req, res, next) {
+  try {
+    const userId = req.user?.id;
+    const { conferenceId } = req.params;
+    
+    if (!mongoose.Types.ObjectId.isValid(conferenceId)) {
+      return res.status(400).json({ success: false, message: 'Invalid conference ID' });
+    }
+
+    const conference = await Conference.findById(conferenceId).populate('ownerId');
+    
+    if (!conference) {
+      return res.status(404).json({ success: false, message: 'Conference not found' });
+    }
+
+    // Check if user is the owner of the conference
+    if (conference.ownerId._id.toString() !== userId.toString()) {
+      return res.status(403).json({ success: false, message: 'You are not authorized to view this conference' });
+    }
+
+    res.json({ success: true, conference });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// Update a conference
+export async function updateConference(req, res, next) {
+  try {
+    const userId = req.user?.id;
+    const { conferenceId } = req.params;
+    
+    if (!mongoose.Types.ObjectId.isValid(conferenceId)) {
+      return res.status(400).json({ success: false, message: 'Invalid conference ID' });
+    }
+
+    // Validate request body
+    const { value, error } = updateConferenceSchema.validate(req.body);
+    if (error) {
+      return res.status(400).json({ success: false, message: error.details[0].message });
+    }
+
+    // Find conference
+    const conference = await Conference.findById(conferenceId);
+    
+    if (!conference) {
+      return res.status(404).json({ success: false, message: 'Conference not found' });
+    }
+
+    // Check if user is the owner of the conference
+    if (conference.ownerId.toString() !== userId.toString()) {
+      return res.status(403).json({ success: false, message: 'You are not authorized to update this conference' });
+    }
+
+    // Update conference fields
+    Object.assign(conference, value);
+    await conference.save();
+    
+    // Populate owner data before sending response
+    await conference.populate('ownerId');
+
+    res.json({ 
+      success: true, 
+      message: 'Conference updated successfully',
+      conference 
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// Delete a conference
+export async function deleteConference(req, res, next) {
+  try {
+    const userId = req.user?.id;
+    const { conferenceId } = req.params;
+    
+    if (!mongoose.Types.ObjectId.isValid(conferenceId)) {
+      return res.status(400).json({ success: false, message: 'Invalid conference ID' });
+    }
+
+    const conference = await Conference.findById(conferenceId);
+    
+    if (!conference) {
+      return res.status(404).json({ success: false, message: 'Conference not found' });
+    }
+
+    // Check if user is the owner of the conference
+    if (conference.ownerId.toString() !== userId.toString()) {
+      return res.status(403).json({ success: false, message: 'You are not authorized to delete this conference' });
+    }
+
+    await Conference.findByIdAndDelete(conferenceId);
+
+    res.json({ 
+      success: true, 
+      message: 'Conference deleted successfully'
+    });
   } catch (err) {
     next(err);
   }

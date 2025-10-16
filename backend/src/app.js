@@ -8,6 +8,7 @@ import sessionRoutes from './routes/session.js';
 import userRoutes from './routes/user.js';
 import signupRequestRoutes from './routes/signupRequests.js';
 import debugRoutes from './routes/debug.js';
+import conferenceRoutes from './routes/conference.js';
 
 const app = express();
 
@@ -24,6 +25,7 @@ app.use('/api/sessions', sessionRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/signup-requests', signupRequestRoutes);
 app.use('/api/debug', debugRoutes);
+app.use('/api/conferences', conferenceRoutes);
 
 // Not found
 app.use((req, res, next) => {

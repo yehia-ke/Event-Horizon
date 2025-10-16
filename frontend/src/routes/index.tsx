@@ -12,6 +12,7 @@ import StaffHome from '../pages/Staff/StaffHome'
 import ProfessorHome from '../pages/Professor/ProfessorHome'
 import TAHome from '../pages/TA/TAHome'
 import EventsOfficeHome from '../pages/EventsOffice/EventsOfficeHome'
+import MyConferences from '../pages/EventsOffice/MyConferences'
 import VendorHome from '../pages/Vendor/VendorHome'
 import Events from '../pages/Events/Events'
 import Unauthorized from '../pages/Unauthorized/Unauthorized'
@@ -40,6 +41,7 @@ const AppRoutes: React.FC = () => {
       <Route path="/professor" element={<ProtectedRoute allowedRoles={['professor']}><ProfessorHome /></ProtectedRoute>} />
       <Route path="/ta" element={<ProtectedRoute allowedRoles={['ta']}><TAHome /></ProtectedRoute>} />
       <Route path="/events-office" element={<ProtectedRoute allowedRoles={['events_office']}><EventsOfficeHome /></ProtectedRoute>} />
+      <Route path="/my-conferences" element={<ProtectedRoute allowedRoles={['events_office']}><MyConferences /></ProtectedRoute>} />
       <Route
         path="/events"
         element={
