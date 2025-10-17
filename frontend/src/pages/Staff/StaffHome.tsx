@@ -36,6 +36,12 @@ export default function StaffHome() {
             This is your staff dashboard. Here you can view and register for events, 
             manage your registrations, and access staff-specific features.
           </p>
+          <button 
+            onClick={() => navigate("/gym-schedule")} 
+            className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg mb-6 transition-colors duration-200 font-medium"
+          >
+            View Gym Schedule
+          </button>
         </div>
       </div>
     </div>

@@ -1,5 +1,6 @@
 import { useNavigate } from 'react-router-dom'
 import { logout } from '../../api/auth'
+import { ManageTrips } from '../../components/ManageTrips/ManageTrips'
 
 export default function EventsOfficeHome() {
   const navigate = useNavigate()
@@ -67,6 +68,12 @@ export default function EventsOfficeHome() {
             This is your events office dashboard. Here you can create and manage events, 
             view registrations, and access event management features.
           </p>
+
+          <button onClick={() => navigate("/gym-schedule")} className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg mb-6 transition-colors duration-200 font-medium">
+            View Gym Schedule
+          </button>
+
+          <ManageTrips />
         </div>
       </div>
     </div>

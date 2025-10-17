@@ -163,6 +163,19 @@ export default function ProfessorHome() {
               ))}
             </ul>
           </div>
+        
+        <div className="bg-[#1a1629] bg-opacity-95 rounded-xl shadow-xl p-6 border border-[#271E37]">
+          <h2 className="text-2xl font-semibold text-[#a78bfa] mb-6">Welcome, Professor!</h2>
+          <p className="text-gray-300">
+            This is your professor dashboard. Here you can view and register for events, 
+            manage your registrations, and access professor-specific features.
+          </p>
+          <button 
+            onClick={() => navigate("/gym-schedule")} 
+            className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg mb-6 transition-colors duration-200 font-medium"
+          >
+            View Gym Schedule
+          </button>
         </div>
       </div>
 
@@ -316,6 +329,7 @@ export default function ProfessorHome() {
           </div>
         </div>
       )}
+    </div>
     </div>
   );
 }

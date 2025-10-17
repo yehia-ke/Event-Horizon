@@ -283,6 +283,6 @@ export async function getUserSessions(req, res, next) {
 
     res.json(sessions);
   } catch (err) {
-    next(err);
+    next(err); // Keep error handling intact
   }
 }

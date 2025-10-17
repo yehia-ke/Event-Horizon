@@ -135,3 +135,7 @@ export async function getAllEvents(): Promise<Event[]> {
     throw error
   }
 }
+
+// Update an existing trip by ID api
+export const updateTrip = (id: string, tripData: Partial<Trip>) => 
+  api<{ trip: Trip }>(`/api/events/trips/${id}`, { method: 'PUT', body: JSON.stringify(tripData) });

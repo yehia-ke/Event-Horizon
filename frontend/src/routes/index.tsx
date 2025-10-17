@@ -20,12 +20,15 @@ import Events from '../pages/Events/Events'
 import Unauthorized from '../pages/Unauthorized/Unauthorized'
 import NotFound from '../pages/NotFound/NotFound'
 import WorkshopCreate from '../pages/Workshop/WorkshopCreate.tsx'
+import CourtSchedule from '../pages/CourtSchedules/CourtSchedule'
+
 
 // Components
 import RequireAdmin from '../components/RequireAdmin/RequireAdmin'
 import ProtectedRoute from '../components/ProtectedRoute/ProtectedRoute'
 import AuthGuard from '../components/AuthGuard/AuthGuard'
 import RoleBasedRedirect from '../components/RoleBasedRedirect/RoleBasedRedirect'
+import GymSchedule from '../pages/GymSchedule/GymSchedule'
 
 const AppRoutes: React.FC = () => {
   return (
@@ -68,6 +71,9 @@ const AppRoutes: React.FC = () => {
 
       <Route path="/vendor" element={<ProtectedRoute allowedRoles={['vendor']}><VendorHome /></ProtectedRoute>} />
       <Route path="/workshops/create" element={<ProtectedRoute allowedRoles={['professor']}><WorkshopCreate /></ProtectedRoute>} />
+      <Route path="/court-schedules" element={<ProtectedRoute allowedRoles={['student']}><CourtSchedule /></ProtectedRoute>} />
+      <Route path="/gym-schedule" element={<ProtectedRoute allowedRoles={['student','staff','ta','professor','events_office']}><GymSchedule /></ProtectedRoute>}></Route>
+
       <Route path="*" element={<NotFound />} />
     </Routes>
   )

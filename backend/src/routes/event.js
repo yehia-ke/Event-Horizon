@@ -1,7 +1,8 @@
 
 import express from 'express';
-import { getAllEvents, createEvent, approveWorkshop, publishWorkshop, rejectWorkshop, deleteEvent, makePendingWorkshop, unpublishWorkshop, requestWorkshopEdit,  registerForEvent, unregisterForEvent, updateWorkshopEvent, createWorkshopEvent } from '../controllers/EventController.js';
+import { getAllEvents, createEvent, approveWorkshop, publishWorkshop, rejectWorkshop, deleteEvent, makePendingWorkshop, unpublishWorkshop, requestWorkshopEdit,  registerForEvent, unregisterForEvent, updateWorkshopEvent, createWorkshopEvent, editTrip } from '../controllers/EventController.js';
 import { authenticateToken, requireAdmin, requireEventsOffice, requireAdminOrEventsOffice } from '../middleware/auth.js';
+import { isEventsOffice } from '../middleware/isEventsOffice.js';
 
 const router = express.Router();
 
@@ -22,5 +23,6 @@ router.post('/:eventId/request-edit', authenticateToken, requireEventsOffice, re
 router.post('/:eventId/register', authenticateToken, registerForEvent);
 router.post('/:eventId/unregister', authenticateToken, unregisterForEvent);
 router.put('/:workshopId', updateWorkshopEvent);
+router.route('/trips/:id').put(authenticateToken, isEventsOffice, editTrip);
 
 export default router;
