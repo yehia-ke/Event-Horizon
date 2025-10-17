@@ -52,7 +52,10 @@ export default function CreateBazaarPage() {
     }
 
     try {
-      const response = await fetch("http://localhost:5000/api/bazaars", {
+      // Extract user ID from token
+      const decoded = jwtDecode<TokenPayload>(token);
+      
+      const response = await fetch("http://localhost:4000/api/bazaars", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -65,6 +68,7 @@ export default function CreateBazaarPage() {
           location,
           description,
           registrationDeadline,
+          ownerId: decoded.id,
         }),
       });
 
@@ -75,7 +79,7 @@ export default function CreateBazaarPage() {
 
       setSuccess("✅ Bazaar created successfully!");
       setTimeout(() => navigate("/bazaars"), 1200);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error(err);
       setError("❌ Error creating bazaar. Please try again.");
     }

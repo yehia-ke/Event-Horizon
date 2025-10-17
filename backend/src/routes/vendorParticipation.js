@@ -37,7 +37,7 @@ router.get(
     try {
       const applicants = await VendorParticipation.find()
         .populate('vendorId', 'name email companyName')
-        .populate('eventId', 'eventName name location startDate endDate') // include both in case of field mismatch
+        .populate('eventId', 'eventName name location startTime endTime') // using Event schema field names
         .sort({ createdAt: -1 });
 
       // Map response for frontend
@@ -48,8 +48,8 @@ router.get(
         location: a.eventId?.location || "Unknown Location",
         type: a.eventType,
         status: a.status,
-        startDate: a.eventId?.startDate,
-        endDate: a.eventId?.endDate,
+        startDate: a.eventId?.startTime,
+        endDate: a.eventId?.endTime,
         description: a.businessDescription,
       }));
 

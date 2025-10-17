@@ -1,7 +1,6 @@
 // src/controllers/vendorParticipationController.js
 import { VendorParticipation } from '../models/VendorParticipation.js';
-import { Event } from '../models/Event.js';
-import { Bazaar } from '../models/Bazaar.js';
+import { Event, Bazaar } from '../models/Event.js';
 
 
 /**

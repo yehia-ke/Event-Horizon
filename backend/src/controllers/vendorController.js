@@ -1,11 +1,11 @@
-import { Bazaar } from '../models/Bazaar.js';
-import { VendorParticipation }  from '../models/VendorParticipation.js';
+import { Bazaar } from '../models/Event.js';
+import { VendorParticipation } from '../models/VendorParticipation.js';
 
 // 📦 1️⃣ View upcoming bazaars
 export const viewUpcomingBazaars = async (req, res) => {
   try {
     const bazaars = await Bazaar.find({
-      startDate: { $gte: new Date() },
+      startTime: { $gte: new Date() },
     });
     res.json(bazaars);
   } catch (err) {
@@ -50,7 +50,7 @@ export const viewMyApplications = async (req, res) => {
 
     // ✅ Populate event (bazaar) info with correct field names
     const applications = await VendorParticipation.find({ vendorId })
-      .populate("eventId", "name location startDate endDate")
+      .populate("eventId", "eventName location startTime endTime")
       .lean();
 
     console.log("🧾 Raw applications:", applications);
@@ -59,10 +59,10 @@ export const viewMyApplications = async (req, res) => {
     const formatted = applications.map((a) => ({
       _id: a._id,
       eventId: a.eventId?._id,
-      bazaarName: a.eventId?.name || "Unnamed Event",
+      bazaarName: a.eventId?.eventName || "Unnamed Event",
       location: a.eventId?.location || "Unknown Location",
-      startDate: a.eventId?.startDate || null,
-      endDate: a.eventId?.endDate || null,
+      startDate: a.eventId?.startTime || null,
+      endDate: a.eventId?.endTime || null,
       companyName: a.companyName,
       contactPerson: a.contactPerson,
       status: a.status,
@@ -86,7 +86,7 @@ export const viewAcceptedApplications = async (req, res) => {
     const accepted = await VendorParticipation.find({
       vendorId,
       status: 'accepted',
-    }).populate('bazaarId', 'name location startDate endDate');
+    }).populate('bazaarId', 'eventName location startTime endTime');
     res.json(accepted);
   } catch (err) {
     res.status(500).json({ message: err.message });
@@ -99,7 +99,7 @@ export const getApplicantsForBazaar = async (req, res) => {
     const { bazaarId } = req.params;
     const applications = await VendorParticipation.find({ eventId: bazaarId })
       .populate('vendorId', 'name email') // optional, if you have vendor user data
-      .populate('eventId', 'name location')
+      .populate('eventId', 'eventName location')
       .lean();
 
     res.json(applications);

@@ -14,10 +14,10 @@ interface Application {
   _id: string;
   eventId: {
     _id: string;
-    name?: string;
+    eventName?: string;
     location?: string;
-    startDate?: string;
-    endDate?: string;
+    startTime?: string;
+    endTime?: string;
   };
   eventType: string;
   companyName: string;
@@ -68,7 +68,7 @@ export default function VendorApplications() {
         if (!res.ok) throw new Error("Failed to fetch applications");
         const data = await res.json();
         setApplications(data);
-      } catch (err: any) {
+      } catch (err: unknown) {
         console.error(err);
         setError("❌ Failed to load applications");
       } finally {
@@ -143,19 +143,19 @@ export default function VendorApplications() {
                 className="bg-[#1a1629] border border-[#3b2a5e] p-6 rounded-xl shadow-lg hover:shadow-[#a78bfa]/40 transition"
               >
                 <h2 className="text-xl font-semibold text-[#a78bfa] mb-2">
-                  {app.eventId?.name || "Unnamed Event"}
+                  {app.eventId?.eventName || "Unnamed Event"}
                 </h2>
                 <p className="text-sm text-gray-400 mb-2">
                   📍 {app.eventId?.location || "Unknown Location"}
                 </p>
                 <p className="text-gray-300">
                   🗓️{" "}
-                  {app.eventId?.startDate
-                    ? new Date(app.eventId.startDate).toLocaleDateString()
+                  {app.eventId?.startTime
+                    ? new Date(app.eventId.startTime).toLocaleDateString()
                     : "N/A"}{" "}
                   –{" "}
-                  {app.eventId?.endDate
-                    ? new Date(app.eventId.endDate).toLocaleDateString()
+                  {app.eventId?.endTime
+                    ? new Date(app.eventId.endTime).toLocaleDateString()
                     : "N/A"}
                 </p>
                 <p className="text-gray-400 mt-2">

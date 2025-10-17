@@ -251,3 +251,4 @@ prisma/*.sqlite
 
 # Ignore Husky hooks
 .husky/_/
+.github/copilot-instructions.md

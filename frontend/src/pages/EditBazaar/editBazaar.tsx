@@ -7,6 +7,7 @@ interface BazaarFormData {
   location: string;
   startDate: string;
   endDate: string;
+  registrationDeadline: string;
   description: string;
 }
 
@@ -19,6 +20,7 @@ export default function EditBazaar() {
     location: "",
     startDate: "",
     endDate: "",
+    registrationDeadline: "",
     description: "",
   });
 
@@ -30,17 +32,18 @@ export default function EditBazaar() {
     async function fetchBazaar() {
       try {
         const token = localStorage.getItem("token");
-        const res = await axios.get(`http://localhost:5000/api/bazaars/${id}`, {
+        const res = await axios.get(`http://localhost:4000/api/bazaars/${id}`, {
           headers: {
             Authorization: token ? `Bearer ${token}` : "",
           },
         });
 
         setFormData({
-          name: res.data.name || "",
+          name: res.data.eventName || "",
           location: res.data.location || "",
-          startDate: res.data.startDate || "",
-          endDate: res.data.endDate || "",
+          startDate: res.data.startTime || "",
+          endDate: res.data.endTime || "",
+          registrationDeadline: res.data.registrationDeadline || "",
           description: res.data.description || "",
         });
       } catch (err) {
@@ -72,9 +75,21 @@ export default function EditBazaar() {
         return;
       }
 
+      // Transform form data to match Event schema field names
+      const updateData = {
+        eventName: formData.name,
+        startTime: formData.startDate,
+        endTime: formData.endDate,
+        location: formData.location,
+        registrationDeadline: formData.registrationDeadline,
+        description: formData.description,
+      };
+
+      console.log('Sending update data:', updateData);
+
       const res = await axios.put(
-        `http://localhost:5000/api/bazaars/${id}`,
-        formData,
+        `http://localhost:4000/api/bazaars/${id}`,
+        updateData,
         {
           headers: {
             "Content-Type": "application/json",
@@ -161,6 +176,18 @@ export default function EditBazaar() {
                 required
               />
             </div>
+          </div>
+
+          <div>
+            <label className="block text-gray-300 mb-1">Registration Deadline</label>
+            <input
+              type="date"
+              name="registrationDeadline"
+              value={formData.registrationDeadline ? formData.registrationDeadline.split("T")[0] : ""}
+              onChange={handleChange}
+              className="w-full px-4 py-2 rounded-md bg-[#271E37] text-white"
+              required
+            />
           </div>
 
           <div>

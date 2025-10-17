@@ -12,12 +12,13 @@ interface CustomJwtPayload extends JwtPayload {
 
 interface Bazaar {
   _id: string;
-  name: string;
+  eventName: string;
   description: string;
   location: string;
-  startDate: string;
-  endDate: string;
+  startTime: string;
+  endTime: string;
   registrationDeadline: string;
+  eventType: string;
 }
 
 export default function BazaarList() {
@@ -52,13 +53,13 @@ export default function BazaarList() {
     async function fetchBazaars() {
       try {
         const token = localStorage.getItem("token");
-        const res = await fetch("http://localhost:5000/api/bazaars", {
+        const res = await fetch("http://localhost:4000/api/bazaars", {
           headers: { Authorization: `Bearer ${token}` },
         });
         if (!res.ok) throw new Error("Failed to fetch bazaars");
         const data = await res.json();
         setBazaars(data);
-      } catch (err: any) {
+      } catch (err: unknown) {
         console.error(err);
         setError("❌ Failed to load bazaars");
       }
@@ -92,7 +93,7 @@ export default function BazaarList() {
                 className="bg-[#1a1629] border border-[#3b2a5e] p-6 rounded-xl shadow-lg hover:shadow-[#a78bfa]/40 transition"
               >
                 <h2 className="text-2xl font-semibold text-[#a78bfa] mb-2">
-                  {bazaar.name}
+                  {bazaar.eventName}
                 </h2>
                 <p className="text-gray-300 mb-3">{bazaar.description}</p>
                 <p className="text-sm text-gray-400">
@@ -100,11 +101,11 @@ export default function BazaarList() {
                 </p>
                 <p className="text-sm text-gray-400">
                   🕓 <strong>Start:</strong>{" "}
-                  {new Date(bazaar.startDate).toLocaleString()}
+                  {new Date(bazaar.startTime).toLocaleString()}
                 </p>
                 <p className="text-sm text-gray-400">
                   🕓 <strong>End:</strong>{" "}
-                  {new Date(bazaar.endDate).toLocaleString()}
+                  {new Date(bazaar.endTime).toLocaleString()}
                 </p>
                 <p className="text-sm text-gray-400 mb-4">
                   ⏰ <strong>Registration Deadline:</strong>{" "}
