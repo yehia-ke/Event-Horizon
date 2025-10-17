@@ -32,6 +32,9 @@ export default function VendorApplications() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
 
+  // ✅ Filter state: "accepted" or "pendingOrRejected"
+  const [filter, setFilter] = useState<"accepted" | "pendingOrRejected">("accepted");
+
   // 🔐 Ensure vendor access
   useEffect(() => {
     const token = localStorage.getItem("token");
@@ -76,6 +79,12 @@ export default function VendorApplications() {
     fetchApplications();
   }, []);
 
+  // ✅ Filtered applications based on current filter
+  const filteredApplications = applications.filter((app) => {
+    if (filter === "accepted") return app.status === "accepted";
+    return app.status !== "accepted"; // pending or rejected
+  });
+
   if (loading)
     return (
       <div className="flex justify-center items-center min-h-screen text-white">
@@ -98,17 +107,37 @@ export default function VendorApplications() {
           </button>
         </div>
 
+        {/* ✅ Filter buttons */}
+        <div className="flex gap-3 mb-6">
+          <button
+            onClick={() => setFilter("accepted")}
+            className={`px-4 py-2 rounded-lg font-medium ${
+              filter === "accepted" ? "bg-green-500 text-white" : "bg-gray-700"
+            }`}
+          >
+            Accepted
+          </button>
+          <button
+            onClick={() => setFilter("pendingOrRejected")}
+            className={`px-4 py-2 rounded-lg font-medium ${
+              filter === "pendingOrRejected" ? "bg-red-500 text-white" : "bg-gray-700"
+            }`}
+          >
+            Pending / Rejected
+          </button>
+        </div>
+
         {error && (
           <p className="text-red-500 font-semibold text-center mb-6">{error}</p>
         )}
 
-        {applications.length === 0 ? (
+        {filteredApplications.length === 0 ? (
           <p className="text-center text-gray-400">
-            You haven’t applied to any bazaars yet.
+            No applications found for this filter.
           </p>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {applications.map((app) => (
+            {filteredApplications.map((app) => (
               <div
                 key={app._id}
                 className="bg-[#1a1629] border border-[#3b2a5e] p-6 rounded-xl shadow-lg hover:shadow-[#a78bfa]/40 transition"
