@@ -1,5 +1,6 @@
 import { useNavigate } from 'react-router-dom'
 import { logout } from '../../api/auth'
+import EventRegistration from '../../components/EventRegistration/EventRegistration'
 
 export default function StudentHome() {
   const navigate = useNavigate()
@@ -22,13 +23,7 @@ export default function StudentHome() {
           </button>
         </div>
         
-        <div className="bg-[#1a1629] bg-opacity-95 rounded-xl shadow-xl p-6 border border-[#271E37]">
-          <h2 className="text-2xl font-semibold text-[#a78bfa] mb-6">Welcome, Student!</h2>
-          <p className="text-gray-300">
-            This is your student dashboard. Here you can view and register for events, 
-            manage your registrations, and access student-specific features.
-          </p>
-        </div>
+        <EventRegistration userRole="student" />
       </div>
     </div>
   )

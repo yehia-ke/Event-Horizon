@@ -31,3 +31,21 @@ export async function requestWorkshopEdit(eventId: string) {
 export async function deleteEvent(eventId: string) {
   return api(`/api/events/${eventId}`, { method: 'DELETE' })
 }
+
+export async function registerForEvent(registrationData: {
+  name: string;
+  email: string;
+  studentOrStaffId: string;
+  eventName: string;
+  eventType: 'workshop' | 'trip';
+}) {
+  return api('/api/events/register', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(registrationData)
+  })
+}
+
+export async function getUserRegistrations() {
+  return api('/api/events/my-registrations', { method: 'GET' })
+}
