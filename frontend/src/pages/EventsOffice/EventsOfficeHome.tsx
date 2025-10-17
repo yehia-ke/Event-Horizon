@@ -1,14 +1,34 @@
 import { useNavigate } from 'react-router-dom'
 import { logout } from '../../api/auth'
 import { ManageTrips } from '../../components/ManageTrips/ManageTrips'
+import { useState, useEffect } from 'react'
+import { getAllEvents, type Trip, type Event } from '../../api/events'
 
 export default function EventsOfficeHome() {
   const navigate = useNavigate()
+  const [showManageTrips, setShowManageTrips] = useState(false)
+  const [trips, setTrips] = useState<Trip[]>([]);
+  const [selectedTrip, setSelectedTrip] = useState<Trip | null>(null);
+
+  const fetchTrips = async () => {
+    try {
+      const response: Event[] = await getAllEvents();
+      const onlyTrips = response.filter((r): r is Trip => r.eventType === 'trip')
+      setTrips(onlyTrips);
+    } catch (error) {
+      console.error('Error fetching trips:', error)
+    }
+  }
+
+  useEffect(() => { fetchTrips() }, [])
+
+
 
   function handleLogout() {
     logout()
     navigate('/login')
   }
+  
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-[#271E37] to-[#1a1629] p-6">
@@ -59,6 +79,15 @@ export default function EventsOfficeHome() {
               </svg>
               <span>Gym Sessions</span>
             </button>
+            <button
+              onClick={() => { setSelectedTrip(null); setShowManageTrips(true) }}
+              className="flex items-center gap-2 bg-[#271E37] bg-opacity-60 hover:bg-opacity-80 text-white px-4 py-2 rounded-lg transition-colors duration-200 border border-gray-600 hover:border-[#a78bfa]"
+            >
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3" />
+              </svg>
+              <span>Manage Trips</span>
+            </button>
           </div>
         </div>
         
@@ -73,7 +102,44 @@ export default function EventsOfficeHome() {
             View Gym Schedule
           </button>
 
-          <ManageTrips />
+          {showManageTrips && (
+            <ManageTrips
+              isOpen={showManageTrips}
+              selectedTrip={selectedTrip}
+              onClose={() => { setShowManageTrips(false); setSelectedTrip(null); fetchTrips() }}
+            />
+          )}
+        </div>
+         <h4 className="text-md font-semibold text-gray-200">Trips</h4>
+  <div className="space-y-4 mt-2 max-h-64 overflow-auto">
+          {trips.map((trip) => (
+            <div key={trip._id} className="bg-[#271E37] border border-[#3b2f52] p-3 rounded-lg hover:border-[#a78bfa] transition">
+              <div className="flex justify-between items-start">
+                <div>
+                  <h4 className="text-lg font-semibold text-[#a78bfa]">{trip.eventName}</h4>
+                  <p className="text-gray-300">{trip.location}</p>
+                  <p className="text-gray-400 text-sm">From: {trip.startTime ? new Date(trip.startTime).toLocaleString() : 'N/A'}</p>
+                </div>
+                <div className="flex flex-col items-end gap-2">
+                  <p className="text-gray-400">Price: ${trip.price ?? 'N/A'}</p>
+                  {(() => {
+                    const start = trip.startTime ? new Date(trip.startTime) : null
+                    const isPast = start ? start.getTime() < Date.now() : false
+                    return (
+                      <button
+                        onClick={() => { if (!isPast) { setSelectedTrip(trip); setShowManageTrips(true) } }}
+                        className={`mt-2 text-sm px-3 py-1 rounded-md ${isPast ? 'bg-gray-600 text-gray-300 cursor-not-allowed' : 'bg-[#a78bfa] text-[#1a1629]'}`}
+                        disabled={isPast}
+                        title={isPast ? 'Cannot edit past trips' : 'Edit trip'}
+                      >
+                        Edit
+                      </button>
+                    )
+                  })()}
+                </div>
+              </div>
+            </div>
+          ))}
         </div>
       </div>
     </div>

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import CourtService from "../../api/court";
 import type { CourtType } from "../../api/court";
+import { useNavigate } from 'react-router-dom'
 
 export default function CourtSchedule() {
   const [courts, setCourts] = useState<CourtType[]>([]);
@@ -8,6 +9,7 @@ export default function CourtSchedule() {
   const [type, setType] = useState("");
   const [date, setDate] = useState("");
   const [time, setTime] = useState("");
+  const navigate = useNavigate()
 
   // Fetch all courts
   useEffect(() => {
@@ -28,6 +30,12 @@ export default function CourtSchedule() {
     <div className="min-h-screen bg-gradient-to-br from-[#271E37] to-[#1a1629] p-6">
       <div className="max-w-7xl mx-auto">
         <h1 className="text-3xl font-bold text-[#a78bfa] mb-8">Court Schedules</h1>
+        <button
+              onClick={() => navigate('/dashboard')}
+              className="bg-[#7c3aed] hover:bg-[#6d28d9] text-white px-4 py-2 rounded-lg transition-colors duration-200 font-medium"
+            >
+              Back to dashboard
+            </button>
         
         {/* All Courts Section */}
         <div className="bg-[#1a1629] bg-opacity-95 rounded-xl shadow-xl p-6 border border-[#271E37] mb-8">

@@ -34,6 +34,7 @@ export default function SessionManagement() {
     maxParticipants: 20
   })
   const [formLoading, setFormLoading] = useState<boolean>(false)
+  const [formError, setFormError] = useState<string | null>(null)
 
   const sessionTypes = [
     { value: 'yoga', label: 'Yoga' },
@@ -128,11 +129,32 @@ export default function SessionManagement() {
     setShowCreateForm(true)
   }
 
+  // Helper to check if two time ranges overlap
+  function rangesOverlap(startA: number, endA: number, startB: number, endB: number) {
+    return startA < endB && startB < endA
+  }
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     setFormLoading(true)
+    setFormError(null)
 
     try {
+      // Pre-check for overlapping sessions
+      const newStart = new Date(formData.startDate).getTime()
+      const newEnd = newStart + Math.round(formData.duration * 60 * 60 * 1000)
+      const conflict = sessions.some(s => {
+        // ignore the session we're editing
+        if (editingSession && s._id === editingSession._id) return false
+        const sStart = new Date(s.startDate).getTime()
+        const sEnd = sStart + Math.round(s.duration * 60 * 60 * 1000)
+        return rangesOverlap(newStart, newEnd, sStart, sEnd)
+      })
+      if (conflict) {
+        setFormError('This session conflicts with an existing session. Please choose a different time or duration.')
+        setFormLoading(false)
+        return
+      }
       if (editingSession) {
         // Update existing session
         const updateData: UpdateSessionData = {
@@ -275,6 +297,11 @@ export default function SessionManagement() {
             </h2>
             
             <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {formError && (
+                <div className="md:col-span-2 bg-red-700 text-white p-3 rounded mb-2">
+                  {formError}
+                </div>
+              )}
               <div>
                 <label className="block text-white text-sm font-medium mb-2">
                   Date & Time *

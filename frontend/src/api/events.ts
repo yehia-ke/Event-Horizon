@@ -139,3 +139,11 @@ export async function getAllEvents(): Promise<Event[]> {
 // Update an existing trip by ID api
 export const updateTrip = (id: string, tripData: Partial<Trip>) => 
   api<{ trip: Trip }>(`/api/events/trips/${id}`, { method: 'PUT', body: JSON.stringify(tripData) });
+
+export async function createEvent(eventData: Omit<Trip, '_id' | 'eventType'>) {
+  return api('/api/events', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...eventData, eventType: 'trip' })
+  });
+}
