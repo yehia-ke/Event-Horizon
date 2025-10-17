@@ -77,7 +77,7 @@ export default function VendorBoothApplyPage() {
         setMessage("❌ " + (data.message || "Application failed."));
       } else {
         setMessage("✅ Booth application submitted successfully!");
-        setTimeout(() => navigate("/vendor/applications"), 1500);
+        setTimeout(() => navigate("/vendor"), 1500);
       }
     } catch (err) {
       console.error(err);

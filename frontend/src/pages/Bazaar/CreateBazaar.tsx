@@ -78,7 +78,7 @@ export default function CreateBazaarPage() {
       }
 
       setSuccess("✅ Bazaar created successfully!");
-      setTimeout(() => navigate("/bazaars"), 1200);
+      setTimeout(() => navigate("/events-office/bazaars"), 1200);
     } catch (err: unknown) {
       console.error(err);
       setError("❌ Error creating bazaar. Please try again.");
@@ -160,7 +160,7 @@ export default function CreateBazaarPage() {
           <div className="flex justify-between mt-6">
             <button
               type="button"
-              onClick={() => navigate("/events")}
+              onClick={() => navigate("/events-office/bazaars")}
               className="bg-gray-600 hover:bg-gray-700 text-white px-6 py-3 rounded-lg font-medium transition-colors duration-200"
             >
               ⬅ Back to Dashboard

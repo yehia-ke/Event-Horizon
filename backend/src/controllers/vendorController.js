@@ -16,7 +16,18 @@ export const viewUpcomingBazaars = async (req, res) => {
 // 📝 2️⃣ Apply to a bazaar
 export const applyToBazaar = async (req, res) => {
   try {
-    const { eventId, companyName, description, contactEmail } = req.body;
+    const { 
+      eventId, 
+      eventType,
+      companyName, 
+      contactPerson,
+      contactEmail, 
+      contactPhone,
+      businessDescription,
+      boothSize,
+      specialRequirements,
+      requestMessage
+    } = req.body;
 
     const event = await Bazaar.findById(eventId);
     if (!event) return res.status(404).json({ message: "Event not found" });
@@ -30,9 +41,15 @@ export const applyToBazaar = async (req, res) => {
     const newApp = new VendorParticipation({
       vendorId: req.user.id,
       eventId,
+      eventType: eventType || 'bazaar',
       companyName,
-      description,
+      contactPerson,
       contactEmail,
+      contactPhone,
+      businessDescription,
+      boothSize,
+      specialRequirements,
+      requestMessage,
       status: "pending",
     });
 

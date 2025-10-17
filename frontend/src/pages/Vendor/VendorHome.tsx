@@ -41,17 +41,10 @@ export default function VendorHome() {
 
           <div className="flex flex-wrap gap-4">
             <button
-              onClick={() => navigate("/bazaars")}
+              onClick={() => navigate("/vendor/bazaars")}
               className="bg-[#a78bfa] hover:bg-[#8b5cf6] text-white px-6 py-3 rounded-lg font-medium transition"
             >
               🛍️ View Available Bazaars
-            </button>
-
-            <button
-              onClick={() => navigate("/vendor/applications")}
-              className="bg-[#3b2a5e] hover:bg-[#4c357d] text-white px-6 py-3 rounded-lg font-medium transition"
-            >
-              📄 My Applications
             </button>
 
             <button

@@ -36,7 +36,6 @@ app.use('/api/bazaars', bazaarRoutes);
 app.use("/api/vendors", vendorRoutes);
 app.use("/api/vendorparticipation", vendorParticipationRoutes);
 
-
 // Not found
 app.use((req, res, next) => {
   res.status(404).json({ message: 'Not Found' });

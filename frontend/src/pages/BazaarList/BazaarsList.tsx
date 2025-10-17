@@ -24,7 +24,7 @@ interface Bazaar {
 export default function BazaarList() {
   const navigate = useNavigate();
   const [bazaars, setBazaars] = useState<Bazaar[]>([]);
-  const [role, setRole] = useState<string>("");
+
   const [error, setError] = useState("");
 
   // 🔐 Check user role on mount
@@ -36,12 +36,12 @@ export default function BazaarList() {
     }
     try {
       const decoded = jwtDecode<CustomJwtPayload>(token);
-      if (decoded.role !== "events_office" && decoded.role !== "vendor") {
+      if (decoded.role !== "events_office") {
         alert("🚫 You are not authorized to access this page.");
-        navigate("/");
+        navigate("/unauthorized");
         return;
       }
-      setRole(decoded.role);
+
     } catch (err) {
       console.error("Token decoding failed:", err);
       navigate("/login");
@@ -67,16 +67,13 @@ export default function BazaarList() {
     fetchBazaars();
   }, []);
 
-  // 📝 Vendor Application Page Navigation
-  function handleApply(bazaarId: string) {
-    navigate(`/vendor/apply/${bazaarId}`);
-  }
+
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-[#271E37] to-[#1a1629] p-6 text-white">
       <div className="max-w-5xl mx-auto">
         <h1 className="text-3xl font-bold text-[#a78bfa] mb-8 text-center">
-          🛍️ Bazaar List
+          🛍️ Manage Bazaars
         </h1>
 
         {error && (
@@ -112,22 +109,13 @@ export default function BazaarList() {
                   {new Date(bazaar.registrationDeadline).toLocaleString()}
                 </p>
 
-                {/* 🎯 Conditional Buttons */}
-                {role === "events_office" ? (
-                  <button
-                    onClick={() => navigate(`/bazaars/edit/${bazaar._id}`)}
-                    className="bg-[#a78bfa] hover:bg-[#8b5cf6] text-white px-6 py-2 rounded-lg transition"
-                  >
-                    ✏️ Edit Bazaar
-                  </button>
-                ) : role === "vendor" ? (
-                  <button
-                    onClick={() => handleApply(bazaar._id)}
-                    className="bg-green-600 hover:bg-green-700 text-white px-6 py-2 rounded-lg transition"
-                  >
-                    📝 Apply
-                  </button>
-                ) : null}
+                {/* Edit Button for Events Office */}
+                <button
+                  onClick={() => navigate(`/events-office/bazaars/edit/${bazaar._id}`)}
+                  className="bg-[#a78bfa] hover:bg-[#8b5cf6] text-white px-6 py-2 rounded-lg transition"
+                >
+                  ✏️ Edit Bazaar
+                </button>
               </div>
             ))}
           </div>

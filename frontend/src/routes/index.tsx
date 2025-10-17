@@ -13,13 +13,13 @@ import ProfessorHome from '../pages/Professor/ProfessorHome'
 import TAHome from '../pages/TA/TAHome'
 import EventsOfficeHome from '../pages/EventsOffice/EventsOfficeHome'
 import VendorHome from '../pages/Vendor/VendorHome'
+import VendorBazaarsList from '../pages/Vendor/VendorBazaarsList'
 import Unauthorized from '../pages/Unauthorized/Unauthorized'
 import NotFound from '../pages/NotFound/NotFound'
 import CreateBazaar from '../pages/Bazaar/CreateBazaar'
 import BazaarsList from '../pages/BazaarList/BazaarsList'
 import EditBazaar from '../pages/EditBazaar/editBazaar';
 import VendorApplyPage from "../pages/Vendorapply/VendorApply";
-import VendorApplications from "../pages/Vendorapply/VendorApplications";
 import ViewApplicants from "../pages/EventsOffice/ViewApplicants";
 
 
@@ -42,12 +42,16 @@ const AppRoutes: React.FC = () => {
       <Route path="/verify-email" element={<VerifyEmail />} />
       <Route path="/dashboard" element={<RoleBasedRedirect />} />
       <Route path="/unauthorized" element={<Unauthorized />} />
-      <Route path="/bazaars/new" element={<CreateBazaar />} />
-      <Route path="/bazaars" element={<BazaarsList />} />
-      <Route path="/bazaars/edit/:id" element={<EditBazaar />} />
       <Route path="/vendor/apply/:bazaarId" element={<VendorApplyPage />} />
-      <Route path="/vendor/applications" element={<VendorApplications />} />
-      <Route path="/eventoffice/applicants" element={<ViewApplicants />} />
+      
+      {/* Vendor Protected Routes */}
+      <Route path="/vendor/bazaars" element={<ProtectedRoute allowedRoles={['vendor']}><VendorBazaarsList /></ProtectedRoute>} />
+      
+      {/* Events Office Protected Routes */}
+      <Route path="/events-office/bazaars/new" element={<ProtectedRoute allowedRoles={['events_office']}><CreateBazaar /></ProtectedRoute>} />
+      <Route path="/events-office/bazaars" element={<ProtectedRoute allowedRoles={['events_office']}><BazaarsList /></ProtectedRoute>} />
+      <Route path="/events-office/bazaars/edit/:id" element={<ProtectedRoute allowedRoles={['events_office']}><EditBazaar /></ProtectedRoute>} />
+      <Route path="/events-office/applicants" element={<ProtectedRoute allowedRoles={['events_office']}><ViewApplicants /></ProtectedRoute>} />
 
 
 

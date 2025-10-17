@@ -1,6 +1,7 @@
 // src/pages/Vendor/VendorApplyPage.tsx
 import { useParams, useNavigate } from "react-router-dom";
 import { useState } from "react";
+import { api } from "../../api/client";
 
 export default function VendorApplyPage() {
   const { bazaarId } = useParams(); // The event (bazaar) ID from the URL
@@ -48,23 +49,14 @@ export default function VendorApplyPage() {
       requestMessage: message,
     };
 
-    const response = await fetch(`http://localhost:5000/api/vendors/apply`, {
+    await api('/api/vendors/apply', {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-      },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     });
 
-    const data = await response.json();
-
-    if (!response.ok) {
-      setMessage("❌ " + (data.message || "Application failed."));
-    } else {
-      setMessage("✅ Application submitted successfully!");
-      setTimeout(() => navigate("/vendor/applications"), 1500);
-    }
+    setMessage("✅ Application submitted successfully!");
+    setTimeout(() => navigate("/vendor"), 1500);
   } catch (error) {
     console.error(error);
     setMessage("❌ Something went wrong.");

@@ -100,7 +100,7 @@ export default function EditBazaar() {
 
       if (res.status === 200) {
         alert("✅ Bazaar updated successfully!");
-        navigate("/bazaars");
+        navigate("/events-office/bazaars");
       } else {
         setMessage("⚠️ Unexpected server response. Try again.");
       }
