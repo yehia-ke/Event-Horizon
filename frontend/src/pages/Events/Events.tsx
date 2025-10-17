@@ -21,7 +21,7 @@ export default function Events() {
       const payload = JSON.parse(atob(token.split('.')[1]))
       return {
         id: payload.id || payload._id || null,
-        userType: payload.userType || null
+        userType: payload.role || payload.userType || null // Use 'role' from JWT
       }
     } catch {
       return null

@@ -39,7 +39,7 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate }
       const payload = JSON.parse(atob(token.split('.')[1]))
       return {
         id: payload.id || payload._id || null,
-        userType: payload.userType || null
+        userType: payload.role || payload.userType || null // Use 'role' from JWT
       }
     } catch {
       return null
@@ -50,8 +50,8 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate }
   const currentUserId = currentUserInfo?.id
   const currentUserType = currentUserInfo?.userType
 
-  // Allowed user types who can register for events
-  const allowedUserTypes = ['Student', 'Staff', 'TA', 'Professor']
+  // Allowed user types who can register for events (lowercase to match JWT)
+  const allowedUserTypes = ['student', 'staff', 'ta', 'professor']
   const canRegister = currentUserType && allowedUserTypes.includes(currentUserType)
 
   // Helper to get display name for any user type
