@@ -35,6 +35,7 @@ export interface BaseEvent {
     _id: string
     name: string
     email: string
+    role: string
   }
   location: string
   eventName: string
@@ -51,6 +52,7 @@ export interface Workshop extends BaseEvent {
   fullAgenda: string
   faculty: string
   budget: number
+  status: 'pending' | 'approved' | 'rejected' | 'published' | 'edit_requested'
   fundingSource: string
   extraResources?: string
   capacity: number

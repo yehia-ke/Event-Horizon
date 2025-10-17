@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import type { Event } from '../../api/events'
-import { registerForEvent, unregisterForEvent } from '../../api/events'
+import { registerForEvent, unregisterForEvent, approveWorkshop, publishWorkshop, rejectWorkshop, makePendingWorkshop, unpublishWorkshop, requestWorkshopEdit, deleteEvent } from '../../api/events'
 import { getUserById, type User } from '../../api/users'
 import { formatDate } from '../../utils/date'
 
@@ -49,6 +49,9 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate }
   const currentUserInfo = getCurrentUserInfo()
   const currentUserId = currentUserInfo?.id
   const currentUserType = currentUserInfo?.userType
+
+  const isEventsOffice = currentUserType === 'events_office' || currentUserType === 'eventsoffice'
+  const canDelete = currentUserType === 'admin' || currentUserType === 'events_office' || currentUserType === 'eventsoffice'
 
   // Allowed user types who can register for events (lowercase to match JWT)
   const allowedUserTypes = ['student', 'staff', 'ta', 'professor']
@@ -146,6 +149,85 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate }
       setRegistrationError(error instanceof Error ? error.message : 'Failed to unregister for event')
     } finally {
       setIsUnregistering(false)
+    }
+  }
+
+  // Events Office actions (approve/publish/reject/make pending/unpublish/request edit)
+  const handleApproveWorkshop = async () => {
+    try {
+      await approveWorkshop(event._id)
+      if (onEventUpdate) onEventUpdate()
+      alert('Workshop approved successfully')
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : String(error)
+      alert(`Failed to approve workshop: ${msg}`)
+    }
+  }
+
+  const handlePublishWorkshop = async () => {
+    try {
+      await publishWorkshop(event._id)
+      if (onEventUpdate) onEventUpdate()
+      alert('Workshop published successfully')
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : String(error)
+      alert(`Failed to publish workshop: ${msg}`)
+    }
+  }
+
+  const handleRejectWorkshop = async () => {
+    try {
+      await rejectWorkshop(event._id)
+      if (onEventUpdate) onEventUpdate()
+      alert('Workshop rejected successfully')
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : String(error)
+      alert(`Failed to reject workshop: ${msg}`)
+    }
+  }
+
+  const handleMakePendingWorkshop = async () => {
+    try {
+      await makePendingWorkshop(event._id)
+      if (onEventUpdate) onEventUpdate()
+      alert('Workshop set to pending successfully')
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : String(error)
+      alert(`Failed to make workshop pending: ${msg}`)
+    }
+  }
+
+  const handleUnpublishWorkshop = async () => {
+    try {
+      await unpublishWorkshop(event._id)
+      if (onEventUpdate) onEventUpdate()
+      alert('Workshop unpublished successfully')
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : String(error)
+      alert(`Failed to unpublish workshop: ${msg}`)
+    }
+  }
+
+  const handleRequestWorkshopEdit = async () => {
+    try {
+      await requestWorkshopEdit(event._id)
+      if (onEventUpdate) onEventUpdate()
+      alert('Edit request sent to workshop creator successfully')
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : String(error)
+      alert(`Failed to request edit: ${msg}`)
+    }
+  }
+
+  const handleDeleteEvent = async () => {
+    if (!confirm(`Are you sure you want to delete the event "${event.eventName}"? This action cannot be undone.`)) return
+    try {
+      await deleteEvent(event._id)
+      if (onEventUpdate) onEventUpdate()
+      alert('Event deleted successfully')
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err)
+      alert(`Failed to delete event: ${msg}`)
     }
   }
 
@@ -397,9 +479,58 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate }
                   )}
                 </button>
               ) : (
-                <div className="px-4 py-2 bg-gray-500/20 text-gray-300 rounded-lg text-sm">
-                  Registration not available for your user type
+                <div></div>
+              )}
+              
+              {/* Events Office small action buttons for workshops */}
+              {isEventsOffice && event.eventType === 'workshop' && (
+                <div className="flex items-center gap-2">
+                  {(event.status === 'pending' || !event.status || event.status === 'rejected') && (
+                    <button
+                      onClick={handleApproveWorkshop}
+                      className="text-green-400 hover:text-green-300 transition-colors p-1"
+                      title="Approve Workshop"
+                    >
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                      </svg>
+                    </button>
+                  )}
+
+                  {event.status === 'approved' && (
+                    <button
+                      onClick={handlePublishWorkshop}
+                      className="text-[#a78bfa] hover:text-white transition-colors px-3 py-1 bg-[#271E37] rounded-lg border border-[#a78bfa] text-xs"
+                      title="Publish Workshop"
+                    >
+                      Publish
+                    </button>
+                  )}
+
+                  {(event.status === 'pending' || !event.status || event.status === 'approved') && (
+                    <button
+                      onClick={handleRejectWorkshop}
+                      className="text-red-400 hover:text-red-300 transition-colors p-1"
+                      title="Reject Workshop"
+                    >
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                      </svg>
+                    </button>
+                  )}
                 </div>
+              )}
+              {/* Delete button - only for admin or events_office */}
+              {canDelete && (
+                <button
+                  onClick={handleDeleteEvent}
+                  className="text-orange-400 hover:text-orange-300 hover:bg-orange-900 hover:bg-opacity-30 transition-colors p-1 rounded-lg border border-orange-800 border-opacity-30"
+                  title={`Delete ${event.eventType.charAt(0).toUpperCase() + event.eventType.slice(1)}`}
+                >
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                  </svg>
+                </button>
               )}
             </div>
           )}
@@ -414,6 +545,43 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate }
           </div>
         )}
       </div>
+      
+      {/* Events Office bottom actions: Make Pending, Unpublish, Request Edit */}
+      {isEventsOffice && event.eventType === 'workshop' && (event.status === 'rejected' || event.status === 'approved') && (
+        <div className="mt-3 flex justify-end">
+          <button 
+            onClick={handleMakePendingWorkshop}
+            className="text-yellow-400 hover:text-yellow-300 transition-colors px-2 py-1 bg-[#271E37] rounded border border-yellow-400 text-xs" 
+            title="Make Pending"
+          >
+            Make Pending
+          </button>
+        </div>
+      )}
+
+      {isEventsOffice && event.eventType === 'workshop' && event.status === 'published' && (
+        <div className="mt-3 flex justify-end">
+          <button 
+            onClick={handleUnpublishWorkshop}
+            className="text-blue-400 hover:text-blue-300 transition-colors px-2 py-1 bg-[#271E37] rounded border border-blue-400 text-xs" 
+            title="Unpublish Workshop"
+          >
+            Unpublish
+          </button>
+        </div>
+      )}
+
+      {isEventsOffice && event.eventType === 'workshop' && !(event as any).editRequested && (
+        <div className="mt-3 flex justify-end">
+          <button 
+            onClick={handleRequestWorkshopEdit}
+            className="text-purple-400 hover:text-purple-300 transition-colors px-2 py-1 bg-[#271E37] rounded border border-purple-400 text-xs" 
+            title="Request Edit from Creator"
+          >
+            Request Edit
+          </button>
+        </div>
+      )}
     </div>
   )
 }

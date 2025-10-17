@@ -2,8 +2,11 @@ import mongoose from 'mongoose';
 import Joi from 'joi';
 import { Event, Workshop, Trip, Bazaar, Booth, Conference } from '../models/Event.js';
 
-// Joi schema for optional query parameters (for future extensibility)
-const getEventsSchema = Joi.object({});
+// Joi schema for optional query parameters (eventType, ownerId)
+const getEventsSchema = Joi.object({
+  eventType: Joi.string().valid('workshop', 'trip', 'bazaar', 'booth', 'conference').optional(),
+  ownerId: Joi.string().hex().length(24).optional()
+});
 
 // Joi schema for event creation
 const createEventSchema = Joi.object({
@@ -236,8 +239,13 @@ export async function getAllEvents(req, res, next) {
     const { value, error } = getEventsSchema.validate(req.query);
     if (error) return res.status(400).json({ message: error.message });
 
+    // Build query filter from optional params
+    const filter = {};
+    if (value.eventType) filter.eventType = value.eventType;
+    if (value.ownerId) filter.ownerId = value.ownerId;
+
     // Populate owner data (User) for each event
-    const events = await Event.find().populate('ownerId').lean();
+    const events = await Event.find(filter).populate('ownerId').lean();
 
     res.json({ events });
   } catch (err) {
@@ -514,11 +522,11 @@ export const updateWorkshopEvent = async (req, res) => {
             return res.status(400).json({ message: 'Event is not a workshop' });
         }
 
-        const updatedWorkshop = await EventModel.findByIdAndUpdate(
-            workshopId, 
-            { ...req.body },
-            { new: true, runValidators: true }
-        );
+    const updatedWorkshop = await Event.findByIdAndUpdate(
+      workshopId,
+      { ...req.body },
+      { new: true, runValidators: true }
+    );
 
         res.json(updatedWorkshop);
     } catch (error) {

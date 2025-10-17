@@ -331,21 +331,18 @@ export default function AdminDashboard() {
           >
             View Events
           </button>
+          <button
+            onClick={() => handleLogout()}
+            className="bg-[#7c3aed] hover:bg-[#6d28d9] text-white px-4 py-2 rounded-lg transition-colors duration-200 font-medium"
+          >
+            Logout
+          </button>
         </div>
 
         {/* Navigation Menu */}
         <div className="bg-[#1a1629] bg-opacity-95 rounded-xl shadow-xl p-4 border border-[#271E37] mb-8">
           <div className="flex items-center gap-4">
             <h3 className="text-lg font-semibold text-[#a78bfa]">Quick Access:</h3>
-            <button
-              onClick={() => navigate('/admin/events')}
-              className="flex items-center gap-2 bg-[#271E37] bg-opacity-60 hover:bg-opacity-80 text-white px-4 py-2 rounded-lg transition-colors duration-200 border border-gray-600 hover:border-[#a78bfa]"
-            >
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-              </svg>
-              <span>Event Administration</span>
-            </button>
             <button
               onClick={() => navigate('/admin/vendor-requests')}
               className="flex items-center gap-2 bg-[#271E37] bg-opacity-60 hover:bg-opacity-80 text-white px-4 py-2 rounded-lg transition-colors duration-200 border border-gray-600 hover:border-[#a78bfa]"

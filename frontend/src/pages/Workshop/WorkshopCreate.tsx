@@ -1,8 +1,7 @@
-
-
 import React from 'react';
-import { getCurrentUser } from '../../api/user';
-import SimpleScrollNavbar from '../../components/Navbar/SimpleScrollNavbar';
+import { useNavigate } from 'react-router-dom';
+import { getCurrentUser } from '../../api/auth';
+import { api } from '../../api/client';
 import Dropdown from '../../components/Dropdown/Dropdown';
 
 const facultyOptions = [
@@ -36,9 +35,9 @@ const WorkshopCreate = () => {
         location: '',
         startDate: '',
         endDate: '',
-        shortDescription: '',
+        description: '',
         fullAgenda: '',
-        facultyResponsible: '',
+    facultyResponsible: 'MET',
         requiredBudget: '',
         fundingSource: 'internal',
         extraResources: '',
@@ -50,9 +49,11 @@ const WorkshopCreate = () => {
     React.useEffect(() => {
         (async () => {
             try {
-                const user = await getCurrentUser();
-                if (user && (user.id || user._id)) {
-                    setCurrentUserId(user.id || user._id);
+                const res = await getCurrentUser();
+                // auth.getCurrentUser returns an object shaped { user }
+                if (res && typeof res === 'object' && 'user' in res) {
+                    const u = (res as { user?: any }).user
+                    if (u && (u.id || u._id)) setCurrentUserId(u.id || u._id)
                 }
             } catch {
                 setCurrentUserId(null);
@@ -70,6 +71,8 @@ const WorkshopCreate = () => {
     };
 
 
+    const navigate = useNavigate()
+
     const [loading, setLoading] = React.useState(false);
     const [success, setSuccess] = React.useState<string | null>(null);
     const [error, setError] = React.useState<string | null>(null);
@@ -80,56 +83,70 @@ const WorkshopCreate = () => {
         setSuccess(null);
         setError(null);
         try {
-            // Map frontend fields to backend fields
+            // Ensure logged in
             if (!currentUserId) {
                 setError('You must be logged in to create a workshop.');
                 setLoading(false);
                 return;
             }
-            const payload = {
-                workshopName: formData.workshopName,
+
+                const payload = {
+                eventType: 'workshop',
+                eventName: formData.workshopName,
                 location: formData.location,
-                startDate: formData.startDate,
-                endDate: formData.endDate,
-                shortDescription: formData.shortDescription,
+                    description: formData.description,
+                startTime: formData.startDate,
+                endTime: formData.endDate,
+                registrationDeadline: formData.registrationDeadline,
                 fullAgenda: formData.fullAgenda,
-                faculty: formData.facultyResponsible, // backend expects 'faculty'
-                facultyResponsible: formData.facultyResponsible, // for compatibility, can be removed if not needed
-                requiredBudget: Number(formData.requiredBudget),
+                faculty: formData.facultyResponsible,
+                budget: Number(formData.requiredBudget),
                 fundingSource: formData.fundingSource,
                 extraResources: formData.extraResources,
-                capacity: Number(formData.capacity),
-                registrationDeadline: formData.registrationDeadline,
-                ownerId: currentUserId
-            };
-            const response = await fetch('/api/events', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(payload),
-            });
-            if (!response.ok) {
-                const data = await response.json();
-                throw new Error(data.message || 'Failed to create workshop');
+                capacity: Number(formData.capacity)
             }
-            setSuccess('Workshop created successfully!');
+
+            const res = await api('/api/events', ({
+                method: 'POST',
+                body: payload
+            } as any)) as { message?: string; event?: unknown }
+
+            const successMsg = (res && res.message) ? String(res.message) : 'Workshop created successfully!'
+            setSuccess(successMsg)
+            // redirect to professor dashboard after a short delay so the user sees the message
+            setTimeout(() => navigate('/professor'), 1200)
             setFormData({
                 workshopName: '',
                 location: '',
                 startDate: '',
                 endDate: '',
-                shortDescription: '',
+                description: '',
                 fullAgenda: '',
-                facultyResponsible: '',
+                facultyResponsible: 'MET',
                 requiredBudget: '',
                 fundingSource: 'internal',
                 extraResources: '',
                 capacity: '',
                 registrationDeadline: '',
-            });
+            })
         } catch (err: any) {
-            setError(err.message);
+            // Try to surface backend error details
+            let msg = err?.message || String(err)
+            try {
+                // api attaches raw body on the error as 'body'
+                const body = err?.body
+                if (body && typeof body === 'object') {
+                    if (body.message) msg = String(body.message)
+                    else if (Array.isArray(body.errors)) {
+                        msg = body.errors.map((e: any) => e.message || String(e)).join('; ')
+                    }
+                }
+            } catch (e) {
+                // ignore parsing problems
+              }
+            setError(msg)
         } finally {
-            setLoading(false);
+            setLoading(false)
         }
     };
 
@@ -191,10 +208,10 @@ const WorkshopCreate = () => {
                                 </label>
                             </div>
                             <label className="block">
-                                <span className="text-sm font-medium text-gray-300">Short Description</span>
+                                <span className="text-sm font-medium text-gray-300">Description</span>
                                 <textarea
-                                    name="shortDescription"
-                                    value={formData.shortDescription}
+                                    name="description"
+                                    value={formData.description}
                                     onChange={handleChange}
                                     required
                                     className="mt-1 block w-full rounded-lg p-3 bg-[#271E37] bg-opacity-60 border border-gray-600 text-white placeholder-gray-400 focus:border-[#a78bfa] focus:ring-1 focus:ring-[#a78bfa] focus:outline-none transition-colors"

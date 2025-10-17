@@ -21,11 +21,6 @@ router.post('/:eventId/unpublish', authenticateToken, requireEventsOffice, unpub
 router.post('/:eventId/request-edit', authenticateToken, requireEventsOffice, requestWorkshopEdit);
 router.post('/:eventId/register', authenticateToken, registerForEvent);
 router.post('/:eventId/unregister', authenticateToken, unregisterForEvent);
-
-// Create a workshop event
-router.post('/', createWorkshopEvent);
-
-// Update a workshop event
 router.put('/:workshopId', updateWorkshopEvent);
 
 export default router;

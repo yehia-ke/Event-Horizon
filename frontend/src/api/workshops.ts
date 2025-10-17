@@ -19,7 +19,8 @@ export type Workshop = {
 }
 
 export async function getWorkshopsByProfessor(ownerId: string) {
-  return api(`/api/events?eventType=workshop&ownerId=${ownerId}`, { method: 'GET' });
+  const res = await api<{ events: Workshop[] }>(`/api/events?eventType=workshop&ownerId=${encodeURIComponent(ownerId)}`)
+  return res.events || []
 }
 
 export async function createWorkshop(workshopData: Omit<Workshop, '_id' | 'type'>) {

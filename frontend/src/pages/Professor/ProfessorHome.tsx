@@ -17,8 +17,11 @@ export default function ProfessorHome() {
   useEffect(() => {
     (async () => {
       const user = await getCurrentUser();
-      if (user && (user.id || user._id)) {
-        setCurrentUserId(user.id || user._id);
+      if (user) {
+        const id = user._id ?? user.id ?? null;
+        if (id) {
+          setCurrentUserId(id);
+        }
       }
     })();
   }, []);
