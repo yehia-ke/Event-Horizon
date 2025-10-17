@@ -62,8 +62,8 @@ export default function AdminDashboard() {
   const [showCreateForm, setShowCreateForm] = useState<boolean>(false)
   const [createFormError, setCreateFormError] = useState<string | null>(null)
   const [createFormLoading, setCreateFormLoading] = useState<boolean>(false)
-  const [autoRefresh, setAutoRefresh] = useState<boolean>(true)
-  const [lastRefresh, setLastRefresh] = useState<Date>(new Date())
+  const [autoRefresh] = useState<boolean>(true)
+  const [, setLastRefresh] = useState<Date>(new Date())
   const [createForm, setCreateForm] = useState<CreateUserForm>({
     role: 'admin',
     email: '',
@@ -152,10 +152,6 @@ export default function AdminDashboard() {
     }
   }
 
-  async function handleRefresh() {
-    setLastRefresh(new Date())
-    await Promise.all([loadRequests(), loadUsers()])
-  }
 
   async function handleApprove(id: string) {
     try {

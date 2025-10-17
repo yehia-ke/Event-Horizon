@@ -65,6 +65,9 @@ export default function VendorRequests() {
   const [vendorRequests, setVendorRequests] = useState<VendorRequest[]>([])
   const [requestsLoading, setRequestsLoading] = useState<boolean>(false)
   const [requestsError, setRequestsError] = useState<string | null>(null)
+  const [processLoading, setProcessLoading] = useState<boolean>(false)
+  const [processError, setProcessError] = useState<string | null>(null)
+  const [processSuccess, setProcessSuccess] = useState<string | null>(null)
   const [statusFilter, setStatusFilter] = useState<string>('all')
   const [eventTypeFilter, setEventTypeFilter] = useState<string>('all')
   const [autoRefresh, setAutoRefresh] = useState<boolean>(true)
@@ -155,21 +158,33 @@ export default function VendorRequests() {
   async function handleProcessRequest() {
     if (!modalRequest) return
 
+    setProcessLoading(true)
+    setProcessError(null)
+    setProcessSuccess(null)
     try {
       await updateVendorRequestStatus(modalRequest._id, modalAction, responseMessage)
-      
-      const statusMessages = {
-        'pending': 'Vendor request set to pending successfully',
-        'accepted': 'Vendor request approved successfully',
-        'rejected': 'Vendor request rejected successfully'
+
+      const statusMessages: Record<string, string> = {
+        pending: 'Vendor request set to pending successfully',
+        accepted: 'Vendor request approved successfully',
+        rejected: 'Vendor request rejected successfully',
       }
-      
-      alert(statusMessages[modalAction])
-      closeResponseModal()
-      loadVendorRequests()
+
+      const successMessage = statusMessages[modalAction]
+      setProcessSuccess(successMessage)
+      // refresh list and close modal after a short delay so user sees success
+      setTimeout(() => {
+        closeResponseModal()
+        loadVendorRequests()
+        setProcessSuccess(null)
+      }, 900)
     } catch (err: unknown) {
-      const msg = (err && typeof err === 'object' && 'message' in err) ? (err as { message?: unknown }).message : String(err)
-      alert(`Failed to update request status: ${typeof msg === 'string' ? msg : 'Unknown error'}`)
+      const bodyMsg = (err && typeof err === 'object' && 'message' in err) ? (err as { message?: unknown }).message : undefined
+      const bodyErr = (err && typeof err === 'object' && 'body' in err) ? (err as { body?: unknown }).body : undefined
+      const msg = typeof bodyMsg === 'string' ? bodyMsg : typeof bodyErr === 'string' ? bodyErr : String(err)
+      setProcessError(msg || 'Failed to update request status')
+    } finally {
+      setProcessLoading(false)
     }
   }
 
@@ -331,7 +346,17 @@ export default function VendorRequests() {
         {/* Content */}
         {requestsError && (
           <div className="bg-red-900 bg-opacity-50 border border-red-600 rounded-lg p-4 mb-6">
-            <p className="text-red-200">Error: {requestsError}</p>
+            <div className="flex items-start justify-between gap-4">
+              <p className="text-red-200">Error: {requestsError}</p>
+              <div className="flex-shrink-0">
+                <button
+                  onClick={handleRefresh}
+                  className="text-sm px-3 py-1 bg-red-700 hover:bg-red-600 text-white rounded"
+                >
+                  Retry
+                </button>
+              </div>
+            </div>
           </div>
         )}
 
@@ -486,22 +511,42 @@ export default function VendorRequests() {
               <div className="flex gap-3 justify-end">
                 <button
                   onClick={closeResponseModal}
-                  className="px-4 py-2 text-gray-300 hover:text-white transition-colors text-sm"
+                  disabled={processLoading}
+                  className="px-4 py-2 text-gray-300 hover:text-white transition-colors text-sm disabled:opacity-50"
                 >
                   Cancel
                 </button>
-                <button
-                  onClick={handleProcessRequest}
-                  className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
-                    modalAction === 'accepted'
-                      ? 'bg-green-600 hover:bg-green-700 text-white'
-                      : modalAction === 'rejected'
-                      ? 'bg-red-600 hover:bg-red-700 text-white'
-                      : 'bg-yellow-600 hover:bg-yellow-700 text-white'
-                  }`}
-                >
-                  {modalAction === 'accepted' ? 'Accept' : modalAction === 'rejected' ? 'Reject' : 'Set to Pending'} Request
-                </button>
+                <div className="flex flex-col items-end">
+                  {processError && (
+                    <div className="text-xs text-red-300 mb-2">Error: {processError}</div>
+                  )}
+                  {processSuccess && (
+                    <div className="text-xs text-green-300 mb-2">{processSuccess}</div>
+                  )}
+                  <button
+                    onClick={handleProcessRequest}
+                    disabled={processLoading}
+                    className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors disabled:opacity-50 ${
+                      modalAction === 'accepted'
+                        ? 'bg-green-600 hover:bg-green-700 text-white'
+                        : modalAction === 'rejected'
+                        ? 'bg-red-600 hover:bg-red-700 text-white'
+                        : 'bg-yellow-600 hover:bg-yellow-700 text-white'
+                    }`}
+                  >
+                    {processLoading ? (
+                      <span className="inline-flex items-center gap-2">
+                        <svg className="w-4 h-4 animate-spin" viewBox="0 0 24 24" fill="none">
+                          <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" strokeOpacity="0.25"></circle>
+                          <path d="M22 12a10 10 0 00-10-10" stroke="currentColor" strokeWidth="4" strokeLinecap="round"></path>
+                        </svg>
+                        Processing...
+                      </span>
+                    ) : (
+                      <>{modalAction === 'accepted' ? 'Accept' : modalAction === 'rejected' ? 'Reject' : 'Set to Pending'} Request</>
+                    )}
+                  </button>
+                </div>
               </div>
             </div>
           </div>
