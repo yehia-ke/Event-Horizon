@@ -1,6 +1,7 @@
 import express from 'express';
 import morgan from 'morgan';
 import cors from 'cors';
+
 import authRoutes from './routes/auth.js';
 import courtRoutes from './routes/court.js';
 import eventRoutes from './routes/event.js';
@@ -28,6 +29,7 @@ app.use('/api/signup-requests', signupRequestRoutes);
 app.use('/api/vendor-participation', vendorParticipationRoutes);
 app.use('/api/debug', debugRoutes);
 app.use('/api/conferences', conferenceRoutes);
+
 
 // Not found
 app.use((req, res, next) => {

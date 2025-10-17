@@ -1,6 +1,6 @@
 import mongoose from 'mongoose';
 import Joi from 'joi';
-import { Event, Workshop, Trip, Bazaar, Booth, Conference } from '../models/Event.js';
+import { Event, Workshop, Trip, Bazaar, Booth, Conference as EventModel } from '../models/Event.js';
 
 // Joi schema for optional query parameters (for future extensibility)
 const getEventsSchema = Joi.object({});
