@@ -156,6 +156,10 @@ export async function createEvent(req, res, next) {
       message: 'Event created successfully', 
       event: newEvent 
     });
+  } catch (err) {
+    next(err);
+  }
+}
 
 // Register for event (workshop/trip/conference)
 export async function registerForEvent(req, res, next) {
@@ -384,6 +388,10 @@ export async function deleteEvent(req, res, next) {
     await Event.findByIdAndDelete(eventId);
     
     res.json({ message: 'Event deleted successfully' });
+  } catch (err) {
+    next(err);
+  }
+}
 // Joi schema for creating a conference
 const createConferenceSchema = Joi.object({
   eventName: Joi.string().required(),
@@ -470,6 +478,11 @@ export async function makePendingWorkshop(req, res, next) {
     await event.save();
     
     res.json({ message: 'Workshop status changed to pending successfully', event });
+  } catch (err) {
+    next(err);
+  }
+}
+
 // Get all conferences (only for the logged-in user)
 export async function getAllConferences(req, res, next) {
   try {
@@ -507,6 +520,10 @@ export async function unpublishWorkshop(req, res, next) {
     await event.save();
     
     res.json({ message: 'Workshop unpublished successfully', event });
+  } catch (err) {
+    next(err);
+  }
+}
 // Get a single conference by ID (only if user is the owner)
 export async function getConferenceById(req, res, next) {
   try {
@@ -562,6 +579,10 @@ export async function requestWorkshopEdit(req, res, next) {
     await event.save();
     
     res.json({ message: 'Edit request sent to workshop creator successfully', event });
+  } catch (err) {
+    next(err);
+  }
+}
 // Update a conference
 export async function updateConference(req, res, next) {
   try {

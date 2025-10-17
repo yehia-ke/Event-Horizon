@@ -1,8 +1,6 @@
 import express from 'express';
-import { getAllEvents, createEvent, approveWorkshop, publishWorkshop, rejectWorkshop, deleteEvent, makePendingWorkshop, unpublishWorkshop, requestWorkshopEdit } from '../controllers/EventController.js';
+import { getAllEvents, createEvent, approveWorkshop, publishWorkshop, rejectWorkshop, deleteEvent, makePendingWorkshop, unpublishWorkshop, requestWorkshopEdit,  registerForEvent, unregisterForEvent } from '../controllers/EventController.js';
 import { authenticateToken, requireAdmin, requireEventsOffice, requireAdminOrEventsOffice } from '../middleware/auth.js';
-import { getAllEvents, registerForEvent, unregisterForEvent } from '../controllers/EventController.js';
-import { authenticateToken } from '../middleware/auth.js';
 
 const router = express.Router();
 

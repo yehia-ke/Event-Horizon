@@ -1,9 +1,5 @@
 import { api } from './client'
 
-export async function getAllEvents() {
-  return api('/api/events', { method: 'GET' })
-}
-
 export async function approveWorkshop(eventId: string) {
   return api(`/api/events/${eventId}/approve`, { method: 'POST' })
 }
@@ -30,6 +26,8 @@ export async function requestWorkshopEdit(eventId: string) {
 
 export async function deleteEvent(eventId: string) {
   return api(`/api/events/${eventId}`, { method: 'DELETE' })
+}
+
 export interface BaseEvent {
   _id: string
   eventType: 'workshop' | 'trip' | 'bazaar' | 'booth' | 'conference'
