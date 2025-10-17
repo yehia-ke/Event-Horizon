@@ -61,7 +61,7 @@ export async function createVendorRequest(req, res, next) {
     // ✅ Create vendor participation request
     const newRequest = new VendorParticipation({
       eventId,
-      vendorId: req.user?.id || null, // optional if unauthenticated
+      vendorId: req.user.id, // optional if unauthenticated
       eventType,
       companyName,
       contactPerson,
@@ -127,14 +127,22 @@ export async function getVendorRequestsByEvent(req, res, next) {
  */
 export async function getMyVendorRequests(req, res, next) {
   try {
+    console.log('🧾 Fetching vendor applications for user:', req.user);
+
+    if (!req.user || !req.user.id) {
+      return res.status(401).json({ message: 'Unauthorized: Missing user info' });
+    }
+
     const requests = await VendorParticipation.find({ vendorId: req.user.id })
       .populate('eventId', 'eventName eventType startTime endTime')
       .sort({ createdAt: -1 });
 
+    console.log('✅ Found requests:', requests.length);
+
     res.json(requests);
   } catch (err) {
-    console.error('Error fetching vendor applications:', err);
-    res.status(500).json({ message: 'Error fetching your applications' });
+    console.error('💥 Error fetching vendor applications:', err);
+    res.status(500).json({ message: err.message });
   }
 }
 

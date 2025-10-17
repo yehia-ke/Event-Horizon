@@ -16,55 +16,68 @@ export const viewUpcomingBazaars = async (req, res) => {
 // 📝 2️⃣ Apply to a bazaar
 export const applyToBazaar = async (req, res) => {
   try {
-    const { bazaarId } = req.params;
-    const { boothSize, attendees } = req.body;
-    const vendorId = req.user.id;
+    const { eventId, companyName, description, contactEmail } = req.body;
 
-    const bazaar = await Bazaar.findById(bazaarId);
-    if (!bazaar) return res.status(404).json({ message: 'Bazaar not found' });
+    const event = await Bazaar.findById(eventId);
+    if (!event) return res.status(404).json({ message: "Event not found" });
 
-    const existing = await VendorParticipation.findOne({ vendorId, bazaarId });
-    if (existing)
-      return res.status(400).json({ message: 'Already applied to this bazaar' });
+    const existing = await VendorParticipation.findOne({
+      vendorId: req.user.id, // ✅ req.user.id from authenticateToken
+      eventId,
+    });
+    if (existing) return res.status(400).json({ message: "Already applied" });
 
-    const application = new VendorParticipation({
-      vendorId,
-      bazaarId,
-      boothSize,
-      attendees,
-      status: 'pending',
+    const newApp = new VendorParticipation({
+      vendorId: req.user.id,
+      eventId,
+      companyName,
+      description,
+      contactEmail,
+      status: "pending",
     });
 
-    await application.save();
-    res.status(201).json({ message: 'Application submitted', application });
-  } catch (err) {
-    console.error(err);
-    res.status(500).json({ message: 'Server error', error: err.message });
+    await newApp.save();
+    res.status(201).json(newApp);
+  } catch (error) {
+    console.error("Error applying to bazaar:", error);
+    res.status(500).json({ message: "Server error" });
   }
 };
 
-// 🗂️ 3️⃣ View my applications
 export const viewMyApplications = async (req, res) => {
   try {
     const vendorId = req.user.id;
+
+    // ✅ Populate event (bazaar) info with correct field names
     const applications = await VendorParticipation.find({ vendorId })
-      .populate('bazaarId', 'name location startDate endDate')
+      .populate("eventId", "name location startDate endDate")
       .lean();
 
+    console.log("🧾 Raw applications:", applications);
+
+    // ✅ Format response for frontend
     const formatted = applications.map((a) => ({
-      bazaarId: a.bazaarId?._id,
-      bazaarName: a.bazaarId?.name,
-      location: a.bazaarId?.location,
-      startDate: a.bazaarId?.startDate,
-      endDate: a.bazaarId?.endDate,
+      _id: a._id,
+      eventId: a.eventId?._id,
+      bazaarName: a.eventId?.name || "Unnamed Event",
+      location: a.eventId?.location || "Unknown Location",
+      startDate: a.eventId?.startDate || null,
+      endDate: a.eventId?.endDate || null,
+      companyName: a.companyName,
+      contactPerson: a.contactPerson,
       status: a.status,
+      createdAt: a.createdAt,
     }));
 
     res.json(formatted);
   } catch (err) {
+    console.error("💥 Error in viewMyApplications:", err);
     res.status(500).json({ message: err.message });
   }
 };
+
+
+
 
 // ✅ 4️⃣ View accepted applications
 export const viewAcceptedApplications = async (req, res) => {

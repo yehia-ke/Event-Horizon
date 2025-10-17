@@ -3,19 +3,27 @@ import { useNavigate } from "react-router-dom";
 import { jwtDecode } from "jwt-decode";
 import type { JwtPayload } from "jwt-decode";
 
-// ✅ Extend JwtPayload
+// ✅ Extend JwtPayload to include vendor info
 interface CustomJwtPayload extends JwtPayload {
   id: string;
   role: string;
 }
 
+// ✅ Application interface based on your backend vendorparticipation model
 interface Application {
-  bazaarId: string;
-  bazaarName: string;
-  location: string;
-  startDate: string;
-  endDate: string;
+  _id: string;
+  eventId: {
+    _id: string;
+    name?: string;
+    location?: string;
+    startDate?: string;
+    endDate?: string;
+  };
+  eventType: string;
+  companyName: string;
+  contactPerson: string;
   status: string;
+  createdAt: string;
 }
 
 export default function VendorApplications() {
@@ -50,10 +58,9 @@ export default function VendorApplications() {
     async function fetchApplications() {
       try {
         const token = localStorage.getItem("token");
-       const res = await fetch("http://localhost:5000/api/vendors/my-applications", {
-  headers: { Authorization: `Bearer ${token}` },
-});
-
+        const res = await fetch("http://localhost:4000/api/vendors/my-applications", {
+          headers: { Authorization: `Bearer ${token}` },
+        });
 
         if (!res.ok) throw new Error("Failed to fetch applications");
         const data = await res.json();
@@ -65,6 +72,7 @@ export default function VendorApplications() {
         setLoading(false);
       }
     }
+
     fetchApplications();
   }, []);
 
@@ -102,18 +110,27 @@ export default function VendorApplications() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {applications.map((app) => (
               <div
-                key={app.bazaarId}
+                key={app._id}
                 className="bg-[#1a1629] border border-[#3b2a5e] p-6 rounded-xl shadow-lg hover:shadow-[#a78bfa]/40 transition"
               >
                 <h2 className="text-xl font-semibold text-[#a78bfa] mb-2">
-                  {app.bazaarName}
+                  {app.eventId?.name || "Unnamed Event"}
                 </h2>
                 <p className="text-sm text-gray-400 mb-2">
-                  📍 {app.location}
+                  📍 {app.eventId?.location || "Unknown Location"}
                 </p>
                 <p className="text-gray-300">
-                  🗓️ {new Date(app.startDate).toLocaleDateString()} –{" "}
-                  {new Date(app.endDate).toLocaleDateString()}
+                  🗓️{" "}
+                  {app.eventId?.startDate
+                    ? new Date(app.eventId.startDate).toLocaleDateString()
+                    : "N/A"}{" "}
+                  –{" "}
+                  {app.eventId?.endDate
+                    ? new Date(app.eventId.endDate).toLocaleDateString()
+                    : "N/A"}
+                </p>
+                <p className="text-gray-400 mt-2">
+                  🏢 {app.companyName} — 👤 {app.contactPerson}
                 </p>
                 <p
                   className={`font-semibold mt-3 ${
@@ -125,6 +142,9 @@ export default function VendorApplications() {
                   }`}
                 >
                   Status: {app.status.toUpperCase()}
+                </p>
+                <p className="text-xs text-gray-500 mt-1">
+                  Submitted: {new Date(app.createdAt).toLocaleDateString()}
                 </p>
               </div>
             ))}

@@ -30,7 +30,8 @@ app.use('/api/users', userRoutes);
 app.use('/api/signup-requests', signupRequestRoutes);
 app.use('/api/debug', debugRoutes);
 app.use('/api/bazaars', bazaarRoutes);
-app.use('/api/vendors', vendorRoutes);
+app.use("/api/vendors", vendorRoutes);
+
 
 // Not found
 app.use((req, res, next) => {

@@ -1,36 +1,21 @@
-import express from 'express';
-import { authenticateToken } from '../middleware/auth.js';
-
+// backend/src/routes/vendorRoutes.js
+import express from "express";
 import {
-  createVendorRequest,
-  getAllVendorRequests,
-  getVendorRequestsByEvent,
-  updateVendorRequestStatus,
-  approveVendorRequest,
-  getMyVendorRequests,  
-  rejectVendorRequest
-} from '../controllers/VendorParticipationController.js';
-import { viewUpcomingBazaars } from '../controllers/vendorController.js';
+  viewUpcomingBazaars,
+  applyToBazaar,
+  viewAcceptedApplications,
+} from "../controllers/vendorController.js";
+import { getMyVendorRequests } from "../controllers/VendorParticipationController.js";
+import { authenticateToken } from "../middleware/auth.js";
 
 const router = express.Router();
 
-// Vendor applies to an event (bazaar or booth)
-router.post('/apply', createVendorRequest);
+// ✅ Vendor actions
+router.get("/bazaars", authenticateToken, viewUpcomingBazaars);
+router.post("/apply", authenticateToken, applyToBazaar);
+router.get("/accepted", authenticateToken, viewAcceptedApplications);
 
-// Vendor views all their applications (requires login)
-// router.get('/applications', authenticateToken, getAllVendorRequests);
-
-// View upcoming bazaars
-router.get('/bazaars', authenticateToken, viewUpcomingBazaars);
-
-// Get all requests for a specific event (admin/events office)
-router.get('/event/:eventId', authenticateToken, getVendorRequestsByEvent);
-
-// Update status (accept/reject)
-router.put('/status/:requestId', authenticateToken, updateVendorRequestStatus);
-router.put('/approve/:requestId', authenticateToken, approveVendorRequest);
-router.put('/reject/:requestId', authenticateToken, rejectVendorRequest);
-
-router.get('/my-applications', authenticateToken, getMyVendorRequests);
+// ✅ Unified endpoint for vendor’s own applications
+router.get("/my-applications", authenticateToken, getMyVendorRequests);
 
 export default router;
