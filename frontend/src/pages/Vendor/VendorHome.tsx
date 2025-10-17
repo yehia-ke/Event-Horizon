@@ -1,8 +1,11 @@
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { logout } from "../../api/auth";
+import VendorBoothApply  from "../../pages/Vendorapply/VendorBoothApply";
 
 export default function VendorHome() {
   const navigate = useNavigate();
+  const [showBoothModal, setShowBoothModal] = useState(false);
 
   function handleLogout() {
     logout();
@@ -36,7 +39,7 @@ export default function VendorHome() {
             features.
           </p>
 
-          <div className="flex gap-4">
+          <div className="flex flex-wrap gap-4">
             <button
               onClick={() => navigate("/bazaars")}
               className="bg-[#a78bfa] hover:bg-[#8b5cf6] text-white px-6 py-3 rounded-lg font-medium transition"
@@ -50,9 +53,31 @@ export default function VendorHome() {
             >
               📄 My Applications
             </button>
+
+            <button
+              onClick={() => setShowBoothModal(true)}
+              className="bg-[#16a34a] hover:bg-[#15803d] text-white px-6 py-3 rounded-lg font-medium transition"
+            >
+              🏠 Apply for Booth
+            </button>
           </div>
         </div>
       </div>
+
+      {/* Booth Application Modal */}
+      {showBoothModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4 overflow-auto">
+          <div className="relative w-full max-w-2xl mx-auto bg-[#1a1629] border border-[#3b2a5e] rounded-xl p-6 shadow-xl max-h-[90vh] overflow-y-auto">
+            <button
+              onClick={() => setShowBoothModal(false)}
+              className="absolute top-2 right-2 text-white text-2xl font-bold z-50"
+            >
+              ×
+            </button>
+            <VendorBoothApply />
+          </div>
+        </div>
+      )}
     </div>
   );
 }
