@@ -5,7 +5,7 @@ import { Event, Workshop, Trip, Conference } from '../models/Event.js';
 // Joi schema for optional query parameters (for future extensibility)
 const getEventsSchema = Joi.object({});
 
-// Register for event (workshop/trip)
+// Register for event (workshop/trip/conference)
 export async function registerForEvent(req, res, next) {
   try {
     const userId = req.user?.id;
@@ -16,9 +16,10 @@ export async function registerForEvent(req, res, next) {
     // Find event and use correct discriminator
     let event = await Workshop.findById(eventId);
     if (!event) event = await Trip.findById(eventId);
+    if (!event) event = await Conference.findById(eventId);
     if (!event) return res.status(404).json({ success: false, message: 'Event not found' });
 
-    // Only allow registration for events with capacity and participants (workshop/trip)
+    // Only allow registration for events with capacity and participants (workshop/trip/conference)
     if (!('capacity' in event) || !('participants' in event)) {
       return res.status(400).json({ success: false, message: 'Registration not supported for this event type' });
     }
@@ -43,7 +44,7 @@ export async function registerForEvent(req, res, next) {
   }
 }
 
-// Unregister from event (workshop/trip)
+// Unregister from event (workshop/trip/conference)
 export async function unregisterForEvent(req, res, next) {
   try {
     const userId = req.user?.id;
@@ -53,6 +54,7 @@ export async function unregisterForEvent(req, res, next) {
     }
     let event = await Workshop.findById(eventId);
     if (!event) event = await Trip.findById(eventId);
+    if (!event) event = await Conference.findById(eventId);
     if (!event) return res.status(404).json({ success: false, message: 'Event not found' });
 
     if (!('capacity' in event) || !('participants' in event)) {
@@ -99,7 +101,8 @@ const createConferenceSchema = Joi.object({
   budget: Joi.number().min(0).required(),
   fundingSource: Joi.string().valid('external', 'GUC').required(),
   extraResources: Joi.string().allow('').optional(),
-  registrationDeadline: Joi.date().iso().required()
+  registrationDeadline: Joi.date().iso().required(),
+  capacity: Joi.number().min(1).required()
 });
 
 // Joi schema for updating a conference
@@ -114,7 +117,8 @@ const updateConferenceSchema = Joi.object({
   budget: Joi.number().min(0).optional(),
   fundingSource: Joi.string().valid('external', 'GUC').optional(),
   extraResources: Joi.string().allow('').optional(),
-  registrationDeadline: Joi.date().iso().optional()
+  registrationDeadline: Joi.date().iso().optional(),
+  capacity: Joi.number().min(1).optional()
 }).min(1); // At least one field must be provided
 
 // Create a new conference

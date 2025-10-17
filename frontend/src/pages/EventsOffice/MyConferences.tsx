@@ -29,7 +29,8 @@ export default function MyConferences() {
     budget: 0,
     fundingSource: 'GUC',
     extraResources: '',
-    registrationDeadline: ''
+    registrationDeadline: '',
+    capacity: 0
   })
 
   useEffect(() => {
@@ -62,7 +63,8 @@ export default function MyConferences() {
       budget: 0,
       fundingSource: 'GUC',
       extraResources: '',
-      registrationDeadline: ''
+      registrationDeadline: '',
+      capacity: 0
     })
   }
 
@@ -106,6 +108,7 @@ export default function MyConferences() {
       if (formData.fundingSource !== editingConference.fundingSource) updateData.fundingSource = formData.fundingSource
       if (formData.extraResources !== editingConference.extraResources) updateData.extraResources = formData.extraResources
       if (formData.registrationDeadline !== editingConference.registrationDeadline) updateData.registrationDeadline = formData.registrationDeadline
+      if (formData.capacity !== editingConference.capacity) updateData.capacity = formData.capacity
 
       await updateConference(editingConference._id, updateData)
       setShowEditModal(false)
@@ -131,7 +134,8 @@ export default function MyConferences() {
       budget: conference.budget,
       fundingSource: conference.fundingSource,
       extraResources: conference.extraResources || '',
-      registrationDeadline: conference.registrationDeadline
+      registrationDeadline: conference.registrationDeadline,
+      capacity: conference.capacity
     })
     setShowEditModal(true)
   }
@@ -218,6 +222,9 @@ export default function MyConferences() {
                   </div>
                   <div className="text-gray-400">
                     <span className="font-semibold text-gray-300">End:</span> {formatDateTime(conference.endTime)}
+                  </div>
+                  <div className="text-gray-400">
+                    <span className="font-semibold text-gray-300">Capacity:</span> {conference.participants?.length || 0}/{conference.capacity} participants
                   </div>
                   <div className="text-gray-400">
                     <span className="font-semibold text-gray-300">Budget:</span> ${conference.budget.toLocaleString()}
@@ -392,6 +399,20 @@ export default function MyConferences() {
                 </div>
 
                 <div>
+                  <label className="block text-gray-300 mb-2">Capacity (Max Participants) *</label>
+                  <input
+                    type="number"
+                    name="capacity"
+                    value={formData.capacity}
+                    onChange={handleInputChange}
+                    required
+                    min="1"
+                    placeholder="Maximum number of participants"
+                    className="w-full bg-[#271E37] text-white px-4 py-2 rounded-lg border border-[#7c3aed] focus:outline-none focus:border-[#a78bfa]"
+                  />
+                </div>
+
+                <div>
                   <label className="block text-gray-300 mb-2">Extra Required Resources</label>
                   <textarea
                     name="extraResources"
@@ -560,6 +581,20 @@ export default function MyConferences() {
                       <option value="external">External</option>
                     </select>
                   </div>
+                </div>
+
+                <div>
+                  <label className="block text-gray-300 mb-2">Capacity (Max Participants) *</label>
+                  <input
+                    type="number"
+                    name="capacity"
+                    value={formData.capacity}
+                    onChange={handleInputChange}
+                    required
+                    min="1"
+                    placeholder="Maximum number of participants"
+                    className="w-full bg-[#271E37] text-white px-4 py-2 rounded-lg border border-[#7c3aed] focus:outline-none focus:border-[#a78bfa]"
+                  />
                 </div>
 
                 <div>

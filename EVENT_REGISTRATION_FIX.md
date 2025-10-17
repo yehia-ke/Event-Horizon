@@ -154,9 +154,9 @@ GET  /api/events                      - Get all events
 ### Event Types Supporting Registration
 - ✅ **Workshop** - Has capacity and participants
 - ✅ **Trip** - Has capacity and participants
+- ✅ **Conference** - Has capacity and participants (newly added)
 - ❌ **Bazaar** - No participant registration
 - ❌ **Booth** - No participant registration
-- ❌ **Conference** - No participant registration
 
 ## Testing Checklist
 

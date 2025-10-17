@@ -297,22 +297,31 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate }
 
       {event.eventType === 'conference' && (
         <div className="mt-4 border-t border-[#271E37] pt-4">
-          <h4 className="text-[#a78bfa] font-medium mb-2">Conference Details</h4>
-          <div className="grid grid-cols-1 gap-4">
-            <div>
-              <p className="text-gray-400 text-sm">Website</p>
+          <h4 className="text-[#a78bfa] font-medium mb-4 flex items-center">
+            <svg className="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
+            </svg>
+            Conference Details
+          </h4>
+          <div className="grid grid-cols-1 gap-4 mb-4">
+            <div className="bg-[#271E37]/30 p-3 rounded-lg">
+              <p className="text-gray-400 text-xs uppercase tracking-wider mb-1">Capacity</p>
+              <p className="text-gray-200 font-medium">{event.participants?.length || 0} / {event.capacity} participants</p>
+            </div>
+            <div className="bg-[#271E37]/30 p-4 rounded-lg">
+              <p className="text-gray-400 text-xs uppercase tracking-wider mb-2">Website</p>
               <a 
                 href={event.websiteLink}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-[#a78bfa] hover:text-[#9061f9]"
+                className="text-[#a78bfa] hover:text-[#9061f9] break-all"
               >
                 {event.websiteLink}
               </a>
             </div>
-            <div>
-              <p className="text-gray-400 text-sm">Full Agenda</p>
-              <p className="text-gray-200 whitespace-pre-line">{event.fullAgenda}</p>
+            <div className="bg-[#271E37]/30 p-4 rounded-lg">
+              <p className="text-gray-400 text-xs uppercase tracking-wider mb-2">Full Agenda</p>
+              <p className="text-gray-200 whitespace-pre-line leading-relaxed">{event.fullAgenda}</p>
             </div>
           </div>
         </div>

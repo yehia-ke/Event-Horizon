@@ -57,6 +57,8 @@ export interface Conference extends BaseEvent {
   budget: number
   fundingSource: string
   extraResources?: string
+  capacity: number
+  participants: string[]
 }
 
 export type Event = Workshop | Trip | Bazaar | Booth | Conference
