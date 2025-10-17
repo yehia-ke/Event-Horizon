@@ -1,6 +1,6 @@
 import mongoose from 'mongoose';
 import Joi from 'joi';
-import { Event, Workshop, Trip, Bazaar, Booth, Conference as EventModel } from '../models/Event.js';
+import { Event, Workshop, Trip, Bazaar, Booth, Conference } from '../models/Event.js';
 
 // Joi schema for optional query parameters (for future extensibility)
 const getEventsSchema = Joi.object({});
@@ -477,7 +477,7 @@ export const createWorkshopEvent = async (req, res) => {
             ownerId // should be provided by frontend or from auth
         } = req.body;
 
-        const workshop = await EventModel.create({
+  const workshop = await Event.create({
             eventType: 'workshop',
             eventName: workshopName,
             location,
@@ -504,7 +504,7 @@ export const createWorkshopEvent = async (req, res) => {
 export const updateWorkshopEvent = async (req, res) => {
     try {
         const { workshopId } = req.params;
-        const workshop = await EventModel.findById(workshopId);
+  const workshop = await Event.findById(workshopId);
 
         if (!workshop) {
             return res.status(404).json({ message: 'Workshop not found' });

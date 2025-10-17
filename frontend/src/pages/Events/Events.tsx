@@ -186,12 +186,15 @@ export default function Events() {
             placeholder="Search by event name, type, or organizer..."
             className="w-full sm:w-96 px-4 py-2 rounded-lg bg-[#1a1629] border border-[#271E37] text-gray-200 focus:outline-none focus:ring-2 focus:ring-[#a78bfa] transition-all"
           />
-          <button
-            onClick={() => setShowOnlyMine(v => !v)}
-            className={`px-4 py-2 rounded-lg font-medium transition-all duration-200 border border-[#a78bfa] ${showOnlyMine ? 'bg-[#a78bfa] text-white' : 'bg-[#1a1629] text-[#a78bfa]'}`}
-          >
-            {showOnlyMine ? 'Show All Events' : 'Show Only My Registered Events'}
-          </button>
+
+          {!(currentUserType === 'events_office' || currentUserType === 'eventsoffice' || currentUserType === 'admin') && (
+            <button
+              onClick={() => setShowOnlyMine(v => !v)}
+              className={`px-4 py-2 rounded-lg font-medium transition-all duration-200 border border-[#a78bfa] ${showOnlyMine ? 'bg-[#a78bfa] text-white' : 'bg-[#1a1629] text-[#a78bfa]'}`}
+            >
+              {showOnlyMine ? 'Show All Events' : 'Show Only My Registered Events'}
+            </button>
+          )}
           
           {/* Manual refresh button */}
           <button
