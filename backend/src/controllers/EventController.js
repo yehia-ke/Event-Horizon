@@ -457,6 +457,76 @@ export async function createConference(req, res, next) {
   }
 }
 
+
+export const createWorkshopEvent = async (req, res) => {
+    try {
+        // Map frontend fields to Event/Workshop model fields
+        const {
+            workshopName,
+            location,
+            startDate,
+            endDate,
+            shortDescription,
+            fullAgenda,
+            facultyResponsible,
+            requiredBudget,
+            fundingSource,
+            extraResources,
+            capacity,
+            registrationDeadline,
+            ownerId // should be provided by frontend or from auth
+        } = req.body;
+
+        const workshop = await EventModel.create({
+            eventType: 'workshop',
+            eventName: workshopName,
+            location,
+            description: shortDescription,
+            startTime: startDate,
+            endTime: endDate,
+            registrationDeadline,
+            ownerId,
+            fullAgenda,
+            faculty: facultyResponsible,
+            budget: requiredBudget,
+            fundingSource,
+            extraResources,
+            capacity,
+            type: 'workshop'
+        });
+
+        res.status(201).json(workshop);
+    } catch (error) {
+        res.status(400).json({ message: error.message });
+    }
+};
+
+export const updateWorkshopEvent = async (req, res) => {
+    try {
+        const { workshopId } = req.params;
+        const workshop = await EventModel.findById(workshopId);
+
+        if (!workshop) {
+            return res.status(404).json({ message: 'Workshop not found' });
+        }
+
+        if (workshop.type !== 'workshop' && workshop.eventType !== 'workshop') {
+            return res.status(400).json({ message: 'Event is not a workshop' });
+        }
+
+        const updatedWorkshop = await EventModel.findByIdAndUpdate(
+            workshopId, 
+            { ...req.body },
+            { new: true, runValidators: true }
+        );
+
+        res.json(updatedWorkshop);
+    } catch (error) {
+        res.status(400).json({ message: error.message });
+    }
+};
+
+
 export async function makePendingWorkshop(req, res, next) {
   try {
     const { eventId } = req.params;
