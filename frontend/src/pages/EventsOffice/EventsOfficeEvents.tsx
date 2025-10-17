@@ -289,6 +289,12 @@ export default function EventsOfficeEvents() {
             <h1 className="text-3xl font-bold text-[#a78bfa]">Event Management</h1>
           </div>
           <div className="flex items-center gap-4">
+            <button
+              onClick={() => navigate('/events-office/bazaars/new')}
+              className="bg-[#a78bfa] hover:bg-[#8b5cf6] text-white px-6 py-3 rounded-lg transition-colors duration-200 font-medium"
+            >
+              ➕ Create Bazaar
+            </button>
             <div className="text-sm text-gray-400">
               {currentUser && (
                 <span>Welcome, {currentUser.email} ({currentUser.role})</span>

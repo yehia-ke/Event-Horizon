@@ -1,4 +1,4 @@
-import { VendorParticipationRequest } from '../models/VendorParticipationRequest.js';
+import { VendorApplicationRequest } from '../models/VendorApplicationRequest.js';
 import { Event } from '../models/Event.js';
 
 // Create a new vendor participation request (for vendors - no auth required)
@@ -7,18 +7,22 @@ export async function createVendorRequest(req, res, next) {
     const {
       eventId,
       eventType,
-      companyName,
-      contactPersonName,
-      contactEmail,
-      contactPhone,
-      businessDescription,
       boothSize,
-      specialRequirements
+      specialRequirements,
+      attendees
     } = req.body;
 
-    // Validate required fields
-    if (!eventId || !eventType || !companyName || !contactPersonName || !contactEmail) {
-      return res.status(400).json({ message: 'Missing required fields' });
+    // Validate required fields - only eventId, eventType, attendees, and boothSize for bazaars
+    if (!eventId || !eventType) {
+      return res.status(400).json({ message: 'Missing required fields: eventId and eventType' });
+    }
+    
+    if (eventType === 'bazaar' && (!attendees || !Array.isArray(attendees) || attendees.length === 0)) {
+      return res.status(400).json({ message: 'Attendees list is required for bazaar applications' });
+    }
+    
+    if (eventType === 'bazaar' && !boothSize) {
+      return res.status(400).json({ message: 'Booth size is required for bazaar applications' });
     }
 
     // Validate event exists and is correct type
@@ -36,16 +40,12 @@ export async function createVendorRequest(req, res, next) {
     }
 
     // Create vendor request
-    const vendorRequest = new VendorParticipationRequest({
+    const vendorRequest = new VendorApplicationRequest({
       eventId,
       eventType,
-      companyName,
-      contactPerson: contactPersonName, // Map to correct model field
-      contactEmail,
-      contactPhone,
-      businessDescription,
       boothSize,
-      specialRequirements
+      specialRequirements,
+      attendees
     });
 
     await vendorRequest.save();
@@ -64,9 +64,9 @@ export async function createVendorRequest(req, res, next) {
 // Get all vendor participation requests (for Events Office/Admin)
 export async function getAllVendorRequests(req, res, next) {
   try {
-    const requests = await VendorParticipationRequest.find()
+    const requests = await VendorApplicationRequest.find()
       .populate('eventId', 'eventName eventType location startTime endTime status')
-      .populate('vendorId', 'email vendorName companyName')
+      .populate('vendorId', 'email companyName firstName lastName contactPhone businessDescription')
       .populate('reviewedBy', 'email role adminName')
       .sort({ createdAt: -1 }); // Most recent first
 
@@ -81,7 +81,7 @@ export async function getVendorRequestsByEvent(req, res, next) {
   try {
     const { eventId } = req.params;
 
-    const requests = await VendorParticipationRequest.find({ eventId })
+    const requests = await VendorApplicationRequest.find({ eventId })
       .populate('vendorId', 'email vendorName companyName')
       .populate('reviewedBy', 'email role adminName')
       .sort({ createdAt: -1 });
@@ -103,7 +103,7 @@ export async function updateVendorRequestStatus(req, res, next) {
       return res.status(400).json({ message: 'Invalid status. Must be pending, accepted, or rejected' });
     }
 
-    const request = await VendorParticipationRequest.findById(requestId);
+    const request = await VendorApplicationRequest.findById(requestId);
     if (!request) {
       return res.status(404).json({ message: 'Vendor participation request not found' });
     }
@@ -116,7 +116,7 @@ export async function updateVendorRequestStatus(req, res, next) {
     
     await request.save();
 
-    const populatedRequest = await VendorParticipationRequest.findById(requestId)
+    const populatedRequest = await VendorApplicationRequest.findById(requestId)
       .populate('eventId', 'eventName eventType location startTime endTime')
       .populate('vendorId', 'email vendorName companyName')
       .populate('reviewedBy', 'email role adminName');

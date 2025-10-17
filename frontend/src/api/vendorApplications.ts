@@ -1,11 +1,11 @@
 import { api } from './client'
 
 export async function getAllVendorRequests() {
-  return api('/api/vendor-participation', { method: 'GET' })
+  return api('/api/vendor-applications', { method: 'GET' })
 }
 
 export async function getVendorRequestsByEvent(eventId: string) {
-  return api(`/api/vendor-participation/event/${eventId}`, { method: 'GET' })
+  return api(`/api/vendor-applications/event/${eventId}`, { method: 'GET' })
 }
 
 export async function approveVendorRequest(requestId: string, responseMessage?: string) {
@@ -14,7 +14,7 @@ export async function approveVendorRequest(requestId: string, responseMessage?: 
   if (responseMessage) {
     options.body = { responseMessage }
   }
-  return api(`/api/vendor-participation/${requestId}/approve`, options)
+  return api(`/api/vendor-applications/${requestId}/approve`, options)
 }
 
 export async function rejectVendorRequest(requestId: string, responseMessage?: string) {
@@ -23,7 +23,7 @@ export async function rejectVendorRequest(requestId: string, responseMessage?: s
   if (responseMessage) {
     options.body = { responseMessage }
   }
-  return api(`/api/vendor-participation/${requestId}/reject`, options)
+  return api(`/api/vendor-applications/${requestId}/reject`, options)
 }
 
 export async function updateVendorRequestStatus(
@@ -36,5 +36,9 @@ export async function updateVendorRequestStatus(
     method: 'PUT',
     body: { status, responseMessage }
   }
-  return api(`/api/vendor-participation/${requestId}/status`, options)
+  return api(`/api/vendor-applications/${requestId}/status`, options)
+}
+
+export async function getMyVendorApplications() {
+  return api('/api/vendors/applications', { method: 'GET' })
 }

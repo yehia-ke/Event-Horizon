@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { getCurrentUser, logout } from '../../api/auth'
-import { getAllVendorRequests, updateVendorRequestStatus } from '../../api/vendorParticipation'
+import { getAllVendorRequests, updateVendorRequestStatus } from '../../api/vendorApplications'
 
 type User = {
   _id: string

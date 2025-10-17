@@ -3,14 +3,58 @@ import axios from "axios";
 
 interface VendorApp {
   _id: string;
-  companyName: string;
-  location: string;
-  eventName: string;
-  type: string;
+  eventType: string;
   status: string;
-  startDate: string;
-  endDate: string;
-  description?: string;
+  
+  // Event details (populated)
+  eventId?: {
+    eventName: string;
+    eventType: string;
+    location: string;
+    startTime: string;
+    endTime: string;
+  };
+  
+  // Vendor details (populated)
+  vendorId?: {
+    email: string;
+    firstName: string;
+    lastName: string;
+    contactPhone: string;
+    businessDescription: string;
+  };
+  
+  // Application-specific fields
+  boothSize?: string;
+  requestedSize?: string;
+  durationWeeks?: number;
+  location?: string; // For booth applications
+  specialRequirements?: string;
+  requestMessage?: string;
+  attendees: Array<{
+    name: string;
+    email: string;
+  }>;
+  
+  // Auto-populated vendor information
+  companyName: string;
+  contactPerson: string;
+  contactEmail: string;
+  contactPhone: string;
+  businessDescription: string;
+  
+  // Admin response
+  responseMessage?: string;
+  reviewedBy?: {
+    email: string;
+    role: string;
+    adminName: string;
+  };
+  reviewedAt?: string;
+  
+  // Timestamps
+  createdAt: string;
+  updatedAt: string;
 }
 
 export default function ViewApplicants() {
@@ -25,7 +69,7 @@ export default function ViewApplicants() {
         if (!token) return console.error("No token found!");
 
         const res = await axios.get(
-          "http://localhost:4000/api/vendorparticipation/all-applicants",
+          "http://localhost:4000/api/vendorapplications/all-applicants",
           {
             headers: { Authorization: `Bearer ${token}` },
           }
@@ -51,7 +95,7 @@ export default function ViewApplicants() {
       if (!token) return console.error("No token found!");
 
       await axios.put(
-        `http://localhost:4000/api/vendorparticipation/${id}/status`,
+        `http://localhost:4000/api/vendorapplications/${id}/status`,
         { status: newStatus },
         { headers: { Authorization: `Bearer ${token}` } }
       );
@@ -77,58 +121,185 @@ export default function ViewApplicants() {
           ) : applications.length === 0 ? (
             <p className="text-gray-300">No applications found.</p>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="min-w-full text-white">
-                <thead>
-                  <tr className="bg-[#271E37] border-b border-[#3b2a5e]">
-                    <th className="px-4 py-3 text-left text-[#a78bfa]">Company</th>
-                    <th className="px-4 py-3 text-left text-[#a78bfa]">Event</th>
-                    <th className="px-4 py-3 text-left text-[#a78bfa]">Location</th>
-                    <th className="px-4 py-3 text-left text-[#a78bfa]">Type</th>
-                    <th className="px-4 py-3 text-left text-[#a78bfa]">Status</th>
-                    <th className="px-4 py-3 text-left text-[#a78bfa]">Start</th>
-                    <th className="px-4 py-3 text-left text-[#a78bfa]">End</th>
-                    <th className="px-4 py-3 text-left text-[#a78bfa]">Action</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {applications.map((a) => (
-                    <tr key={a._id} className="border-b border-[#3b2a5e] hover:bg-[#271E37]/50">
-                      <td className="px-4 py-3">{a.companyName}</td>
-                      <td className="px-4 py-3">{a.eventName}</td>
-                      <td className="px-4 py-3">{a.location}</td>
-                      <td className="px-4 py-3">{a.type}</td>
-                      <td className="px-4 py-3 font-semibold">
-                        <span className={`px-2 py-1 rounded-full text-xs ${
-                          a.status === 'accepted' ? 'bg-green-600 text-white' :
-                          a.status === 'rejected' ? 'bg-red-600 text-white' :
-                          'bg-yellow-600 text-white'
-                        }`}>
-                          {a.status}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3">{a.startDate ? new Date(a.startDate).toLocaleDateString() : "-"}</td>
-                      <td className="px-4 py-3">{a.endDate ? new Date(a.endDate).toLocaleDateString() : "-"}</td>
-                      <td className="px-4 py-3 space-x-2">
+            <div className="space-y-4">
+              {applications.map((a) => (
+                <div key={a._id} className="bg-[#271E37] bg-opacity-60 rounded-lg p-6 border border-[#3b2a5e]">
+                  <div className="flex justify-between items-start mb-4">
+                    <div className="flex-1">
+                      <h3 className="text-xl font-semibold text-[#a78bfa] mb-2">
+                        {a.companyName || 'Unknown Company'}
+                      </h3>
+                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 text-sm">
+                        {/* Basic Application Info */}
+                        <div>
+                          <p className="text-gray-400">Application Type:</p>
+                          <p className="text-white font-medium">{a.eventType}</p>
+                        </div>
+                        
+                        {/* Event Information */}
+                        {a.eventId && (
+                          <>
+                            <div>
+                              <p className="text-gray-400">Event:</p>
+                              <p className="text-white font-medium">{a.eventId.eventName}</p>
+                            </div>
+                            <div>
+                              <p className="text-gray-400">Event Location:</p>
+                              <p className="text-white font-medium">{a.eventId.location}</p>
+                            </div>
+                            <div>
+                              <p className="text-gray-400">Event Start:</p>
+                              <p className="text-white font-medium">
+                                {new Date(a.eventId.startTime).toLocaleDateString()}
+                              </p>
+                            </div>
+                            <div>
+                              <p className="text-gray-400">Event End:</p>
+                              <p className="text-white font-medium">
+                                {new Date(a.eventId.endTime).toLocaleDateString()}
+                              </p>
+                            </div>
+                          </>
+                        )}
+                        
+                        {/* Booth Details */}
+                        {a.eventType === 'bazaar' && a.boothSize && (
+                          <div>
+                            <p className="text-gray-400">Booth Size:</p>
+                            <p className="text-white font-medium">{a.boothSize}</p>
+                          </div>
+                        )}
+                        
+                        {a.eventType === 'booth' && (
+                          <>
+                            {a.requestedSize && (
+                              <div>
+                                <p className="text-gray-400">Requested Size:</p>
+                                <p className="text-white font-medium">{a.requestedSize}</p>
+                              </div>
+                            )}
+                            {a.durationWeeks && (
+                              <div>
+                                <p className="text-gray-400">Duration:</p>
+                                <p className="text-white font-medium">{a.durationWeeks} weeks</p>
+                              </div>
+                            )}
+                            {a.location && (
+                              <div>
+                                <p className="text-gray-400">Booth Location:</p>
+                                <p className="text-white font-medium">{a.location}</p>
+                              </div>
+                            )}
+                          </>
+                        )}
+                        
+                        {/* Contact Information */}
+                        <div>
+                          <p className="text-gray-400">Contact Person:</p>
+                          <p className="text-white font-medium">{a.contactPerson || 'N/A'}</p>
+                        </div>
+                        <div>
+                          <p className="text-gray-400">Contact Email:</p>
+                          <p className="text-white font-medium">{a.contactEmail || 'N/A'}</p>
+                        </div>
+                        <div>
+                          <p className="text-gray-400">Contact Phone:</p>
+                          <p className="text-white font-medium">{a.contactPhone || 'N/A'}</p>
+                        </div>
+                        
+                        {/* Application Date */}
+                        <div>
+                          <p className="text-gray-400">Applied:</p>
+                          <p className="text-white font-medium">
+                            {new Date(a.createdAt).toLocaleDateString()}
+                          </p>
+                        </div>
+                      </div>
+                      
+                      {/* Attendees */}
+                      {a.attendees && a.attendees.length > 0 && (
+                        <div className="mt-4">
+                          <p className="text-gray-400 mb-2">Attendees ({a.attendees.length}):</p>
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                            {a.attendees.map((attendee, index) => (
+                              <div key={index} className="bg-[#1a1629] p-2 rounded text-sm">
+                                <p className="text-white font-medium">{attendee.name}</p>
+                                <p className="text-gray-400">{attendee.email}</p>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                      
+                      {/* Special Requirements & Messages */}
+                      {a.specialRequirements && (
+                        <div className="mt-4">
+                          <p className="text-gray-400">Special Requirements:</p>
+                          <p className="text-white bg-[#1a1629] p-2 rounded mt-1">{a.specialRequirements}</p>
+                        </div>
+                      )}
+                      
+                      {a.requestMessage && (
+                        <div className="mt-4">
+                          <p className="text-gray-400">Request Message:</p>
+                          <p className="text-white bg-[#1a1629] p-2 rounded mt-1">{a.requestMessage}</p>
+                        </div>
+                      )}
+                      
+                      {/* Business Description */}
+                      {a.businessDescription && (
+                        <div className="mt-4">
+                          <p className="text-gray-400">Business Description:</p>
+                          <p className="text-white bg-[#1a1629] p-2 rounded mt-1">{a.businessDescription}</p>
+                        </div>
+                      )}
+                      
+                      {/* Admin Response */}
+                      {a.responseMessage && (
+                        <div className="mt-4">
+                          <p className="text-gray-400">Admin Response:</p>
+                          <p className="text-white bg-[#1a1629] p-2 rounded mt-1">{a.responseMessage}</p>
+                        </div>
+                      )}
+                      
+                      {a.reviewedBy && a.reviewedAt && (
+                        <div className="mt-4 text-sm text-gray-400">
+                          Reviewed by {a.reviewedBy.adminName || a.reviewedBy.email} on{' '}
+                          {new Date(a.reviewedAt).toLocaleDateString()}
+                        </div>
+                      )}
+                    </div>
+                    
+                    {/* Status and Actions */}
+                    <div className="flex flex-col items-end space-y-3 ml-6">
+                      <span className={`px-3 py-1 rounded-full text-sm font-medium ${
+                        a.status === 'accepted' ? 'bg-green-600 text-white' :
+                        a.status === 'rejected' ? 'bg-red-600 text-white' :
+                        'bg-yellow-600 text-white'
+                      }`}>
+                        {a.status.toUpperCase()}
+                      </span>
+                      
+                      <div className="space-y-2">
                         <button
                           onClick={() => handleStatusChange(a._id, "accepted")}
-                          className="px-3 py-1 bg-green-600 hover:bg-green-700 text-white rounded transition-colors duration-200"
+                          className="block w-full px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded transition-colors duration-200 disabled:opacity-50"
                           disabled={a.status === "accepted"}
                         >
                           Accept
                         </button>
                         <button
                           onClick={() => handleStatusChange(a._id, "rejected")}
-                          className="px-3 py-1 bg-red-600 hover:bg-red-700 text-white rounded transition-colors duration-200"
+                          className="block w-full px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded transition-colors duration-200 disabled:opacity-50"
                           disabled={a.status === "rejected"}
                         >
                           Reject
                         </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              ))}
             </div>
           )}
         </div>

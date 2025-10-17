@@ -6,12 +6,11 @@ import courtRoutes from './routes/court.js';
 import sessionRoutes from './routes/session.js';
 import userRoutes from './routes/user.js';
 import signupRequestRoutes from './routes/signupRequests.js';
-import vendorParticipationRoutes from './routes/vendorParticipation.js';
+import vendorApplicationRoutes from './routes/vendorApplications.js';
 import debugRoutes from './routes/debug.js';
 import eventRoutes from './routes/eventRoutes.js';
 import bazaarRoutes from './routes/bazaarRoutes.js';
 import vendorRoutes from './routes/vendorRoutes.js';
-import vendorParticipationRoutes from "./routes/vendorParticipation.js";
 
 
 
@@ -32,11 +31,11 @@ app.use('/api/events', eventRoutes);
 app.use('/api/sessions', sessionRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/signup-requests', signupRequestRoutes);
-app.use('/api/vendor-participation', vendorParticipationRoutes);
+app.use('/api/vendor-applications', vendorApplicationRoutes);
 app.use('/api/debug', debugRoutes);
 app.use('/api/bazaars', bazaarRoutes);
 app.use("/api/vendors", vendorRoutes);
-app.use("/api/vendorparticipation", vendorParticipationRoutes);
+app.use("/api/vendorapplications", vendorApplicationRoutes);
 
 // Not found
 app.use((req, res, next) => {
