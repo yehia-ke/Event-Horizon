@@ -1,0 +1,638 @@
+import { useState, useEffect } from 'react'
+import { useNavigate } from 'react-router-dom'
+import {
+  getAllConferences,
+  createConference,
+  updateConference,
+  deleteConference,
+  type Conference,
+  type CreateConferenceData,
+  type UpdateConferenceData
+} from '../../api/conferences'
+
+export default function MyConferences() {
+  const navigate = useNavigate()
+  const [conferences, setConferences] = useState<Conference[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [showCreateModal, setShowCreateModal] = useState(false)
+  const [showEditModal, setShowEditModal] = useState(false)
+  const [editingConference, setEditingConference] = useState<Conference | null>(null)
+  const [formData, setFormData] = useState<CreateConferenceData>({
+    eventName: '',
+    location: '',
+    startTime: '',
+    endTime: '',
+    description: '',
+    fullAgenda: '',
+    websiteLink: '',
+    budget: 0,
+    fundingSource: 'GUC',
+    extraResources: '',
+    registrationDeadline: '',
+    capacity: 0
+  })
+
+  useEffect(() => {
+    fetchConferences()
+  }, [])
+
+  async function fetchConferences() {
+    try {
+      setLoading(true)
+      const data = await getAllConferences()
+      setConferences(data)
+      setError(null)
+    } catch (err) {
+      setError('Failed to load conferences')
+      console.error(err)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  function resetForm() {
+    setFormData({
+      eventName: '',
+      location: '',
+      startTime: '',
+      endTime: '',
+      description: '',
+      fullAgenda: '',
+      websiteLink: '',
+      budget: 0,
+      fundingSource: 'GUC',
+      extraResources: '',
+      registrationDeadline: '',
+      capacity: 0
+    })
+  }
+
+  function handleInputChange(e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) {
+    const { name, value } = e.target
+    setFormData(prev => ({
+      ...prev,
+      [name]: name === 'budget' ? parseFloat(value) || 0 : value
+    }))
+  }
+
+  async function handleCreateConference(e: React.FormEvent) {
+    e.preventDefault()
+    try {
+      await createConference(formData)
+      setShowCreateModal(false)
+      resetForm()
+      fetchConferences()
+    } catch (err) {
+      console.error('Error creating conference:', err)
+      alert('Failed to create conference')
+    }
+  }
+
+  async function handleUpdateConference(e: React.FormEvent) {
+    e.preventDefault()
+    if (!editingConference) return
+
+    try {
+      const updateData: UpdateConferenceData = {}
+      
+      // Only include changed fields
+      if (formData.eventName !== editingConference.eventName) updateData.eventName = formData.eventName
+      if (formData.location !== editingConference.location) updateData.location = formData.location
+      if (formData.startTime !== editingConference.startTime) updateData.startTime = formData.startTime
+      if (formData.endTime !== editingConference.endTime) updateData.endTime = formData.endTime
+      if (formData.description !== editingConference.description) updateData.description = formData.description
+      if (formData.fullAgenda !== editingConference.fullAgenda) updateData.fullAgenda = formData.fullAgenda
+      if (formData.websiteLink !== editingConference.websiteLink) updateData.websiteLink = formData.websiteLink
+      if (formData.budget !== editingConference.budget) updateData.budget = formData.budget
+      if (formData.fundingSource !== editingConference.fundingSource) updateData.fundingSource = formData.fundingSource
+      if (formData.extraResources !== editingConference.extraResources) updateData.extraResources = formData.extraResources
+      if (formData.registrationDeadline !== editingConference.registrationDeadline) updateData.registrationDeadline = formData.registrationDeadline
+      if (formData.capacity !== editingConference.capacity) updateData.capacity = formData.capacity
+
+      await updateConference(editingConference._id, updateData)
+      setShowEditModal(false)
+      setEditingConference(null)
+      resetForm()
+      fetchConferences()
+    } catch (err) {
+      console.error('Error updating conference:', err)
+      alert('Failed to update conference')
+    }
+  }
+
+  function openEditModal(conference: Conference) {
+    setEditingConference(conference)
+    setFormData({
+      eventName: conference.eventName,
+      location: conference.location,
+      startTime: conference.startTime,
+      endTime: conference.endTime,
+      description: conference.description,
+      fullAgenda: conference.fullAgenda,
+      websiteLink: conference.websiteLink,
+      budget: conference.budget,
+      fundingSource: conference.fundingSource,
+      extraResources: conference.extraResources || '',
+      registrationDeadline: conference.registrationDeadline,
+      capacity: conference.capacity
+    })
+    setShowEditModal(true)
+  }
+
+  async function handleDeleteConference(conferenceId: string) {
+    if (!confirm('Are you sure you want to delete this conference?')) return
+
+    try {
+      await deleteConference(conferenceId)
+      fetchConferences()
+    } catch (err) {
+      console.error('Error deleting conference:', err)
+      alert('Failed to delete conference')
+    }
+  }
+
+  function formatDateTime(dateString: string) {
+    return new Date(dateString).toLocaleString('en-US', {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit'
+    })
+  }
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-[#271E37] to-[#1a1629] p-6">
+      <div className="max-w-7xl mx-auto">
+        <div className="flex justify-between items-center mb-8">
+          <div className="flex items-center gap-4">
+            <button
+              onClick={() => navigate('/events-office')}
+              className="text-[#a78bfa] hover:text-[#c4b5fd] transition-colors duration-200"
+            >
+              ← Back
+            </button>
+            <h1 className="text-3xl font-bold text-[#a78bfa]">My Conferences</h1>
+          </div>
+          <button
+            onClick={() => {
+              resetForm()
+              setShowCreateModal(true)
+            }}
+            className="bg-[#7c3aed] hover:bg-[#6d28d9] text-white px-6 py-2 rounded-lg transition-colors duration-200 font-medium"
+          >
+            + Create Conference
+          </button>
+        </div>
+
+        {loading && (
+          <div className="text-center text-gray-300 py-12">
+            Loading conferences...
+          </div>
+        )}
+
+        {error && (
+          <div className="bg-red-500 bg-opacity-20 border border-red-500 text-red-300 px-4 py-3 rounded-lg mb-4">
+            {error}
+          </div>
+        )}
+
+        {!loading && !error && conferences.length === 0 && (
+          <div className="text-center text-gray-400 py-12">
+            <p className="text-xl mb-4">You haven't created any conferences yet</p>
+            <p>Create your first conference to get started!</p>
+          </div>
+        )}
+
+        {!loading && conferences.length > 0 && (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {conferences.map(conference => (
+              <div
+                key={conference._id}
+                className="bg-[#1a1629] bg-opacity-95 rounded-xl shadow-xl p-6 border border-[#271E37] hover:border-[#7c3aed] transition-all duration-200"
+              >
+                <h3 className="text-xl font-bold text-[#a78bfa] mb-2">{conference.eventName}</h3>
+                <p className="text-gray-400 text-sm mb-3">{conference.location}</p>
+                <p className="text-gray-300 text-sm mb-4 line-clamp-2">{conference.description}</p>
+                
+                <div className="space-y-2 mb-4 text-sm">
+                  <div className="text-gray-400">
+                    <span className="font-semibold text-gray-300">Start:</span> {formatDateTime(conference.startTime)}
+                  </div>
+                  <div className="text-gray-400">
+                    <span className="font-semibold text-gray-300">End:</span> {formatDateTime(conference.endTime)}
+                  </div>
+                  <div className="text-gray-400">
+                    <span className="font-semibold text-gray-300">Capacity:</span> {conference.participants?.length || 0}/{conference.capacity} participants
+                  </div>
+                  <div className="text-gray-400">
+                    <span className="font-semibold text-gray-300">Budget:</span> ${conference.budget.toLocaleString()}
+                  </div>
+                  <div className="text-gray-400">
+                    <span className="font-semibold text-gray-300">Funding:</span> {conference.fundingSource}
+                  </div>
+                </div>
+
+                <a
+                  href={conference.websiteLink}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-[#7c3aed] hover:text-[#a78bfa] text-sm underline block mb-4"
+                >
+                  Visit Conference Website →
+                </a>
+
+                <div className="flex gap-2">
+                  <button
+                    onClick={() => openEditModal(conference)}
+                    className="flex-1 bg-[#7c3aed] hover:bg-[#6d28d9] text-white px-4 py-2 rounded-lg transition-colors duration-200 text-sm font-medium"
+                  >
+                    Edit
+                  </button>
+                  <button
+                    onClick={() => handleDeleteConference(conference._id)}
+                    className="flex-1 bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg transition-colors duration-200 text-sm font-medium"
+                  >
+                    Delete
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* Create Conference Modal */}
+        {showCreateModal && (
+          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
+            <div className="bg-[#1a1629] rounded-xl p-6 max-w-2xl w-full max-h-[90vh] overflow-y-auto border border-[#271E37]">
+              <h2 className="text-2xl font-bold text-[#a78bfa] mb-6">Create New Conference</h2>
+              
+              <form onSubmit={handleCreateConference} className="space-y-4">
+                <div>
+                  <label className="block text-gray-300 mb-2">Conference Name *</label>
+                  <input
+                    type="text"
+                    name="eventName"
+                    value={formData.eventName}
+                    onChange={handleInputChange}
+                    required
+                    className="w-full bg-[#271E37] text-white px-4 py-2 rounded-lg border border-[#7c3aed] focus:outline-none focus:border-[#a78bfa]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-gray-300 mb-2">Location *</label>
+                  <input
+                    type="text"
+                    name="location"
+                    value={formData.location}
+                    onChange={handleInputChange}
+                    required
+                    className="w-full bg-[#271E37] text-white px-4 py-2 rounded-lg border border-[#7c3aed] focus:outline-none focus:border-[#a78bfa]"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-gray-300 mb-2">Start Date & Time *</label>
+                    <input
+                      type="datetime-local"
+                      name="startTime"
+                      value={formData.startTime}
+                      onChange={handleInputChange}
+                      required
+                      className="w-full bg-[#271E37] text-white px-4 py-2 rounded-lg border border-[#7c3aed] focus:outline-none focus:border-[#a78bfa]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-gray-300 mb-2">End Date & Time *</label>
+                    <input
+                      type="datetime-local"
+                      name="endTime"
+                      value={formData.endTime}
+                      onChange={handleInputChange}
+                      required
+                      className="w-full bg-[#271E37] text-white px-4 py-2 rounded-lg border border-[#7c3aed] focus:outline-none focus:border-[#a78bfa]"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-gray-300 mb-2">Registration Deadline *</label>
+                  <input
+                    type="datetime-local"
+                    name="registrationDeadline"
+                    value={formData.registrationDeadline}
+                    onChange={handleInputChange}
+                    required
+                    className="w-full bg-[#271E37] text-white px-4 py-2 rounded-lg border border-[#7c3aed] focus:outline-none focus:border-[#a78bfa]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-gray-300 mb-2">Short Description *</label>
+                  <textarea
+                    name="description"
+                    value={formData.description}
+                    onChange={handleInputChange}
+                    required
+                    rows={3}
+                    className="w-full bg-[#271E37] text-white px-4 py-2 rounded-lg border border-[#7c3aed] focus:outline-none focus:border-[#a78bfa]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-gray-300 mb-2">Full Agenda *</label>
+                  <textarea
+                    name="fullAgenda"
+                    value={formData.fullAgenda}
+                    onChange={handleInputChange}
+                    required
+                    rows={4}
+                    className="w-full bg-[#271E37] text-white px-4 py-2 rounded-lg border border-[#7c3aed] focus:outline-none focus:border-[#a78bfa]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-gray-300 mb-2">Conference Website Link *</label>
+                  <input
+                    type="url"
+                    name="websiteLink"
+                    value={formData.websiteLink}
+                    onChange={handleInputChange}
+                    required
+                    placeholder="https://example.com"
+                    className="w-full bg-[#271E37] text-white px-4 py-2 rounded-lg border border-[#7c3aed] focus:outline-none focus:border-[#a78bfa]"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-gray-300 mb-2">Required Budget *</label>
+                    <input
+                      type="number"
+                      name="budget"
+                      value={formData.budget}
+                      onChange={handleInputChange}
+                      required
+                      min="0"
+                      step="0.01"
+                      className="w-full bg-[#271E37] text-white px-4 py-2 rounded-lg border border-[#7c3aed] focus:outline-none focus:border-[#a78bfa]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-gray-300 mb-2">Source of Funding *</label>
+                    <select
+                      name="fundingSource"
+                      value={formData.fundingSource}
+                      onChange={handleInputChange}
+                      required
+                      className="w-full bg-[#271E37] text-white px-4 py-2 rounded-lg border border-[#7c3aed] focus:outline-none focus:border-[#a78bfa]"
+                    >
+                      <option value="GUC">GUC</option>
+                      <option value="external">External</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-gray-300 mb-2">Capacity (Max Participants) *</label>
+                  <input
+                    type="number"
+                    name="capacity"
+                    value={formData.capacity}
+                    onChange={handleInputChange}
+                    required
+                    min="1"
+                    placeholder="Maximum number of participants"
+                    className="w-full bg-[#271E37] text-white px-4 py-2 rounded-lg border border-[#7c3aed] focus:outline-none focus:border-[#a78bfa]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-gray-300 mb-2">Extra Required Resources</label>
+                  <textarea
+                    name="extraResources"
+                    value={formData.extraResources}
+                    onChange={handleInputChange}
+                    rows={3}
+                    placeholder="Optional: List any additional resources needed"
+                    className="w-full bg-[#271E37] text-white px-4 py-2 rounded-lg border border-[#7c3aed] focus:outline-none focus:border-[#a78bfa]"
+                  />
+                </div>
+
+                <div className="flex gap-4 mt-6">
+                  <button
+                    type="submit"
+                    className="flex-1 bg-[#7c3aed] hover:bg-[#6d28d9] text-white px-6 py-2 rounded-lg transition-colors duration-200 font-medium"
+                  >
+                    Create Conference
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowCreateModal(false)
+                      resetForm()
+                    }}
+                    className="flex-1 bg-gray-600 hover:bg-gray-700 text-white px-6 py-2 rounded-lg transition-colors duration-200 font-medium"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
+
+        {/* Edit Conference Modal */}
+        {showEditModal && editingConference && (
+          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
+            <div className="bg-[#1a1629] rounded-xl p-6 max-w-2xl w-full max-h-[90vh] overflow-y-auto border border-[#271E37]">
+              <h2 className="text-2xl font-bold text-[#a78bfa] mb-6">Edit Conference</h2>
+              
+              <form onSubmit={handleUpdateConference} className="space-y-4">
+                <div>
+                  <label className="block text-gray-300 mb-2">Conference Name *</label>
+                  <input
+                    type="text"
+                    name="eventName"
+                    value={formData.eventName}
+                    onChange={handleInputChange}
+                    required
+                    className="w-full bg-[#271E37] text-white px-4 py-2 rounded-lg border border-[#7c3aed] focus:outline-none focus:border-[#a78bfa]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-gray-300 mb-2">Location *</label>
+                  <input
+                    type="text"
+                    name="location"
+                    value={formData.location}
+                    onChange={handleInputChange}
+                    required
+                    className="w-full bg-[#271E37] text-white px-4 py-2 rounded-lg border border-[#7c3aed] focus:outline-none focus:border-[#a78bfa]"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-gray-300 mb-2">Start Date & Time *</label>
+                    <input
+                      type="datetime-local"
+                      name="startTime"
+                      value={formData.startTime}
+                      onChange={handleInputChange}
+                      required
+                      className="w-full bg-[#271E37] text-white px-4 py-2 rounded-lg border border-[#7c3aed] focus:outline-none focus:border-[#a78bfa]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-gray-300 mb-2">End Date & Time *</label>
+                    <input
+                      type="datetime-local"
+                      name="endTime"
+                      value={formData.endTime}
+                      onChange={handleInputChange}
+                      required
+                      className="w-full bg-[#271E37] text-white px-4 py-2 rounded-lg border border-[#7c3aed] focus:outline-none focus:border-[#a78bfa]"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-gray-300 mb-2">Registration Deadline *</label>
+                  <input
+                    type="datetime-local"
+                    name="registrationDeadline"
+                    value={formData.registrationDeadline}
+                    onChange={handleInputChange}
+                    required
+                    className="w-full bg-[#271E37] text-white px-4 py-2 rounded-lg border border-[#7c3aed] focus:outline-none focus:border-[#a78bfa]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-gray-300 mb-2">Short Description *</label>
+                  <textarea
+                    name="description"
+                    value={formData.description}
+                    onChange={handleInputChange}
+                    required
+                    rows={3}
+                    className="w-full bg-[#271E37] text-white px-4 py-2 rounded-lg border border-[#7c3aed] focus:outline-none focus:border-[#a78bfa]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-gray-300 mb-2">Full Agenda *</label>
+                  <textarea
+                    name="fullAgenda"
+                    value={formData.fullAgenda}
+                    onChange={handleInputChange}
+                    required
+                    rows={4}
+                    className="w-full bg-[#271E37] text-white px-4 py-2 rounded-lg border border-[#7c3aed] focus:outline-none focus:border-[#a78bfa]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-gray-300 mb-2">Conference Website Link *</label>
+                  <input
+                    type="url"
+                    name="websiteLink"
+                    value={formData.websiteLink}
+                    onChange={handleInputChange}
+                    required
+                    placeholder="https://example.com"
+                    className="w-full bg-[#271E37] text-white px-4 py-2 rounded-lg border border-[#7c3aed] focus:outline-none focus:border-[#a78bfa]"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-gray-300 mb-2">Required Budget *</label>
+                    <input
+                      type="number"
+                      name="budget"
+                      value={formData.budget}
+                      onChange={handleInputChange}
+                      required
+                      min="0"
+                      step="0.01"
+                      className="w-full bg-[#271E37] text-white px-4 py-2 rounded-lg border border-[#7c3aed] focus:outline-none focus:border-[#a78bfa]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-gray-300 mb-2">Source of Funding *</label>
+                    <select
+                      name="fundingSource"
+                      value={formData.fundingSource}
+                      onChange={handleInputChange}
+                      required
+                      className="w-full bg-[#271E37] text-white px-4 py-2 rounded-lg border border-[#7c3aed] focus:outline-none focus:border-[#a78bfa]"
+                    >
+                      <option value="GUC">GUC</option>
+                      <option value="external">External</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-gray-300 mb-2">Capacity (Max Participants) *</label>
+                  <input
+                    type="number"
+                    name="capacity"
+                    value={formData.capacity}
+                    onChange={handleInputChange}
+                    required
+                    min="1"
+                    placeholder="Maximum number of participants"
+                    className="w-full bg-[#271E37] text-white px-4 py-2 rounded-lg border border-[#7c3aed] focus:outline-none focus:border-[#a78bfa]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-gray-300 mb-2">Extra Required Resources</label>
+                  <textarea
+                    name="extraResources"
+                    value={formData.extraResources}
+                    onChange={handleInputChange}
+                    rows={3}
+                    placeholder="Optional: List any additional resources needed"
+                    className="w-full bg-[#271E37] text-white px-4 py-2 rounded-lg border border-[#7c3aed] focus:outline-none focus:border-[#a78bfa]"
+                  />
+                </div>
+
+                <div className="flex gap-4 mt-6">
+                  <button
+                    type="submit"
+                    className="flex-1 bg-[#7c3aed] hover:bg-[#6d28d9] text-white px-6 py-2 rounded-lg transition-colors duration-200 font-medium"
+                  >
+                    Update Conference
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowEditModal(false)
+                      setEditingConference(null)
+                      resetForm()
+                    }}
+                    className="flex-1 bg-gray-600 hover:bg-gray-700 text-white px-6 py-2 rounded-lg transition-colors duration-200 font-medium"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}

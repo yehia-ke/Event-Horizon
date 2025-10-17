@@ -30,4 +30,108 @@ export async function requestWorkshopEdit(eventId: string) {
 
 export async function deleteEvent(eventId: string) {
   return api(`/api/events/${eventId}`, { method: 'DELETE' })
+export interface BaseEvent {
+  _id: string
+  eventType: 'workshop' | 'trip' | 'bazaar' | 'booth' | 'conference'
+  ownerId: {
+    _id: string
+    name: string
+    email: string
+  }
+  location: string
+  eventName: string
+  description: string
+  startTime: string
+  endTime: string
+  registrationDeadline: string
+  createdAt: string
+  updatedAt: string
+}
+
+export interface Workshop extends BaseEvent {
+  eventType: 'workshop'
+  fullAgenda: string
+  faculty: string
+  budget: number
+  fundingSource: string
+  extraResources?: string
+  capacity: number
+  participants: string[]
+}
+
+export interface Trip extends BaseEvent {
+  eventType: 'trip'
+  price: number
+  capacity: number
+  participants: string[]
+}
+
+export interface Bazaar extends BaseEvent {
+  eventType: 'bazaar'
+  companies: Array<{
+    vendorParticipants: string
+    boothSize: '2x2' | '4x4'
+  }>
+}
+
+export interface Booth extends BaseEvent {
+  eventType: 'booth'
+  vendorParticipants: string[]
+  size: '2x2' | '4x4'
+}
+
+export interface Conference extends BaseEvent {
+  eventType: 'conference'
+  fullAgenda: string
+  websiteLink: string
+  budget: number
+  fundingSource: string
+  extraResources?: string
+  capacity: number
+  participants: string[]
+}
+
+export type Event = Workshop | Trip | Bazaar | Booth | Conference
+
+interface GetEventsResponse {
+  events: Event[]
+}
+
+interface RegisterEventResponse {
+  success: boolean
+  message: string
+}
+
+export async function registerForEvent(eventId: string): Promise<RegisterEventResponse> {
+  try {
+    const response = await api<RegisterEventResponse>(`/api/events/${eventId}/register`, {
+      method: 'POST'
+    })
+    return response
+  } catch (error) {
+    console.error('Error registering for event:', error)
+    throw error
+  }
+}
+
+export async function unregisterForEvent(eventId: string): Promise<RegisterEventResponse> {
+  try {
+    const response = await api<RegisterEventResponse>(`/api/events/${eventId}/unregister`, {
+      method: 'POST'
+    })
+    return response
+  } catch (error) {
+    console.error('Error unregistering for event:', error)
+    throw error
+  }
+}
+
+export async function getAllEvents(): Promise<Event[]> {
+  try {
+    const response = await api<GetEventsResponse>('/api/events')
+    return response.events
+  } catch (error) {
+    console.error('Error fetching events:', error)
+    throw error
+  }
 }

@@ -9,11 +9,12 @@ import userRoutes from './routes/user.js';
 import signupRequestRoutes from './routes/signupRequests.js';
 import vendorParticipationRoutes from './routes/vendorParticipation.js';
 import debugRoutes from './routes/debug.js';
+import conferenceRoutes from './routes/conference.js';
 
 const app = express();
 
 app.use(morgan('dev'));
-app.use(cors({ origin: 'http://localhost:5000', credentials: false }));
+app.use(cors());
 app.use(express.json());
 
 app.get('/api/health', (req, res) => res.json({ ok: true }));
@@ -26,6 +27,7 @@ app.use('/api/users', userRoutes);
 app.use('/api/signup-requests', signupRequestRoutes);
 app.use('/api/vendor-participation', vendorParticipationRoutes);
 app.use('/api/debug', debugRoutes);
+app.use('/api/conferences', conferenceRoutes);
 
 // Not found
 app.use((req, res, next) => {
