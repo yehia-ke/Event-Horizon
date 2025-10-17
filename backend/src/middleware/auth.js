@@ -42,6 +42,16 @@ export function requireAdmin(req, res, next) {
 }
 
 /**
+ * ✅ Ensure the user is either Admin OR Events Office
+ */
+export function requireAdminOrEventsOffice(req, res, next) {
+  if (!req.user || !['admin', 'events_office'].includes(req.user.role)) {
+    return res.status(403).json({ message: 'Access restricted to Admin or Events Office only.' });
+  }
+  next();
+}
+
+/**
  * Ensure the user has a specific role
  */
 export function requireRole(role) {

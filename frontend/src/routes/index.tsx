@@ -20,6 +20,7 @@ import BazaarsList from '../pages/BazaarList/BazaarsList'
 import EditBazaar from '../pages/EditBazaar/editBazaar';
 import VendorApplyPage from "../pages/Vendorapply/VendorApply";
 import VendorApplications from "../pages/Vendorapply/VendorApplications";
+import ViewApplicants from "../pages/EventsOffice/ViewApplicants";
 
 
 
@@ -46,6 +47,8 @@ const AppRoutes: React.FC = () => {
       <Route path="/bazaars/edit/:id" element={<EditBazaar />} />
       <Route path="/vendor/apply/:bazaarId" element={<VendorApplyPage />} />
       <Route path="/vendor/applications" element={<VendorApplications />} />
+      <Route path="/eventoffice/applicants" element={<ViewApplicants />} />
+
 
 
 

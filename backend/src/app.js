@@ -10,6 +10,9 @@ import debugRoutes from './routes/debug.js';
 import eventRoutes from './routes/eventRoutes.js';
 import bazaarRoutes from './routes/bazaarRoutes.js';
 import vendorRoutes from './routes/vendorRoutes.js';
+import vendorParticipationRoutes from "./routes/vendorParticipation.js";
+
+
 
 
 
@@ -31,6 +34,7 @@ app.use('/api/signup-requests', signupRequestRoutes);
 app.use('/api/debug', debugRoutes);
 app.use('/api/bazaars', bazaarRoutes);
 app.use("/api/vendors", vendorRoutes);
+app.use("/api/vendorparticipation", vendorParticipationRoutes);
 
 
 // Not found

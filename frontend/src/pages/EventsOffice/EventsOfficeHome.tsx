@@ -56,6 +56,13 @@ export default function EventsOfficeHome() {
             >
               🛍️ View Bazaars
             </button>
+
+            <button
+  onClick={() => navigate("/eventoffice/applicants")}
+  className="bg-[#9333ea] hover:bg-[#7e22ce] text-white px-6 py-3 rounded-lg font-medium transition"
+>
+  👥 View Applicants
+</button>
           </div>
         </div>
       </div>

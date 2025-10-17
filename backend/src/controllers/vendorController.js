@@ -92,3 +92,44 @@ export const viewAcceptedApplications = async (req, res) => {
     res.status(500).json({ message: err.message });
   }
 };
+
+// ✅ 5️⃣ Get all vendor applications for a specific bazaar (for Events Office)
+export const getApplicantsForBazaar = async (req, res) => {
+  try {
+    const { bazaarId } = req.params;
+    const applications = await VendorParticipation.find({ eventId: bazaarId })
+      .populate('vendorId', 'name email') // optional, if you have vendor user data
+      .populate('eventId', 'name location')
+      .lean();
+
+    res.json(applications);
+  } catch (err) {
+    console.error("💥 Error in getApplicantsForBazaar:", err);
+    res.status(500).json({ message: err.message });
+  }
+};
+
+// ✅ 6️⃣ Update application status (accept or reject)
+export const updateApplicationStatus = async (req, res) => {
+  try {
+    const { id } = req.params; // application ID
+    const { status } = req.body; // should be 'accepted' or 'rejected'
+
+    if (!['accepted', 'rejected'].includes(status)) {
+      return res.status(400).json({ message: "Invalid status" });
+    }
+
+    const updated = await VendorParticipation.findByIdAndUpdate(
+      id,
+      { status },
+      { new: true }
+    );
+
+    if (!updated) return res.status(404).json({ message: "Application not found" });
+
+    res.json(updated);
+  } catch (err) {
+    console.error("💥 Error in updateApplicationStatus:", err);
+    res.status(500).json({ message: err.message });
+  }
+};
