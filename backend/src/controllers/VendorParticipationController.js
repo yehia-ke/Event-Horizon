@@ -1,75 +1,58 @@
-// src/controllers/vendorParticipationController.js
-import { VendorParticipation } from '../models/VendorParticipation.js';
-import { Event, Bazaar } from '../models/Event.js';
+import { VendorParticipationRequest } from '../models/VendorParticipationRequest.js';
+import { Event } from '../models/Event.js';
 
-
-/**
- * 🧾 Vendor creates a participation request (Apply to Bazaar or Booth)
- */
+// Create a new vendor participation request (for vendors - no auth required)
 export async function createVendorRequest(req, res, next) {
   try {
     const {
       eventId,
       eventType,
       companyName,
-      contactPerson,
+      contactPersonName,
       contactEmail,
       contactPhone,
       businessDescription,
       boothSize,
-      requestedSize,
-      specialRequirements,
-      requestMessage
+      specialRequirements
     } = req.body;
 
-    // ✅ Validation
-    if (!eventId || !eventType || !companyName || !contactPerson || !contactEmail || !businessDescription) {
+    // Validate required fields
+    if (!eventId || !eventType || !companyName || !contactPersonName || !contactEmail) {
       return res.status(400).json({ message: 'Missing required fields' });
     }
 
-    let event;
-    if (eventType === 'bazaar') {
-      event = await Bazaar.findById(eventId);
-    } else if (eventType === 'booth') {
-      event = await Event.findById(eventId);
-    } else {
-      return res.status(400).json({ message: 'Invalid event type' });
-    }
-
+    // Validate event exists and is correct type
+    const event = await Event.findById(eventId);
     if (!event) {
-      return res.status(404).json({ message: `${eventType} not found` });
+      return res.status(404).json({ message: 'Event not found' });
     }
 
-    // ✅ Check duplicate applications for logged-in vendor
-    const existingRequest = await VendorParticipation.findOne({
-      eventId,
-      vendorId: req.user?.id,
-    });
-    if (existingRequest) {
-      return res.status(400).json({ message: 'You already applied to this event.' });
+    if (event.eventType !== eventType) {
+      return res.status(400).json({ message: 'Event type mismatch' });
     }
 
-    // ✅ Create vendor participation request
-    const newRequest = new VendorParticipation({
+    if (!['bazaar', 'booth'].includes(eventType)) {
+      return res.status(400).json({ message: 'Event must be bazaar or booth type' });
+    }
+
+    // Create vendor request
+    const vendorRequest = new VendorParticipationRequest({
       eventId,
-      vendorId: req.user?.id || null, // always store vendorId
       eventType,
       companyName,
-      contactPerson,
+      contactPerson: contactPersonName, // Map to correct model field
       contactEmail,
       contactPhone,
       businessDescription,
-      boothSize: eventType === 'bazaar' ? boothSize : undefined,
-      requestedSize: eventType === 'booth' ? requestedSize : undefined,
-      specialRequirements,
-      requestMessage
+      boothSize,
+      specialRequirements
     });
 
-    await newRequest.save();
+    await vendorRequest.save();
 
     res.status(201).json({
-      message: 'Vendor participation request submitted successfully!',
-      request: newRequest
+      message: 'Vendor participation request submitted successfully',
+      request: vendorRequest
     });
 
   } catch (error) {
@@ -78,17 +61,14 @@ export async function createVendorRequest(req, res, next) {
   }
 }
 
-
-/**
- * 🧩 Get all vendor participation requests (Admin / Events Office)
- */
+// Get all vendor participation requests (for Events Office/Admin)
 export async function getAllVendorRequests(req, res, next) {
   try {
-    const requests = await VendorParticipation.find()
+    const requests = await VendorParticipationRequest.find()
       .populate('eventId', 'eventName eventType location startTime endTime status')
-      .populate('vendorId', 'email name companyName')
-      .populate('reviewedBy', 'email role name')
-      .sort({ createdAt: -1 });
+      .populate('vendorId', 'email vendorName companyName')
+      .populate('reviewedBy', 'email role adminName')
+      .sort({ createdAt: -1 }); // Most recent first
 
     res.json(requests);
   } catch (err) {
@@ -96,16 +76,14 @@ export async function getAllVendorRequests(req, res, next) {
   }
 }
 
-/**
- * 🎯 Get vendor participation requests for a specific event
- */
+// Get vendor participation requests for a specific event
 export async function getVendorRequestsByEvent(req, res, next) {
   try {
     const { eventId } = req.params;
 
-    const requests = await VendorParticipation.find({ eventId })
-      .populate('vendorId', 'email name companyName')
-      .populate('reviewedBy', 'email role name')
+    const requests = await VendorParticipationRequest.find({ eventId })
+      .populate('vendorId', 'email vendorName companyName')
+      .populate('reviewedBy', 'email role adminName')
       .sort({ createdAt: -1 });
 
     res.json(requests);
@@ -114,88 +92,58 @@ export async function getVendorRequestsByEvent(req, res, next) {
   }
 }
 
-/**
- * 🧍‍♀️ View all my vendor applications (Vendor only)
- */
-export async function getMyVendorRequests(req, res, next) {
+// Update vendor participation request status (flexible - any status to any status)
+export async function updateVendorRequestStatus(req, res, next) {
   try {
-    console.log('🧾 Fetching vendor applications for user:', req.user);
+    const { requestId } = req.params;
+    const { status, responseMessage } = req.body;
 
-    if (!req.user || !req.user.id) {
-      return res.status(401).json({ message: 'Unauthorized: Missing user info' });
+    // Validate status
+    if (!['pending', 'accepted', 'rejected'].includes(status)) {
+      return res.status(400).json({ message: 'Invalid status. Must be pending, accepted, or rejected' });
     }
 
-    const requests = await VendorParticipation.find({ vendorId: req.user.id })
-      .populate('eventId', 'eventName eventType startTime endTime')
-      .sort({ createdAt: -1 });
+    const request = await VendorParticipationRequest.findById(requestId);
+    if (!request) {
+      return res.status(404).json({ message: 'Vendor participation request not found' });
+    }
 
-    console.log('✅ Found requests:', requests.length);
+    // Allow any status transition (no restrictions)
+    request.status = status;
+    request.responseMessage = responseMessage || '';
+    request.reviewedBy = req.user.id;
+    request.reviewedAt = new Date();
+    
+    await request.save();
 
-    res.json(requests);
+    const populatedRequest = await VendorParticipationRequest.findById(requestId)
+      .populate('eventId', 'eventName eventType location startTime endTime')
+      .populate('vendorId', 'email vendorName companyName')
+      .populate('reviewedBy', 'email role adminName');
+
+    const statusMessages = {
+      'pending': 'Vendor participation request set to pending',
+      'accepted': 'Vendor participation request approved successfully', 
+      'rejected': 'Vendor participation request rejected'
+    };
+
+    res.json({ 
+      message: statusMessages[status], 
+      request: populatedRequest 
+    });
   } catch (err) {
-    console.error('💥 Error fetching vendor applications:', err);
-    res.status(500).json({ message: err.message });
+    next(err);
   }
 }
 
-/**
- * 🧮 Update vendor request status (Admin)
-
-/**
- * Shortcuts for approve / reject (legacy compatibility)
- */
+// Legacy approve function (calls updateVendorRequestStatus)
 export async function approveVendorRequest(req, res, next) {
   req.body.status = 'accepted';
   return updateVendorRequestStatus(req, res, next);
 }
 
+// Legacy reject function (calls updateVendorRequestStatus)
 export async function rejectVendorRequest(req, res, next) {
   req.body.status = 'rejected';
   return updateVendorRequestStatus(req, res, next);
-}
-
-export async function updateVendorRequestStatus(req, res, next) {
-  try {
-    const { requestId } = req.params;
-    const { status } = req.body;
-
-    if (!['accepted', 'rejected'].includes(status)) {
-      return res.status(400).json({ message: 'Invalid status' });
-    }
-
-    const updated = await VendorParticipation.findByIdAndUpdate(
-      requestId,
-      { status },
-      { new: true }
-    );
-
-    if (!updated) return res.status(404).json({ message: 'Application not found' });
-
-    res.json(updated);
-  } catch (err) {
-    next(err);
-  }
-}
-
-/**
- * 👥 Get all applicants for a specific Bazaar
- */
-export async function getApplicantsForBazaar(req, res, next) {
-  try {
-    const { bazaarId } = req.params;
-
-    // Fetch all vendor requests linked to this bazaar
-    const applicants = await VendorParticipation.find({
-      eventId: bazaarId,
-      eventType: 'bazaar'
-    })
-      .populate('vendorId', 'name email companyName contactPerson')
-      .populate('eventId', 'eventName location startTime endTime')
-      .sort({ createdAt: -1 });
-
-    res.json(applicants);
-  } catch (err) {
-    console.error('Error fetching applicants for bazaar:', err);
-    res.status(500).json({ message: err.message });
-  }
 }

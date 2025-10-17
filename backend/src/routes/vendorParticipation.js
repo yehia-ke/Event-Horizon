@@ -1,14 +1,5 @@
 import express from 'express';
-import { VendorParticipation } from '../models/VendorParticipation.js';
-// ✅ import the model
-import { 
-  createVendorRequest, 
-  getAllVendorRequests, 
-  getVendorRequestsByEvent, 
-  updateVendorRequestStatus, 
-  approveVendorRequest, 
-  rejectVendorRequest 
-} from '../controllers/VendorParticipationController.js';
+import { createVendorRequest, getAllVendorRequests, getVendorRequestsByEvent, updateVendorRequestStatus, approveVendorRequest, rejectVendorRequest } from '../controllers/VendorParticipationController.js';
 import { authenticateToken, requireAdminOrEventsOffice } from '../middleware/auth.js';
 
 const router = express.Router();
@@ -26,39 +17,5 @@ router.put('/:requestId/status', authenticateToken, requireAdminOrEventsOffice, 
 // Legacy routes (maintained for backward compatibility)
 router.post('/:requestId/approve', authenticateToken, requireAdminOrEventsOffice, approveVendorRequest);
 router.post('/:requestId/reject', authenticateToken, requireAdminOrEventsOffice, rejectVendorRequest);
-
-// ✅ GET all applicants for Events Office dashboard
-// src/routes/vendorParticipation.js
-router.get(
-  '/all-applicants',
-  authenticateToken,
-  requireAdminOrEventsOffice,
-  async (req, res, next) => {
-    try {
-      const applicants = await VendorParticipation.find()
-        .populate('vendorId', 'name email companyName')
-        .populate('eventId', 'eventName name location startTime endTime') // using Event schema field names
-        .sort({ createdAt: -1 });
-
-      // Map response for frontend
-      const formatted = applicants.map(a => ({
-        _id: a._id,
-        companyName: a.companyName,
-        eventName: a.eventId?.eventName || a.eventId?.name || "Unnamed Event",
-        location: a.eventId?.location || "Unknown Location",
-        type: a.eventType,
-        status: a.status,
-        startDate: a.eventId?.startTime,
-        endDate: a.eventId?.endTime,
-        description: a.businessDescription,
-      }));
-
-      res.json(formatted);
-    } catch (err) {
-      next(err);
-    }
-  }
-);
-
 
 export default router;
