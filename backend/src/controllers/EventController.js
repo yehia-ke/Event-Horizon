@@ -124,14 +124,16 @@ export async function createEvent(req, res, next) {
           ...baseEventData,
           price: typeSpecificData.price,
           capacity: typeSpecificData.capacity,
-          participants: []
+          participants: [],
+          status: 'published'
         });
         break;
 
       case 'bazaar':
         newEvent = new Bazaar({
           ...baseEventData,
-          companies: typeSpecificData.companies || []
+          companies: typeSpecificData.companies || [],
+          status: 'published'
         });
         break;
 
@@ -150,7 +152,8 @@ export async function createEvent(req, res, next) {
           websiteLink: typeSpecificData.websiteLink,
           budget: typeSpecificData.budget,
           fundingSource: typeSpecificData.fundingSource,
-          extraResources: typeSpecificData.extraResources || ''
+          extraResources: typeSpecificData.extraResources || '',
+          status: 'published'
         });
         break;
 
@@ -440,7 +443,8 @@ const createConferenceSchema = Joi.object({
   fundingSource: Joi.string().valid('external', 'GUC').required(),
   extraResources: Joi.string().allow('').optional(),
   registrationDeadline: Joi.date().iso().required(),
-  capacity: Joi.number().min(1).required()
+  capacity: Joi.number().min(1).required(),
+  professorParticipants: Joi.array().items(Joi.string()).optional()
 });
 
 // Joi schema for updating a conference
@@ -455,7 +459,8 @@ const updateConferenceSchema = Joi.object({
   fundingSource: Joi.string().valid('external', 'GUC').optional(),
   extraResources: Joi.string().allow('').optional(),
   registrationDeadline: Joi.date().iso().optional(),
-  capacity: Joi.number().min(1).optional()
+  capacity: Joi.number().min(1).optional(),
+  professorParticipants: Joi.array().items(Joi.string()).optional()
 }).min(1); // At least one field must be provided
 
 // Create a new conference
@@ -473,10 +478,19 @@ export async function createConference(req, res, next) {
     const conference = new Conference({
       eventType: 'conference',
       ownerId: userId,
+      status: 'published',
       ...value
     });
 
     await conference.save();
+    
+    // If professorParticipants are provided, update their participatingConferences array
+    if (value.professorParticipants && value.professorParticipants.length > 0) {
+      await User.updateMany(
+        { _id: { $in: value.professorParticipants }, role: 'professor' },
+        { $addToSet: { participatingConferences: conference._id } }
+      );
+    }
     
     // Populate owner data before sending response
     await conference.populate('ownerId');
@@ -554,6 +568,9 @@ export const updateWorkshopEvent = async (req, res) => {
             return res.status(403).json({ message: 'You can only edit workshops you created' });
         }
 
+        // Store old professorParticipants before updating
+        const oldProfessorParticipants = workshop.professorParticipants || [];
+
         // When updating, set editRequested to false
         const updateData = {
             ...req.body,
@@ -565,6 +582,31 @@ export const updateWorkshopEvent = async (req, res) => {
             updateData,
             { new: true, runValidators: true }
         );
+
+        // If professorParticipants were updated, sync the professors' participatingWorkshops arrays
+        if (req.body.professorParticipants !== undefined) {
+            const newProfessorParticipants = req.body.professorParticipants || [];
+            
+            // Remove workshop from professors who are no longer participating
+            const professorIds = oldProfessorParticipants.map(id => id.toString());
+            const newProfessorIds = newProfessorParticipants.map(id => id.toString());
+            const removedProfessors = professorIds.filter(id => !newProfessorIds.includes(id));
+            
+            if (removedProfessors.length > 0) {
+                await User.updateMany(
+                    { _id: { $in: removedProfessors }, role: 'professor' },
+                    { $pull: { participatingWorkshops: workshopId } }
+                );
+            }
+            
+            // Add workshop to new professors
+            if (newProfessorParticipants.length > 0) {
+                await User.updateMany(
+                    { _id: { $in: newProfessorParticipants }, role: 'professor' },
+                    { $addToSet: { participatingWorkshops: workshopId } }
+                );
+            }
+        }
 
         res.json(updatedWorkshop);
     } catch (error) {

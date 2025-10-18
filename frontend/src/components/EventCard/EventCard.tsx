@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import type { Event } from '../../api/events'
 import { registerForEvent, approveWorkshop, publishWorkshop, rejectWorkshop, makePendingWorkshop, unpublishWorkshop, requestWorkshopEdit, unrequestWorkshopEdit, deleteEvent } from '../../api/events'
 import { getCurrentUser } from '../../api/user'
-import { getUserById, type User } from '../../api/users'
+import { getUserById, type User, getAllProfessors, type Professor } from '../../api/users'
 import { formatDate } from '../../utils/date'
 import { ManageTrips } from '../ManageTrips/ManageTrips'
 import { useNavigate } from 'react-router-dom'
@@ -37,9 +37,9 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate }
     }
     fetchOrganizer()
     
-    // Fetch professor participants for workshops
+    // Fetch professor participants for workshops and conferences
     const fetchProfessorParticipants = async () => {
-      if (event.eventType === 'workshop') {
+      if (event.eventType === 'workshop' || event.eventType === 'conference') {
         const professorIds = (event as { professorParticipants?: (string | { _id: string })[] }).professorParticipants
         if (professorIds && Array.isArray(professorIds)) {
           try {
@@ -522,6 +522,21 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate }
               <p className="text-gray-200 whitespace-pre-line leading-relaxed">{event.fullAgenda}</p>
             </div>
           </div>
+          {professorParticipants.length > 0 && (
+            <div className="bg-[#271E37]/30 p-4 rounded-lg mt-4">
+              <p className="text-gray-400 text-xs uppercase tracking-wider mb-2">Participating Professors</p>
+              <div className="space-y-2">
+                {professorParticipants.map((professor) => (
+                  <div key={professor._id} className="flex items-center gap-2 text-gray-200">
+                    <svg className="w-4 h-4 text-[#a78bfa]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                    </svg>
+                    <span>{getDisplayName(professor)}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -783,10 +798,32 @@ function EditWorkshopModal({ isOpen, workshop, onClose }: EditWorkshopModalProps
     budget: workshopData.budget?.toString() || '',
     fundingSource: workshopData.fundingSource || '',
     extraResources: workshopData.extraResources || '',
-    capacity: workshopData.capacity?.toString() || ''
+    capacity: workshopData.capacity?.toString() || '',
+    professorParticipants: workshopData.professorParticipants || []
   })
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [professors, setProfessors] = useState<Professor[]>([])
+  const [loadingProfessors, setLoadingProfessors] = useState(false)
+
+  // Fetch all professors
+  useEffect(() => {
+    const fetchProfessors = async () => {
+      setLoadingProfessors(true)
+      try {
+        const response = await getAllProfessors()
+        setProfessors(response.professors || [])
+      } catch (err) {
+        console.error('Error fetching professors:', err)
+      } finally {
+        setLoadingProfessors(false)
+      }
+    }
+    
+    if (isOpen) {
+      fetchProfessors()
+    }
+  }, [isOpen])
 
   useEffect(() => {
     if (!isOpen) return
@@ -815,7 +852,8 @@ function EditWorkshopModal({ isOpen, workshop, onClose }: EditWorkshopModalProps
       budget: workshopData.budget?.toString() || '',
       fundingSource: workshopData.fundingSource || '',
       extraResources: workshopData.extraResources || '',
-      capacity: workshopData.capacity?.toString() || ''
+      capacity: workshopData.capacity?.toString() || '',
+      professorParticipants: workshopData.professorParticipants || []
     })
   }, [isOpen, workshop, workshopData])
 
@@ -844,7 +882,10 @@ function EditWorkshopModal({ isOpen, workshop, onClose }: EditWorkshopModalProps
         budget: Number(formData.budget),
         fundingSource: formData.fundingSource,
         extraResources: formData.extraResources,
-        capacity: Number(formData.capacity)
+        capacity: Number(formData.capacity),
+        professorParticipants: formData.professorParticipants.map((p: string | { _id: string }) => 
+          typeof p === 'string' ? p : p._id
+        )
       }
 
       await updateWorkshop(workshop._id, updateData)
@@ -978,6 +1019,54 @@ function EditWorkshopModal({ isOpen, workshop, onClose }: EditWorkshopModalProps
                 required
                 className="w-full px-4 py-2 rounded-lg bg-[#271E37] border border-[#3b2a5e] text-white focus:outline-none focus:ring-2 focus:ring-[#a78bfa]"
               />
+            </div>
+
+            <div>
+              <label className="block text-gray-300 mb-2">Participating Professors</label>
+              {loadingProfessors ? (
+                <div className="text-gray-400 text-sm">Loading professors...</div>
+              ) : (
+                <div className="bg-[#271E37] border border-[#3b2a5e] rounded-lg p-3 max-h-48 overflow-y-auto">
+                  {professors.length === 0 ? (
+                    <div className="text-gray-400 text-sm">No professors available</div>
+                  ) : (
+                    professors.map((prof) => {
+                      const profId = typeof prof === 'object' && '_id' in prof ? prof._id : prof
+                      const isSelected = formData.professorParticipants.some((p: string | { _id: string }) => 
+                        typeof p === 'string' ? p === profId : p._id === profId
+                      )
+                      
+                      return (
+                        <label key={profId} className="flex items-center gap-2 py-2 hover:bg-[#3b2a5e]/30 px-2 rounded cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={isSelected}
+                            onChange={(e) => {
+                              if (e.target.checked) {
+                                setFormData(prev => ({
+                                  ...prev,
+                                  professorParticipants: [...prev.professorParticipants, profId]
+                                }))
+                              } else {
+                                setFormData(prev => ({
+                                  ...prev,
+                                  professorParticipants: prev.professorParticipants.filter((p: string | { _id: string }) => 
+                                    typeof p === 'string' ? p !== profId : p._id !== profId
+                                  )
+                                }))
+                              }
+                            }}
+                            className="rounded border-gray-400 text-[#a78bfa] focus:ring-[#a78bfa]"
+                          />
+                          <span className="text-gray-200">
+                            {prof.firstName} {prof.lastName} ({prof.email})
+                          </span>
+                        </label>
+                      )
+                    })
+                  )}
+                </div>
+              )}
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

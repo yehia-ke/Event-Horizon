@@ -94,6 +94,7 @@ export interface Conference extends BaseEvent {
   extraResources?: string
   capacity: number
   participants: string[]
+  professorParticipants: string[]
 }
 
 export type Event = Workshop | Trip | Bazaar | Booth | Conference

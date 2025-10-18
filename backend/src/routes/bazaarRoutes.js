@@ -56,6 +56,7 @@ router.post('/', authenticateToken, requireRole('events_office'), async (req, re
       description,
       registrationDeadline,
       ownerId,
+      status: 'published',
     });
 
     await bazaar.save();

@@ -64,5 +64,6 @@ export const Conference = Event.discriminator('conference', new mongoose.Schema(
   fundingSource: { type: String, required: true },
   extraResources: { type: String },
   capacity: { type: Number, required: true },
-  participants: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }]
+  participants: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
+  professorParticipants: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }]
 }));

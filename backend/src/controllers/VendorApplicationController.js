@@ -111,12 +111,23 @@ export async function updateVendorRequestStatus(req, res, next) {
       return res.status(404).json({ message: 'Vendor participation request not found' });
     }
 
-    // REJECTED: Delete the request
+    // REJECTED: Mark as rejected but don't delete
     if (status === 'rejected') {
-      await VendorApplicationRequest.findByIdAndDelete(requestId);
+      request.status = status;
+      request.responseMessage = responseMessage || '';
+      request.reviewedBy = req.user.id;
+      request.reviewedAt = new Date();
+      
+      await request.save();
+
+      const populatedRequest = await VendorApplicationRequest.findById(requestId)
+        .populate('eventId', 'eventName eventType location startTime endTime')
+        .populate('vendorId', 'email vendorName companyName')
+        .populate('reviewedBy', 'email role adminName');
+
       return res.json({ 
-        message: 'Vendor participation request rejected and deleted',
-        deleted: true
+        message: 'Vendor participation request rejected',
+        request: populatedRequest
       });
     }
 
