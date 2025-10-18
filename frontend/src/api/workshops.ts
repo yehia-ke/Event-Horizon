@@ -16,11 +16,14 @@ export type Workshop = {
   capacity: number;
   ownerId: string;
   type: 'workshop';
+  professorParticipants?: string[];
+  status?: 'pending' | 'approved' | 'rejected' | 'published';
+  editRequested?: boolean;
 }
 
-export async function getWorkshopsByProfessor(ownerId: string) {
-  const res = await api<{ events: Workshop[] }>(`/api/events?eventType=workshop&ownerId=${encodeURIComponent(ownerId)}`)
-  return res.events || []
+export async function getWorkshopsByProfessor(professorId: string) {
+  const res = await api<{ workshops: Workshop[] }>(`/api/users/professors/${encodeURIComponent(professorId)}/workshops`)
+  return res.workshops || []
 }
 
 export async function createWorkshop(workshopData: Omit<Workshop, '_id' | 'type'>) {
@@ -32,19 +35,20 @@ export async function createWorkshop(workshopData: Omit<Workshop, '_id' | 'type'
 }
 
 export async function updateWorkshop(workshopId: string, workshopData: Partial<Omit<Workshop, '_id' | 'type'>>) {
-  console.log('Making update request to URL:', `/api/events/${workshopId}`);
+  console.log('Making update request to URL:', `/api/events/workshops/${workshopId}`);
   try {
-    const response = await api<Workshop>(`/api/events/${workshopId}`, {
+    const response = await api<Workshop>(`/api/events/workshops/${workshopId}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(workshopData)
     });
     return response;
-  } catch (error: any) {
+  } catch (error: unknown) {
+    const err = error as { status?: number; message?: string; body?: unknown }
     console.error('API error details:', {
-      status: error.status,
-      message: error.message,
-      response: error.body
+      status: err.status,
+      message: err.message,
+      response: err.body
     });
     throw error;
   }

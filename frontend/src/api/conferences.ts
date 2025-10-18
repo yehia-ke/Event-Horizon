@@ -12,7 +12,6 @@ export interface Conference {
     name: string
     email: string
   }
-  location: string
   eventName: string
   description: string
   startTime: string
@@ -31,7 +30,6 @@ export interface Conference {
 
 export interface CreateConferenceData {
   eventName: string
-  location: string
   startTime: string
   endTime: string
   description: string
@@ -46,7 +44,6 @@ export interface CreateConferenceData {
 
 export interface UpdateConferenceData {
   eventName?: string
-  location?: string
   startTime?: string
   endTime?: string
   description?: string

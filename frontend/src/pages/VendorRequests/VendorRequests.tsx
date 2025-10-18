@@ -26,7 +26,7 @@ type VendorRequest = {
     startTime: string
     endTime: string
     status: string
-  }
+  } | null
   vendorId: {
     _id: string
     email: string
@@ -393,12 +393,18 @@ export default function VendorRequests() {
 
                         {/* Event Details */}
                         <div className="mb-3">
-                          <h4 className="text-md font-medium text-[#a78bfa] mb-1">Event: {request.eventId.eventName}</h4>
-                          <div className="text-xs text-gray-400 space-y-1">
-                            <div>📍 {request.eventId.location}</div>
-                            <div>📅 {formatDate(request.eventId.startTime)} - {formatDate(request.eventId.endTime)}</div>
-                            <div>🏷️ Booth Size: {request.boothSize || request.requestedSize || 'Not specified'}</div>
-                          </div>
+                          {request.eventId ? (
+                            <>
+                              <h4 className="text-md font-medium text-[#a78bfa] mb-1">Event: {request.eventId.eventName}</h4>
+                              <div className="text-xs text-gray-400 space-y-1">
+                                <div>📍 {request.eventId.location || 'Location not specified'}</div>
+                                <div>📅 {formatDate(request.eventId.startTime)} - {formatDate(request.eventId.endTime)}</div>
+                                <div>🏷️ Booth Size: {request.boothSize || request.requestedSize || 'Not specified'}</div>
+                              </div>
+                            </>
+                          ) : (
+                            <div className="text-sm text-red-400">⚠️ Event not found (may have been deleted)</div>
+                          )}
                         </div>
 
                         {/* Vendor Details */}
@@ -490,7 +496,11 @@ export default function VendorRequests() {
               <div className="mb-4">
                 <p className="text-gray-300 text-sm mb-2">
                   {modalAction === 'accepted' ? 'Accepting' : modalAction === 'rejected' ? 'Rejecting' : 'Setting to pending'} request from <strong>{modalRequest.companyName}</strong> 
-                  for event <strong>{modalRequest.eventId.eventName}</strong>
+                  {modalRequest.eventId ? (
+                    <> for event <strong>{modalRequest.eventId.eventName}</strong></>
+                  ) : (
+                    <> for a deleted event</>
+                  )}
                 </p>
               </div>
 

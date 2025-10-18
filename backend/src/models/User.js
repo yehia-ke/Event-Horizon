@@ -47,7 +47,8 @@ export const Professor = User.discriminator('professor', new mongoose.Schema({
   firstName: { type: String, required: true },
   lastName: { type: String, required: true },
   gucId: { type: String, required: true, index: true },
-  registeredEvents: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Event' }]
+  registeredEvents: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Event' }],
+  participatingWorkshops: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Event' }]
 }, { toJSON: { virtuals: true } }).add({
   status: { type: String, enum: ['active', 'blocked'], default: 'active' }
 }));

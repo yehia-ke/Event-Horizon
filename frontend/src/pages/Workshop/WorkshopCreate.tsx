@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { getCurrentUser } from '../../api/auth';
 import { api } from '../../api/client';
 import Dropdown from '../../components/Dropdown/Dropdown';
+import { getAllProfessors, type Professor } from '../../api/users';
 
 const facultyOptions = [
     { value: 'MET', label: 'MET' },
@@ -43,8 +44,10 @@ const WorkshopCreate = () => {
         extraResources: '',
         capacity: '',
         registrationDeadline: '',
+        professorParticipants: [] as string[],
     });
     const [currentUserId, setCurrentUserId] = React.useState<string | null>(null);
+    const [professors, setProfessors] = React.useState<Professor[]>([]);
 
     React.useEffect(() => {
         (async () => {
@@ -52,22 +55,40 @@ const WorkshopCreate = () => {
                 const res = await getCurrentUser();
                 // auth.getCurrentUser returns an object shaped { user }
                 if (res && typeof res === 'object' && 'user' in res) {
-                    const u = (res as { user?: any }).user
-                    if (u && (u.id || u._id)) setCurrentUserId(u.id || u._id)
+                    const u = (res as { user?: { id?: string; _id?: string } }).user
+                    const userId = u?.id || u?._id
+                    if (userId) setCurrentUserId(userId)
                 }
             } catch {
                 setCurrentUserId(null);
             }
+            
+            // Fetch professors
+            try {
+                const data = await getAllProfessors();
+                setProfessors(data.professors);
+            } catch (error) {
+                console.error('Failed to fetch professors:', error);
+            }
         })();
     }, []);
 
-    const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+    const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
         const { name, value } = e.target;
         setFormData({ ...formData, [name]: value });
     };
 
     const handleDropdownChange = (name: string, value: string) => {
         setFormData({ ...formData, [name]: value });
+    };
+
+    const handleProfessorToggle = (professorId: string) => {
+        setFormData(prev => ({
+            ...prev,
+            professorParticipants: prev.professorParticipants.includes(professorId)
+                ? prev.professorParticipants.filter(id => id !== professorId)
+                : [...prev.professorParticipants, professorId]
+        }));
     };
 
 
@@ -89,6 +110,13 @@ const WorkshopCreate = () => {
                 setLoading(false);
                 return;
             }
+            
+            // Validate professor participants
+            if (formData.professorParticipants.length === 0) {
+                setError('Please select at least one participating professor.');
+                setLoading(false);
+                return;
+            }
 
                 const payload = {
                 eventType: 'workshop',
@@ -100,16 +128,18 @@ const WorkshopCreate = () => {
                 registrationDeadline: formData.registrationDeadline,
                 fullAgenda: formData.fullAgenda,
                 faculty: formData.facultyResponsible,
+                professorParticipants: formData.professorParticipants,
                 budget: Number(formData.requiredBudget),
                 fundingSource: formData.fundingSource,
                 extraResources: formData.extraResources,
                 capacity: Number(formData.capacity)
             }
 
-            const res = await api('/api/events', ({
+            const res = await api<{ message?: string; event?: unknown }>('/api/events', {
                 method: 'POST',
-                body: payload
-            } as any)) as { message?: string; event?: unknown }
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            })
 
             const successMsg = (res && res.message) ? String(res.message) : 'Workshop created successfully!'
             setSuccess(successMsg)
@@ -128,22 +158,24 @@ const WorkshopCreate = () => {
                 extraResources: '',
                 capacity: '',
                 registrationDeadline: '',
+                professorParticipants: [],
             })
-        } catch (err: any) {
+        } catch (err: unknown) {
             // Try to surface backend error details
-            let msg = err?.message || String(err)
+            const error = err as { message?: string; body?: { message?: string; errors?: Array<{ message?: string }> } }
+            let msg = error?.message || String(err)
             try {
                 // api attaches raw body on the error as 'body'
-                const body = err?.body
+                const body = error?.body
                 if (body && typeof body === 'object') {
                     if (body.message) msg = String(body.message)
                     else if (Array.isArray(body.errors)) {
-                        msg = body.errors.map((e: any) => e.message || String(e)).join('; ')
+                        msg = body.errors.map((e) => e.message || String(e)).join('; ')
                     }
                 }
-            } catch (e) {
+            } catch {
                 // ignore parsing problems
-              }
+            }
             setError(msg)
         } finally {
             setLoading(false)
@@ -160,7 +192,7 @@ const WorkshopCreate = () => {
                         <h2 className="text-3xl font-bold text-[#a78bfa] mb-6 text-center">Create Workshop</h2>
                         <div className="space-y-4">
                             <label className="block">
-                                <span className="text-sm font-medium text-gray-300">Workshop Name</span>
+                                <span className="text-sm font-medium text-gray-300">Workshop Name *</span>
                                 <input
                                     type="text"
                                     name="workshopName"
@@ -172,20 +204,22 @@ const WorkshopCreate = () => {
                                 />
                             </label>
                             <label className="block">
-                                <span className="text-sm font-medium text-gray-300">Location</span>
-                                <input
-                                    type="text"
+                                <span className="text-sm font-medium text-gray-300">Location *</span>
+                                <select
                                     name="location"
                                     value={formData.location}
                                     onChange={handleChange}
                                     required
-                                    className="mt-1 block w-full rounded-lg p-3 bg-[#271E37] bg-opacity-60 border border-gray-600 text-white placeholder-gray-400 focus:border-[#a78bfa] focus:ring-1 focus:ring-[#a78bfa] focus:outline-none transition-colors"
-                                    placeholder="Enter location"
-                                />
+                                    className="mt-1 block w-full rounded-lg p-3 bg-[#271E37] bg-opacity-60 border border-gray-600 text-white focus:border-[#a78bfa] focus:ring-1 focus:ring-[#a78bfa] focus:outline-none transition-colors"
+                                >
+                                    <option value="" disabled>Select campus location</option>
+                                    <option value="GUC Cairo">GUC Cairo</option>
+                                    <option value="GUC Berlin">GUC Berlin</option>
+                                </select>
                             </label>
                             <div className="flex gap-4">
                                 <label className="block flex-1">
-                                    <span className="text-sm font-medium text-gray-300">Start Date</span>
+                                    <span className="text-sm font-medium text-gray-300">Start Date *</span>
                                     <input
                                         type="date"
                                         name="startDate"
@@ -196,7 +230,7 @@ const WorkshopCreate = () => {
                                     />
                                 </label>
                                 <label className="block flex-1">
-                                    <span className="text-sm font-medium text-gray-300">End Date</span>
+                                    <span className="text-sm font-medium text-gray-300">End Date *</span>
                                     <input
                                         type="date"
                                         name="endDate"
@@ -208,7 +242,7 @@ const WorkshopCreate = () => {
                                 </label>
                             </div>
                             <label className="block">
-                                <span className="text-sm font-medium text-gray-300">Description</span>
+                                <span className="text-sm font-medium text-gray-300">Description *</span>
                                 <textarea
                                     name="description"
                                     value={formData.description}
@@ -219,7 +253,7 @@ const WorkshopCreate = () => {
                                 />
                             </label>
                             <label className="block">
-                                <span className="text-sm font-medium text-gray-300">Full Agenda</span>
+                                <span className="text-sm font-medium text-gray-300">Full Agenda *</span>
                                 <textarea
                                     name="fullAgenda"
                                     value={formData.fullAgenda}
@@ -230,7 +264,7 @@ const WorkshopCreate = () => {
                                 />
                             </label>
                             <label className="block">
-                                <span className="text-sm font-medium text-gray-300">Faculty Responsible</span>
+                                <span className="text-sm font-medium text-gray-300">Faculty Responsible *</span>
                                 <Dropdown
                                     ariaLabel="Faculty Responsible"
                                     value={formData.facultyResponsible}
@@ -240,7 +274,7 @@ const WorkshopCreate = () => {
                                 />
                             </label>
                             <label className="block">
-                                <span className="text-sm font-medium text-gray-300">Required Budget</span>
+                                <span className="text-sm font-medium text-gray-300">Required Budget *</span>
                                 <input
                                     type="number"
                                     name="requiredBudget"
@@ -252,7 +286,7 @@ const WorkshopCreate = () => {
                                 />
                             </label>
                             <label className="block">
-                                <span className="text-sm font-medium text-gray-300">Funding Source</span>
+                                <span className="text-sm font-medium text-gray-300">Funding Source *</span>
                                 <Dropdown
                                     ariaLabel="Funding Source"
                                     value={formData.fundingSource}
@@ -262,7 +296,7 @@ const WorkshopCreate = () => {
                                 />
                             </label>
                             <label className="block">
-                                <span className="text-sm font-medium text-gray-300">Extra Required Resources</span>
+                                <span className="text-sm font-medium text-gray-300">Extra Resources (Optional)</span>
                                 <textarea
                                     name="extraResources"
                                     value={formData.extraResources}
@@ -271,9 +305,42 @@ const WorkshopCreate = () => {
                                     placeholder="List any extra resources needed (optional)"
                                 />
                             </label>
+                            <div className="block">
+                                <span className="text-sm font-medium text-gray-300">Participating Professors *</span>
+                                <div className="mt-2 p-4 bg-[#271E37] bg-opacity-60 border border-gray-600 rounded-lg max-h-60 overflow-y-auto">
+                                    {professors.length === 0 ? (
+                                        <p className="text-gray-400 text-sm">Loading professors...</p>
+                                    ) : (
+                                        <div className="space-y-2">
+                                            {professors.map(professor => (
+                                                <label
+                                                    key={professor._id}
+                                                    className="flex items-center gap-3 p-2 rounded hover:bg-[#1a1629] hover:bg-opacity-60 cursor-pointer transition-colors"
+                                                >
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={formData.professorParticipants.includes(professor._id)}
+                                                        onChange={() => handleProfessorToggle(professor._id)}
+                                                        className="w-4 h-4 rounded border-gray-600 bg-[#1a1629] text-[#a78bfa] focus:ring-[#a78bfa] focus:ring-offset-0"
+                                                    />
+                                                    <span className="text-white text-sm">
+                                                        {professor.fullName} ({professor.email})
+                                                        {professor._id === currentUserId && (
+                                                            <span className="text-[#a78bfa] font-semibold ml-2">(You)</span>
+                                                        )}
+                                                    </span>
+                                                </label>
+                                            ))}
+                                        </div>
+                                    )}
+                                </div>
+                                {formData.professorParticipants.length === 0 && (
+                                    <p className="text-red-400 text-xs mt-1">Please select at least one professor</p>
+                                )}
+                            </div>
                             <div className="flex gap-4">
                                 <label className="block flex-1">
-                                    <span className="text-sm font-medium text-gray-300">Capacity</span>
+                                    <span className="text-sm font-medium text-gray-300">Capacity *</span>
                                     <input
                                         type="number"
                                         name="capacity"
@@ -285,7 +352,7 @@ const WorkshopCreate = () => {
                                     />
                                 </label>
                                 <label className="block flex-1">
-                                    <span className="text-sm font-medium text-gray-300">Registration Deadline</span>
+                                    <span className="text-sm font-medium text-gray-300">Registration Deadline *</span>
                                     <input
                                         type="date"
                                         name="registrationDeadline"

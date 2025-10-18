@@ -103,12 +103,66 @@ export async function updateVendorRequestStatus(req, res, next) {
       return res.status(400).json({ message: 'Invalid status. Must be pending, accepted, or rejected' });
     }
 
-    const request = await VendorApplicationRequest.findById(requestId);
+    const request = await VendorApplicationRequest.findById(requestId)
+      .populate('eventId')
+      .populate('vendorId');
+      
     if (!request) {
       return res.status(404).json({ message: 'Vendor participation request not found' });
     }
 
-    // Allow any status transition (no restrictions)
+    // REJECTED: Delete the request
+    if (status === 'rejected') {
+      await VendorApplicationRequest.findByIdAndDelete(requestId);
+      return res.json({ 
+        message: 'Vendor participation request rejected and deleted',
+        deleted: true
+      });
+    }
+
+    // ACCEPTED: Add vendor to event participants
+    if (status === 'accepted') {
+      const event = request.eventId;
+      const vendorId = request.vendorId._id;
+      
+      if (!event) {
+        return res.status(404).json({ message: 'Event not found for this request' });
+      }
+
+      // Add vendor to appropriate event type
+      if (event.eventType === 'bazaar') {
+        // For bazaar, add to companies array with booth size
+        if (!event.companies) {
+          event.companies = [];
+        }
+        
+        // Check if vendor is not already in the companies array
+        const alreadyExists = event.companies.some(
+          company => company.vendorParticipants.toString() === vendorId.toString()
+        );
+        
+        if (!alreadyExists) {
+          event.companies.push({
+            vendorParticipants: vendorId,
+            boothSize: request.boothSize || request.requestedSize || '2x2'
+          });
+        }
+      } else if (event.eventType === 'booth') {
+        // For booth, add to vendorParticipants array
+        if (!event.vendorParticipants) {
+          event.vendorParticipants = [];
+        }
+        
+        // Check if vendor is not already in the array
+        if (!event.vendorParticipants.includes(vendorId)) {
+          event.vendorParticipants.push(vendorId);
+        }
+      }
+      
+      await event.save();
+    }
+
+    // Update request status
     request.status = status;
     request.responseMessage = responseMessage || '';
     request.reviewedBy = req.user.id;
@@ -123,8 +177,8 @@ export async function updateVendorRequestStatus(req, res, next) {
 
     const statusMessages = {
       'pending': 'Vendor participation request set to pending',
-      'accepted': 'Vendor participation request approved successfully', 
-      'rejected': 'Vendor participation request rejected'
+      'accepted': 'Vendor participation request approved and vendor added to event successfully', 
+      'rejected': 'Vendor participation request rejected and deleted'
     };
 
     res.json({ 

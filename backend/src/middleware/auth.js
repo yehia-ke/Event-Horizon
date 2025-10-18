@@ -55,6 +55,13 @@ export function requireAdminOrEventsOffice(req, res, next) {
   next();
 }
 
+export function requireProfessorOrEventsOffice(req, res, next) {
+  if (req.user.role !== 'professor' && req.user.role !== 'events_office') {
+    return res.status(403).json({ message: 'Professor or Events Office access required' });
+  }
+  next();
+}
+
 /**
  * Ensure the user has a specific role
  */

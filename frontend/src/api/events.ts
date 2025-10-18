@@ -24,6 +24,10 @@ export async function requestWorkshopEdit(eventId: string) {
   return api(`/api/events/${eventId}/request-edit`, { method: 'POST' })
 }
 
+export async function unrequestWorkshopEdit(eventId: string) {
+  return api(`/api/events/${eventId}/unrequest-edit`, { method: 'POST' })
+}
+
 export async function deleteEvent(eventId: string) {
   return api(`/api/events/${eventId}`, { method: 'DELETE' })
 }
@@ -57,6 +61,7 @@ export interface Workshop extends BaseEvent {
   extraResources?: string
   capacity: number
   participants: string[]
+  professorParticipants: string[]
 }
 
 export interface Trip extends BaseEvent {

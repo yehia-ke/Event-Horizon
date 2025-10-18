@@ -122,7 +122,7 @@ export default function EventsOfficeHome() {
           )}
         </div>
          <h4 className="text-md font-semibold text-gray-200">Trips</h4>
-  <div className="space-y-4 mt-2 max-h-64 overflow-auto">
+  <div className="space-y-4 mt-2 max-h-[32rem] overflow-auto">
           {trips.map((trip) => (
             <div key={trip._id} className="bg-[#271E37] border border-[#3b2f52] p-3 rounded-lg hover:border-[#a78bfa] transition">
               <div className="flex justify-between items-start">

@@ -7,10 +7,11 @@ import {
   getEventRegistrations,
   deleteRegistration,
   debugUserEventState
-} from '../controllers/EventRegistrationController.js';
-import { authenticateToken, requireAdmin, requireAdminOrEventsOffice, requireEventsOffice } from '../middleware/auth.js';
+} from '../controllers/eventRegistrationController.js';
+import { authenticateToken, requireAdmin, requireAdminOrEventsOffice, requireEventsOffice, requireProfessorOrEventsOffice } from '../middleware/auth.js';
 import { 
-  getAllEvents, 
+  getAllEvents,
+  createEvent,
   deleteEvent, 
   approveWorkshop, 
   publishWorkshop, 
@@ -18,7 +19,9 @@ import {
   makePendingWorkshop, 
   unpublishWorkshop, 
   requestWorkshopEdit,
-  editTrip
+  unrequestWorkshopEdit,
+  editTrip,
+  updateWorkshopEvent
 } from '../controllers/EventController.js';
 import { isEventsOffice } from '../middleware/isEventsOffice.js';
 
@@ -31,10 +34,9 @@ router.get('/my-registered-events', authenticateToken, getMyRegisteredEvents);
 router.get('/debug-state', authenticateToken, debugUserEventState);
 router.get('/', getAllEvents);
 
-/* ----------------------------- ADMIN ROUTES ----------------------------- */
-router.get('/all', authenticateToken, requireAdmin, getAllRegistrations);
-router.get('/event/:eventName', authenticateToken, requireAdmin, getEventRegistrations);
-// router.delete('/:id', authenticateToken, requireAdmin, deleteRegistration);
+/* ----------------------------- EVENT CREATION ----------------------------- */
+// Create event - Professors can only create workshops, Events Office can create all event types
+router.post('/', authenticateToken, requireProfessorOrEventsOffice, createEvent);
 
 /* ----------------------------- EVENTS OFFICE ROUTES ----------------------------- */
 // Workshop management routes
@@ -44,9 +46,11 @@ router.post('/:eventId/reject', authenticateToken, requireEventsOffice, rejectWo
 router.post('/:eventId/make-pending', authenticateToken, requireEventsOffice, makePendingWorkshop);
 router.post('/:eventId/unpublish', authenticateToken, requireEventsOffice, unpublishWorkshop);
 router.post('/:eventId/request-edit', authenticateToken, requireEventsOffice, requestWorkshopEdit);
+router.post('/:eventId/unrequest-edit', authenticateToken, requireEventsOffice, unrequestWorkshopEdit);
 
-// Trip edit route
+// Edit routes - specific routes first
 router.put('/trips/:id', authenticateToken, isEventsOffice, editTrip);
+router.put('/workshops/:workshopId', authenticateToken, updateWorkshopEvent);
 
 // Delete event route (admin or events office)
 router.delete('/:eventId', authenticateToken, requireAdminOrEventsOffice, deleteEvent);

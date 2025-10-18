@@ -160,7 +160,7 @@ export default function CreateBazaarPage() {
           <div className="flex justify-between mt-6">
             <button
               type="button"
-              onClick={() => navigate("/events-office/bazaars")}
+              onClick={() => navigate("/events-office")}
               className="bg-gray-600 hover:bg-gray-700 text-white px-6 py-3 rounded-lg font-medium transition-colors duration-200"
             >
               ⬅ Back to Dashboard

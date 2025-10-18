@@ -22,7 +22,7 @@ router.post('/:eventId/unpublish', authenticateToken, requireEventsOffice, unpub
 router.post('/:eventId/request-edit', authenticateToken, requireEventsOffice, requestWorkshopEdit);
 router.post('/:eventId/register', authenticateToken, registerForEvent);
 router.post('/:eventId/unregister', authenticateToken, unregisterForEvent);
-router.put('/:workshopId', updateWorkshopEvent);
+router.put('/:workshopId', authenticateToken, updateWorkshopEvent);
 router.route('/trips/:id').put(authenticateToken, isEventsOffice, editTrip);
 
 export default router;

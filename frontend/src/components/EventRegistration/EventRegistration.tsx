@@ -82,6 +82,7 @@ export default function EventRegistration({ userRole }: EventRegistrationProps) 
       }
       
       if (Array.isArray(registrationsData)) {
+        console.log('Loaded registrations:', registrationsData)
         setRegistrations(registrationsData)
       }
     } catch (error) {
@@ -124,7 +125,7 @@ export default function EventRegistration({ userRole }: EventRegistrationProps) 
       })
       
   setMessage('✅ Successfully registered for ' + event.eventName + (userRole ? ` (${userRole})` : ''))
-      loadEventsAndRegistrations() // Refresh data
+      await loadEventsAndRegistrations() // Refresh data with await
     } catch (error: unknown) {
       console.error('Registration error:', error)
       setMessage('❌ ' + (error instanceof Error ? error.message : 'Registration failed'))
@@ -134,7 +135,9 @@ export default function EventRegistration({ userRole }: EventRegistrationProps) 
   }
 
   function isRegistered(eventName: string) {
-    return registrations.some(reg => reg.eventName === eventName)
+    const registered = registrations.some(reg => reg.eventName === eventName)
+    console.log(`isRegistered check for "${eventName}":`, registered, 'registrations:', registrations)
+    return registered
   }
 
   return (

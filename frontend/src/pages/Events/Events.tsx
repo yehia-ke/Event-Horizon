@@ -4,6 +4,18 @@ import type { Event } from '../../api/events'
 import { getAllEvents } from '../../api/events'
 import EventCard from '../../components/EventCard/EventCard'
 
+// Type for user objects that might be in ownerId
+interface UserReference {
+  _id?: string
+  adminName?: string
+  eventName?: string
+  companyName?: string
+  firstName?: string
+  lastName?: string
+  name?: string
+  email?: string
+}
+
 export default function Events() {
   const navigate = useNavigate()
   const [events, setEvents] = useState<Event[]>([])
@@ -81,44 +93,44 @@ export default function Events() {
   const currentUserId = getCurrentUserId()
 
   // Helper to get display name for any user type
-  function getDisplayName(user: any): string {
-    if (!user) return ''
-    if ('adminName' in user && user.adminName) return user.adminName
-    if ('eventName' in user && user.eventName) return user.eventName
-    if ('companyName' in user && user.companyName) return user.companyName
-    if ('firstName' in user && 'lastName' in user && user.firstName && user.lastName) return `${user.firstName} ${user.lastName}`
-    return user.name || user.email || 'Unknown'
+  function getDisplayName(user: unknown): string {
+    if (!user || typeof user !== 'object') return ''
+    const userObj = user as UserReference
+    if (userObj.adminName) return userObj.adminName
+    if (userObj.eventName) return userObj.eventName
+    if (userObj.companyName) return userObj.companyName
+    if (userObj.firstName && userObj.lastName) return `${userObj.firstName} ${userObj.lastName}`
+    return userObj.name || userObj.email || 'Unknown'
   }
 
   // Update local events state when EventCard modifies participants
   const updateEventParticipants = (eventId: string, userId: string, isRegistering: boolean) => {
     setEvents(prevEvents => 
       prevEvents.map(event => {
-        if (event._id === eventId) {
-          const currentParticipants = Array.isArray((event as any).participants) 
-            ? [...(event as any).participants] 
+        if (event._id === eventId && 'participants' in event) {
+          const currentParticipants = Array.isArray(event.participants) 
+            ? [...event.participants] 
             : []
           
           if (isRegistering) {
             // Add user to participants if not already there
-            if (!currentParticipants.some((id: any) => 
-              typeof id === 'string' ? id === userId : id?._id === userId
+            if (!currentParticipants.some((id) => 
+              typeof id === 'string' ? id === userId : (id as { _id?: string })?._id === userId
             )) {
               currentParticipants.push(userId)
             }
+            return {
+              ...event,
+              participants: currentParticipants
+            } as Event
           } else {
             // Remove user from participants
             return {
               ...event,
-              participants: currentParticipants.filter((id: any) => 
-                typeof id === 'string' ? id !== userId : id?._id !== userId
+              participants: currentParticipants.filter((id) => 
+                typeof id === 'string' ? id !== userId : (id as { _id?: string })?._id !== userId
               )
-            }
-          }
-          
-          return {
-            ...event,
-            participants: currentParticipants
+            } as Event
           }
         }
         return event
@@ -142,17 +154,76 @@ export default function Events() {
     const q = search.toLowerCase()
     const matchesSearch = eventName.includes(q) || eventType.includes(q) || organizerName.includes(q)
     if (!matchesSearch) return false
+    
+    // Check if user is owner or participant of this workshop (for professors)
+    const ownerIdString = typeof event.ownerId === 'string' 
+      ? event.ownerId 
+      : (event.ownerId as { _id?: string })?._id
+    const isOwner = currentUserId && ownerIdString === currentUserId
+    
+    // Check if professor is participating in this workshop
+    const professorParticipants = 'professorParticipants' in event && Array.isArray(event.professorParticipants) 
+      ? event.professorParticipants 
+      : []
+    const isProfessorParticipant = currentUserType === 'professor' && currentUserId && professorParticipants.some(
+      (id) => typeof id === 'string' ? id === currentUserId : (id as { _id?: string })?._id === currentUserId
+    )
+    
+    // STATUS FILTER: Only show published/approved events to regular users
+    // Exceptions: Events Office, Admin, and Professors (for their own/participating workshops)
+    const isAdminOrEventsOffice = currentUserType === 'admin' || currentUserType === 'events_office' || currentUserType === 'eventsoffice'
+    const isProfessorOwnerOrParticipant = currentUserType === 'professor' && (isOwner || isProfessorParticipant)
+    
+    if (!isAdminOrEventsOffice && !isProfessorOwnerOrParticipant) {
+      // Regular users (students, staff, TAs, vendors) can only see published events
+      // For workshops, also allow 'approved' status (but typically should be published)
+      if (event.eventType === 'workshop') {
+        const workshopStatus = 'status' in event ? (event as { status?: string }).status : undefined
+        if (workshopStatus !== 'published' && workshopStatus !== 'approved') {
+          return false
+        }
+      }
+      // For other event types (trips, bazaars, etc.), check if they have a status field
+      // If no status field, assume it's visible (backwards compatibility)
+      const eventStatus = 'status' in event ? (event as { status?: string }).status : undefined
+      if (eventStatus && eventStatus !== 'published' && eventStatus !== 'approved') {
+        return false
+      }
+    }
+    
     if (!showOnlyMine) return true
     
     // Use CURRENT participants data (local state)
-    const participants = Array.isArray((event as any).participants) ? (event as any).participants : []
-    return currentUserId && participants.some(
-      (id: any) => typeof id === 'string' ? id === currentUserId : id?._id === currentUserId
+    const participants = 'participants' in event && Array.isArray(event.participants) 
+      ? event.participants 
+      : []
+    const isRegisteredParticipant = currentUserId && participants.some(
+      (id) => typeof id === 'string' ? id === currentUserId : (id as { _id?: string })?._id === currentUserId
     )
+    
+    // For professors, also check if they're in professorParticipants (workshops they're teaching/participating in)
+    if (currentUserType === 'professor' && event.eventType === 'workshop') {
+      return isRegisteredParticipant || isProfessorParticipant
+    }
+    
+    return isRegisteredParticipant
   })
 
   const upcomingEvents = filteredEvents.filter(event => new Date(event.startTime) > new Date())
   const pastEvents = filteredEvents.filter(event => new Date(event.startTime) <= new Date())
+
+  // For professors: separate out workshops they created
+  const myCreatedWorkshops = currentUserType === 'professor' 
+    ? events.filter(event => {
+        const ownerIdString = typeof event.ownerId === 'string' 
+          ? event.ownerId 
+          : (event.ownerId as { _id?: string })?._id
+        return event.eventType === 'workshop' && ownerIdString === currentUserId
+      })
+    : []
+
+  const upcomingCreatedWorkshops = myCreatedWorkshops.filter(event => new Date(event.startTime) > new Date())
+  const pastCreatedWorkshops = myCreatedWorkshops.filter(event => new Date(event.startTime) <= new Date())
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-[#271E37] to-[#1a1629] p-6">
@@ -222,6 +293,65 @@ export default function Events() {
           </div>
         ) : (
           <>
+            {/* My Created Workshops Section - Only for professors */}
+            {currentUserType === 'professor' && myCreatedWorkshops.length > 0 && (
+              <section className="mb-12">
+                <div className="flex items-center gap-3 mb-6">
+                  <div className="h-8 w-1 bg-purple-500 rounded-full"></div>
+                  <h2 className="text-2xl font-semibold text-[#a78bfa]">
+                    My Created Workshops
+                  </h2>
+                  <span className="px-2.5 py-1 bg-purple-500/20 text-purple-300 rounded-full text-sm">
+                    {myCreatedWorkshops.length}
+                  </span>
+                </div>
+                
+                {/* Upcoming Created Workshops */}
+                {upcomingCreatedWorkshops.length > 0 && (
+                  <div className="mb-8">
+                    <h3 className="text-lg font-medium text-gray-300 mb-4 flex items-center gap-2">
+                      <svg className="w-5 h-5 text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                      </svg>
+                      Upcoming ({upcomingCreatedWorkshops.length})
+                    </h3>
+                    <div className="space-y-6">
+                      {upcomingCreatedWorkshops.map(event => (
+                        <EventCard 
+                          key={event._id} 
+                          event={event} 
+                          onParticipantsUpdate={updateEventParticipants}
+                          onEventUpdate={refreshEvents}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                )}
+                
+                {/* Past Created Workshops */}
+                {pastCreatedWorkshops.length > 0 && (
+                  <div>
+                    <h3 className="text-lg font-medium text-gray-300 mb-4 flex items-center gap-2">
+                      <svg className="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                      </svg>
+                      Past ({pastCreatedWorkshops.length})
+                    </h3>
+                    <div className="space-y-6">
+                      {pastCreatedWorkshops.map(event => (
+                        <EventCard 
+                          key={event._id} 
+                          event={event} 
+                          onParticipantsUpdate={updateEventParticipants}
+                          onEventUpdate={refreshEvents}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </section>
+            )}
+
             <section className="mb-12">
               <div className="flex items-center gap-3 mb-6">
                 <div className="h-8 w-1 bg-green-500 rounded-full"></div>

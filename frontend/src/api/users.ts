@@ -45,3 +45,17 @@ export async function toggleUserStatus(userId: string) {
     method: 'PATCH',
   })
 }
+
+export interface Professor {
+  _id: string
+  firstName: string
+  lastName: string
+  email: string
+  fullName: string
+}
+
+export async function getAllProfessors(): Promise<{ professors: Professor[] }> {
+  return api('/api/users/professors', {
+    method: 'GET',
+  })
+}

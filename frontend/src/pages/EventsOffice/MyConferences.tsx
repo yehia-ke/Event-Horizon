@@ -20,7 +20,6 @@ export default function MyConferences() {
   const [editingConference, setEditingConference] = useState<Conference | null>(null)
   const [formData, setFormData] = useState<CreateConferenceData>({
     eventName: '',
-    location: '',
     startTime: '',
     endTime: '',
     description: '',
@@ -54,7 +53,6 @@ export default function MyConferences() {
   function resetForm() {
     setFormData({
       eventName: '',
-      location: '',
       startTime: '',
       endTime: '',
       description: '',
@@ -98,7 +96,6 @@ export default function MyConferences() {
       
       // Only include changed fields
       if (formData.eventName !== editingConference.eventName) updateData.eventName = formData.eventName
-      if (formData.location !== editingConference.location) updateData.location = formData.location
       if (formData.startTime !== editingConference.startTime) updateData.startTime = formData.startTime
       if (formData.endTime !== editingConference.endTime) updateData.endTime = formData.endTime
       if (formData.description !== editingConference.description) updateData.description = formData.description
@@ -125,7 +122,6 @@ export default function MyConferences() {
     setEditingConference(conference)
     setFormData({
       eventName: conference.eventName,
-      location: conference.location,
       startTime: conference.startTime,
       endTime: conference.endTime,
       description: conference.description,
@@ -213,7 +209,6 @@ export default function MyConferences() {
                 className="bg-[#1a1629] bg-opacity-95 rounded-xl shadow-xl p-6 border border-[#271E37] hover:border-[#7c3aed] transition-all duration-200"
               >
                 <h3 className="text-xl font-bold text-[#a78bfa] mb-2">{conference.eventName}</h3>
-                <p className="text-gray-400 text-sm mb-3">{conference.location}</p>
                 <p className="text-gray-300 text-sm mb-4 line-clamp-2">{conference.description}</p>
                 
                 <div className="space-y-2 mb-4 text-sm">
@@ -275,18 +270,6 @@ export default function MyConferences() {
                     type="text"
                     name="eventName"
                     value={formData.eventName}
-                    onChange={handleInputChange}
-                    required
-                    className="w-full bg-[#271E37] text-white px-4 py-2 rounded-lg border border-[#7c3aed] focus:outline-none focus:border-[#a78bfa]"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-gray-300 mb-2">Location *</label>
-                  <input
-                    type="text"
-                    name="location"
-                    value={formData.location}
                     onChange={handleInputChange}
                     required
                     className="w-full bg-[#271E37] text-white px-4 py-2 rounded-lg border border-[#7c3aed] focus:outline-none focus:border-[#a78bfa]"
@@ -460,18 +443,6 @@ export default function MyConferences() {
                     type="text"
                     name="eventName"
                     value={formData.eventName}
-                    onChange={handleInputChange}
-                    required
-                    className="w-full bg-[#271E37] text-white px-4 py-2 rounded-lg border border-[#7c3aed] focus:outline-none focus:border-[#a78bfa]"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-gray-300 mb-2">Location *</label>
-                  <input
-                    type="text"
-                    name="location"
-                    value={formData.location}
                     onChange={handleInputChange}
                     required
                     className="w-full bg-[#271E37] text-white px-4 py-2 rounded-lg border border-[#7c3aed] focus:outline-none focus:border-[#a78bfa]"

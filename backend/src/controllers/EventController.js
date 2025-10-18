@@ -1,11 +1,13 @@
 import mongoose from 'mongoose';
 import Joi from 'joi';
 import { Event, Workshop, Trip, Bazaar, Booth, Conference } from '../models/Event.js';
+import { User } from '../models/User.js';
 
 // Joi schema for optional query parameters (eventType, ownerId)
 const getEventsSchema = Joi.object({
   eventType: Joi.string().valid('workshop', 'trip', 'bazaar', 'booth', 'conference').optional(),
-  ownerId: Joi.string().hex().length(24).optional()
+  ownerId: Joi.string().hex().length(24).optional(),
+  professorId: Joi.string().hex().length(24).optional()
 });
 
 // Joi schema for event creation
@@ -21,9 +23,10 @@ const createEventSchema = Joi.object({
   // Workshop-specific fields
   fullAgenda: Joi.when('eventType', { is: 'workshop', then: Joi.string().required(), otherwise: Joi.forbidden() }),
   faculty: Joi.when('eventType', { is: 'workshop', then: Joi.string().required(), otherwise: Joi.forbidden() }),
+  professorParticipants: Joi.when('eventType', { is: 'workshop', then: Joi.array().items(Joi.string().hex().length(24)).min(1).required(), otherwise: Joi.forbidden() }),
   budget: Joi.when('eventType', { is: Joi.valid('workshop', 'conference'), then: Joi.number().required(), otherwise: Joi.forbidden() }),
   fundingSource: Joi.when('eventType', { is: Joi.valid('workshop', 'conference'), then: Joi.string().required(), otherwise: Joi.forbidden() }),
-  extraResources: Joi.when('eventType', { is: Joi.valid('workshop', 'conference'), then: Joi.string().optional(), otherwise: Joi.forbidden() }),
+  extraResources: Joi.when('eventType', { is: Joi.valid('workshop', 'conference'), then: Joi.string().allow('').optional(), otherwise: Joi.forbidden() }),
   capacity: Joi.when('eventType', { is: Joi.valid('workshop', 'trip'), then: Joi.number().required(), otherwise: Joi.forbidden() }),
   
   // Trip-specific fields
@@ -65,6 +68,11 @@ export async function createEvent(req, res, next) {
       ...typeSpecificData
     } = value;
 
+    // Professors can only create workshops
+    if (req.user.role === 'professor' && eventType !== 'workshop') {
+      return res.status(403).json({ message: 'Professors can only create workshops' });
+    }
+
     // Validate dates
     const start = new Date(startTime);
     const end = new Date(endTime);
@@ -102,6 +110,7 @@ export async function createEvent(req, res, next) {
           ...baseEventData,
           fullAgenda: typeSpecificData.fullAgenda,
           faculty: typeSpecificData.faculty,
+          professorParticipants: typeSpecificData.professorParticipants,
           budget: typeSpecificData.budget,
           fundingSource: typeSpecificData.fundingSource,
           extraResources: typeSpecificData.extraResources || '',
@@ -151,6 +160,14 @@ export async function createEvent(req, res, next) {
 
     // Save the event
     await newEvent.save();
+
+    // If it's a workshop, update participating professors' participatingWorkshops array
+    if (eventType === 'workshop' && typeSpecificData.professorParticipants) {
+      await User.updateMany(
+        { _id: { $in: typeSpecificData.professorParticipants }, role: 'professor' },
+        { $addToSet: { participatingWorkshops: newEvent._id } }
+      );
+    }
 
     // Populate owner data before sending response
     await newEvent.populate('ownerId');
@@ -243,6 +260,17 @@ export async function getAllEvents(req, res, next) {
     const filter = {};
     if (value.eventType) filter.eventType = value.eventType;
     if (value.ownerId) filter.ownerId = value.ownerId;
+    
+    // If professorId is provided, find workshops where professor is owner OR participant
+    if (value.professorId) {
+      // Use $or to find events where professor is either owner or in professorParticipants array
+      filter.$or = [
+        { ownerId: value.professorId },
+        { professorParticipants: value.professorId }
+      ];
+      // Remove ownerId from filter if it was set, as we're using $or now
+      delete filter.ownerId;
+    }
 
     // Populate owner data (User) for each event
     const events = await Event.find(filter).populate('ownerId').lean();
@@ -403,7 +431,6 @@ export async function deleteEvent(req, res, next) {
 // Joi schema for creating a conference
 const createConferenceSchema = Joi.object({
   eventName: Joi.string().required(),
-  location: Joi.string().required(),
   startTime: Joi.date().iso().required(),
   endTime: Joi.date().iso().required(),
   description: Joi.string().required(),
@@ -419,7 +446,6 @@ const createConferenceSchema = Joi.object({
 // Joi schema for updating a conference
 const updateConferenceSchema = Joi.object({
   eventName: Joi.string().optional(),
-  location: Joi.string().optional(),
   startTime: Joi.date().iso().optional(),
   endTime: Joi.date().iso().optional(),
   description: Joi.string().optional(),
@@ -512,7 +538,7 @@ export const createWorkshopEvent = async (req, res) => {
 export const updateWorkshopEvent = async (req, res) => {
     try {
         const { workshopId } = req.params;
-  const workshop = await Event.findById(workshopId);
+        const workshop = await Event.findById(workshopId);
 
         if (!workshop) {
             return res.status(404).json({ message: 'Workshop not found' });
@@ -522,11 +548,23 @@ export const updateWorkshopEvent = async (req, res) => {
             return res.status(400).json({ message: 'Event is not a workshop' });
         }
 
-    const updatedWorkshop = await Event.findByIdAndUpdate(
-      workshopId,
-      { ...req.body },
-      { new: true, runValidators: true }
-    );
+        // Check if user is authenticated (if req.user exists) and is the owner
+        // Convert both to strings for comparison
+        if (req.user && workshop.ownerId.toString() !== req.user.id.toString()) {
+            return res.status(403).json({ message: 'You can only edit workshops you created' });
+        }
+
+        // When updating, set editRequested to false
+        const updateData = {
+            ...req.body,
+            editRequested: false
+        };
+
+        const updatedWorkshop = await Event.findByIdAndUpdate(
+            workshopId,
+            updateData,
+            { new: true, runValidators: true }
+        );
 
         res.json(updatedWorkshop);
     } catch (error) {
@@ -661,6 +699,38 @@ export async function requestWorkshopEdit(req, res, next) {
     next(err);
   }
 }
+
+// Unrequest workshop edit (Events Office only)
+export async function unrequestWorkshopEdit(req, res, next) {
+  try {
+    const { eventId } = req.params;
+    
+    if (!mongoose.Types.ObjectId.isValid(eventId)) {
+      return res.status(400).json({ message: 'Invalid event ID' });
+    }
+    
+    const event = await Event.findById(eventId);
+    if (!event) {
+      return res.status(404).json({ message: 'Event not found' });
+    }
+    
+    if (event.eventType !== 'workshop') {
+      return res.status(400).json({ message: 'Only workshops can have edit requests' });
+    }
+    
+    if (!event.editRequested) {
+      return res.status(400).json({ message: 'No edit request exists for this workshop' });
+    }
+    
+    event.editRequested = false;
+    await event.save();
+    
+    res.json({ message: 'Edit request cancelled successfully', event });
+  } catch (err) {
+    next(err);
+  }
+}
+
 // Update a conference
 export async function updateConference(req, res, next) {
   try {
