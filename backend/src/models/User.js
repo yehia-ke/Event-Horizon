@@ -74,7 +74,9 @@ export const EventsOffice = User.discriminator('events_office', new mongoose.Sch
 export const Vendor = User.discriminator('vendor', new mongoose.Schema({
   companyName: { type: String, required: true },
   firstName: { type: String, required: true },
-  lastName: { type: String, required: true }
+  lastName: { type: String, required: true },
+  contactPhone: { type: String },
+  businessDescription: { type: String }
 }, { toJSON: { virtuals: true } }).add({
   status: { type: String, enum: ['active', 'blocked'], default: 'active' }
 }));

@@ -1,0 +1,262 @@
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { api } from "../../api/client";
+
+interface Attendee {
+  name: string;
+  email: string;
+}
+
+export default function VendorBoothApplyPage() {
+  const navigate = useNavigate();
+
+  const [boothSize, setBoothSize] = useState("2x2");
+  const [durationWeeks, setDurationWeeks] = useState(1);
+  const [location, setLocation] = useState("");
+  const [attendees, setAttendees] = useState<Attendee[]>([{ name: "", email: "" }]);
+  const [specialRequirements, setSpecialRequirements] = useState("");
+  const [message, setMessage] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  const handleAttendeeChange = (index: number, field: "name" | "email", value: string) => {
+    const updated = [...attendees];
+    updated[index][field] = value;
+    setAttendees(updated);
+  };
+
+  const addAttendee = () => {
+    if (attendees.length < 5) setAttendees([...attendees, { name: "", email: "" }]);
+  };
+
+  const removeAttendee = (index: number) => {
+    setAttendees(attendees.filter((_, i) => i !== index));
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+
+    try {
+      const token = localStorage.getItem("token");
+      if (!token) {
+        setMessage("❌ Please log in first.");
+        setLoading(false);
+        return;
+      }
+
+      // Validate required fields
+      if (!location) {
+        setMessage("❌ Please select a booth location.");
+        setLoading(false);
+        return;
+      }
+
+      if (attendees.some(att => !att.name || !att.email)) {
+        setMessage("❌ Please fill in all attendee details.");
+        setLoading(false);
+        return;
+      }
+
+      const body = {
+        eventType: "booth",
+        boothSize,
+        durationWeeks,
+        location,
+        attendees,
+        specialRequirements,
+        requestMessage: message,
+      };
+
+      await api('/api/vendors/apply', {
+        method: "POST",
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+
+      setMessage("✅ Booth application submitted successfully!");
+      setTimeout(() => navigate("/vendor"), 1500);
+    } catch (error) {
+      console.error(error);
+      if (error instanceof Error && error.message) {
+        setMessage(`❌ ${error.message}`);
+      } else {
+        setMessage("❌ Something went wrong.");
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-[#271E37] to-[#1a1629] p-6 text-white">
+      <div className="max-w-3xl mx-auto bg-[#1a1629] border border-[#3b2a5e] rounded-xl p-6 shadow-xl">
+        <h1 className="text-3xl font-bold text-[#a78bfa] mb-6 text-center">
+          🏠 Apply for Platform Booth
+        </h1>
+        
+        <div className="bg-[#2a2440] border border-[#3b2a5e] rounded-lg p-4 mb-6">
+          <p className="text-gray-300 text-sm">
+            <strong>Note:</strong> Your company information will be automatically included with this application. 
+            Please fill in the booth-specific details below.
+          </p>
+        </div>
+
+        {message && <p className="text-center mb-4 font-semibold text-green-400">{message}</p>}
+
+        <form onSubmit={handleSubmit} className="space-y-6">
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label className="block mb-2 text-sm font-medium text-gray-300">Booth Size *</label>
+              <select
+                value={boothSize}
+                onChange={(e) => setBoothSize(e.target.value)}
+                required
+                className="w-full p-3 rounded-lg bg-[#2a2440] border border-[#3b2a5e] text-white focus:ring-2 focus:ring-[#a78bfa] focus:border-transparent"
+              >
+                <option value="2x2">2x2 meters</option>
+                <option value="4x4">4x4 meters</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block mb-2 text-sm font-medium text-gray-300">Duration *</label>
+              <select
+                value={durationWeeks}
+                onChange={(e) => setDurationWeeks(Number(e.target.value))}
+                required
+                className="w-full p-3 rounded-lg bg-[#2a2440] border border-[#3b2a5e] text-white focus:ring-2 focus:ring-[#a78bfa] focus:border-transparent"
+              >
+                {[1,2,3,4].map(w => <option key={w} value={w}>{w} week{w > 1 ? 's' : ''}</option>)}
+              </select>
+            </div>
+          </div>
+
+     
+          <div>
+            <label className="block mb-2 text-sm font-medium text-gray-300">Booth Location *</label>
+            <p className="text-xs text-gray-400 mb-3">Select your preferred location on the platform map</p>
+            <div className="bg-[#1a1629] border border-[#3b2a5e] rounded-lg p-4">
+              <div className="grid grid-cols-5 gap-2 mb-3">
+                {Array.from({ length: 25 }).map((_, i) => {
+                  const row = Math.floor(i / 5) + 1;
+                  const col = (i % 5) + 1;
+                  const cellId = `R${row}C${col}`;
+                  return (
+                    <button
+                      key={cellId}
+                      type="button"
+                      onClick={() => setLocation(cellId)}
+                      className={`w-12 h-12 flex items-center justify-center border rounded-lg cursor-pointer text-xs font-medium transition-all
+                        ${location === cellId 
+                          ? "bg-[#a78bfa] text-white border-[#a78bfa] shadow-lg" 
+                          : "bg-[#2a2440] text-gray-300 border-[#3b2a5e] hover:bg-[#3b2a5e] hover:text-white"
+                        }`}
+                    >
+                      {cellId}
+                    </button>
+                  );
+                })}
+              </div>
+              {location && (
+                <p className="text-center text-[#a78bfa] font-medium">
+                  ✅ Selected Location: <strong>{location}</strong>
+                </p>
+              )}
+              {!location && (
+                <p className="text-center text-gray-400 text-sm">
+                  Click on a cell to select your booth location
+                </p>
+              )}
+            </div>
+          </div>
+
+          <div>
+            <label className="block mb-2 text-sm font-medium text-gray-300">Attendees * (Max 5 people)</label>
+            {attendees.map((att, i) => (
+              <div key={i} className="mb-4 p-4 bg-[#2a2440] rounded-lg border border-[#3b2a5e]">
+                <div className="flex justify-between items-center mb-2">
+                  <h4 className="text-sm font-medium text-white">Attendee {i + 1}</h4>
+                  {i > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => removeAttendee(i)}
+                      className="text-red-400 hover:text-red-300 text-sm font-medium"
+                    >
+                      Remove
+                    </button>
+                  )}
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <input
+                    type="text"
+                    placeholder="Full Name"
+                    value={att.name}
+                    onChange={(e) => handleAttendeeChange(i, "name", e.target.value)}
+                    required
+                    className="w-full p-3 rounded-lg bg-[#1a1629] border border-[#3b2a5e] text-white focus:ring-2 focus:ring-[#a78bfa] focus:border-transparent"
+                  />
+                  <input
+                    type="email"
+                    placeholder="Email Address"
+                    value={att.email}
+                    onChange={(e) => handleAttendeeChange(i, "email", e.target.value)}
+                    required
+                    className="w-full p-3 rounded-lg bg-[#1a1629] border border-[#3b2a5e] text-white focus:ring-2 focus:ring-[#a78bfa] focus:border-transparent"
+                  />
+                </div>
+              </div>
+            ))}
+            {attendees.length < 5 && (
+              <button
+                type="button"
+                onClick={addAttendee}
+                className="bg-[#3b2a5e] hover:bg-[#4c357d] text-white px-4 py-2 rounded-lg transition font-medium"
+              >
+                + Add Another Attendee
+              </button>
+            )}
+          </div>
+
+          <div>
+            <label className="block mb-2 text-sm font-medium text-gray-300">Special Requirements (optional)</label>
+            <textarea
+              value={specialRequirements}
+              onChange={(e) => setSpecialRequirements(e.target.value)}
+              rows={3}
+              placeholder="Any special setup requirements, equipment needs, etc."
+              className="w-full p-3 rounded-lg bg-[#2a2440] border border-[#3b2a5e] text-white focus:ring-2 focus:ring-[#a78bfa] focus:border-transparent"
+            ></textarea>
+          </div>
+
+          <div>
+            <label className="block mb-2 text-sm font-medium text-gray-300">Message (optional)</label>
+            <textarea
+              value={message}
+              onChange={(e) => setMessage(e.target.value)}
+              rows={3}
+              placeholder="Additional message or information for the events office"
+              className="w-full p-3 rounded-lg bg-[#2a2440] border border-[#3b2a5e] text-white focus:ring-2 focus:ring-[#a78bfa] focus:border-transparent"
+            ></textarea>
+          </div>
+
+          <button
+            type="submit"
+            disabled={loading}
+            className="bg-green-600 hover:bg-green-700 disabled:bg-gray-600 text-white px-6 py-3 rounded-lg w-full font-semibold transition"
+          >
+            {loading ? "Submitting..." : "Submit Booth Application"}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => navigate(-1)}
+            className="w-full mt-3 text-gray-400 hover:text-gray-300 underline transition"
+          >
+            Cancel
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+}

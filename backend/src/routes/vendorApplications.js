@@ -1,5 +1,5 @@
 import express from 'express';
-import { createVendorRequest, getAllVendorRequests, getVendorRequestsByEvent, updateVendorRequestStatus, approveVendorRequest, rejectVendorRequest } from '../controllers/VendorParticipationController.js';
+import { createVendorRequest, getAllVendorRequests, getVendorRequestsByEvent, updateVendorRequestStatus, approveVendorRequest, rejectVendorRequest } from '../controllers/VendorApplicationController.js';
 import { authenticateToken, requireAdminOrEventsOffice } from '../middleware/auth.js';
 
 const router = express.Router();

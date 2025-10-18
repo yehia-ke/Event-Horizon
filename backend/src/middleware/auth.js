@@ -1,20 +1,10 @@
+// src/middleware/auth.js
 import jwt from 'jsonwebtoken';
 import { User } from '../models/User.js';
 
-export function requireAuth(req, res, next) {
-  const authHeader = req.headers.authorization || '';
-  const [, token] = authHeader.split(' '); // "Bearer <token>"
-  if (!token) return res.status(401).json({ message: 'Missing token' });
-
-  try {
-    const payload = jwt.verify(token, process.env.JWT_SECRET);
-    req.user = payload;
-    return next();
-  } catch (err) {
-    return res.status(401).json({ message: 'Invalid or expired token' });
-  }
-}
-
+/**
+ * Verify JWT and attach user info from DB
+ */
 export async function authenticateToken(req, res, next) {
   const authHeader = req.headers.authorization || '';
   const [, token] = authHeader.split(' '); // "Bearer <token>"
@@ -23,27 +13,29 @@ export async function authenticateToken(req, res, next) {
   try {
     const payload = jwt.verify(token, process.env.JWT_SECRET);
     
-    // Fetch user details to ensure user still exists and get current role
+    // Fetch current user from DB
     const user = await User.findById(payload.id);
-    if (!user) {
-      return res.status(401).json({ message: 'User not found' });
-    }
+    if (!user) return res.status(401).json({ message: 'User not found' });
 
+    // Attach user info to req
     req.user = {
       id: user._id,
       email: user.email,
       role: user.role,
-      emailVerified: user.emailVerified
+      emailVerified: user.emailVerified,
     };
-    
-    return next();
+
+    next();
   } catch (err) {
     return res.status(401).json({ message: 'Invalid or expired token' });
   }
 }
 
+/**
+ * Ensure the user is an admin
+ */
 export function requireAdmin(req, res, next) {
-  if (req.user.role !== 'admin') {
+  if (!req.user || req.user.role !== 'admin') {
     return res.status(403).json({ message: 'Admin access required' });
   }
   next();
@@ -63,4 +55,32 @@ export function requireAdminOrEventsOffice(req, res, next) {
   next();
 }
 
+/**
+ * Ensure the user has a specific role
+ */
+export function requireRole(role) {
+  return (req, res, next) => {
+    if (!req.user || req.user.role !== role) {
+      return res.status(403).json({ message: `${role} access required` });
+    }
+    next();
+  };
+}
 
+/**
+ * Legacy JWT-only verification (optional)
+ * Use this if you only need JWT verification without fetching from DB
+ */
+export function requireAuth(req, res, next) {
+  const authHeader = req.headers.authorization || '';
+  const [, token] = authHeader.split(' ');
+  if (!token) return res.status(401).json({ message: 'Missing token' });
+
+  try {
+    const payload = jwt.verify(token, process.env.JWT_SECRET);
+    req.user = payload; // only token payload
+    next();
+  } catch (err) {
+    return res.status(401).json({ message: 'Invalid or expired token' });
+  }
+}

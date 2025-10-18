@@ -13,6 +13,7 @@ import ProfessorHome from '../pages/Professor/ProfessorHome'
 import TAHome from '../pages/TA/TAHome'
 import EventsOfficeHome from '../pages/EventsOffice/EventsOfficeHome'
 import SessionManagement from '../pages/EventsOffice/SessionManagement'
+import VendorBazaarsList from '../pages/Vendor/VendorBazaarsList'
 import VendorRequests from '../pages/VendorRequests/VendorRequests'
 import MyConferences from '../pages/EventsOffice/MyConferences'
 import VendorHome from '../pages/Vendor/VendorHome'
@@ -21,6 +22,15 @@ import Unauthorized from '../pages/Unauthorized/Unauthorized'
 import NotFound from '../pages/NotFound/NotFound'
 import WorkshopCreate from '../pages/Workshop/WorkshopCreate.tsx'
 import CourtSchedule from '../pages/CourtSchedules/CourtSchedule'
+import CreateBazaar from '../pages/Bazaar/CreateBazaar'
+import BazaarsList from '../pages/BazaarList/BazaarsList'
+import EditBazaar from '../pages/EditBazaar/editBazaar';
+import VendorApplyPage from "../pages/Vendorapply/VendorApply";
+import ViewApplicants from "../pages/EventsOffice/ViewApplicants";
+
+
+
+
 
 
 // Components
@@ -40,6 +50,21 @@ const AppRoutes: React.FC = () => {
       <Route path="/dashboard" element={<RoleBasedRedirect />} />
       <Route path="/unauthorized" element={<Unauthorized />} />
 
+      <Route path="/vendor/apply/:bazaarId" element={<VendorApplyPage />} />
+      
+      {/* Vendor Protected Routes */}
+      <Route path="/vendor/bazaars" element={<ProtectedRoute allowedRoles={['vendor']}><VendorBazaarsList /></ProtectedRoute>} />
+      
+      {/* Events Office Protected Routes */}
+      <Route path="/events-office/bazaars/new" element={<ProtectedRoute allowedRoles={['events_office']}><CreateBazaar /></ProtectedRoute>} />
+      <Route path="/events-office/bazaars" element={<ProtectedRoute allowedRoles={['events_office']}><BazaarsList /></ProtectedRoute>} />
+      <Route path="/events-office/bazaars/edit/:id" element={<ProtectedRoute allowedRoles={['events_office']}><EditBazaar /></ProtectedRoute>} />
+      <Route path="/events-office/applicants" element={<ProtectedRoute allowedRoles={['events_office']}><ViewApplicants /></ProtectedRoute>} />
+
+
+
+
+      
       {/* Protected Role-based Routes */}
       <Route path="/admin/vendor-requests" element={<RequireAdmin><VendorRequests /></RequireAdmin>} />
       <Route path="/admin" element={<RequireAdmin><AdminDashboard /></RequireAdmin>} />

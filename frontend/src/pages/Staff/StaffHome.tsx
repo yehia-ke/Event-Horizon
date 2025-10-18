@@ -1,5 +1,6 @@
 import { useNavigate } from 'react-router-dom'
 import { logout } from '../../api/auth'
+import EventRegistration from '../../components/EventRegistration/EventRegistration'
 
 export default function StaffHome() {
   const navigate = useNavigate()
@@ -43,6 +44,7 @@ export default function StaffHome() {
             View Gym Schedule
           </button>
         </div>
+        <EventRegistration userRole="staff" />
       </div>
     </div>
   )

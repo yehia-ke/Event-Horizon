@@ -4,6 +4,7 @@ import { logout } from '../../api/auth';
 import { getCurrentUser } from '../../api/user';
 import type { Workshop } from '../../api/workshops';
 import { getWorkshopsByProfessor, updateWorkshop } from '../../api/workshops';
+import EventRegistration from '../../components/EventRegistration/EventRegistration'
 
 export default function ProfessorHome() {
   const navigate = useNavigate();
@@ -177,6 +178,7 @@ export default function ProfessorHome() {
             View Gym Schedule
           </button>
         </div>
+        <EventRegistration userRole="professor" />
       </div>
 
       {/* Popup for details and edit */}

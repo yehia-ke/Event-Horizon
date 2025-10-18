@@ -102,17 +102,17 @@ interface RegisterEventResponse {
   message: string
 }
 
-export async function registerForEvent(eventId: string): Promise<RegisterEventResponse> {
-  try {
-    const response = await api<RegisterEventResponse>(`/api/events/${eventId}/register`, {
-      method: 'POST'
-    })
-    return response
-  } catch (error) {
-    console.error('Error registering for event:', error)
-    throw error
-  }
-}
+// export async function registerForEvent(eventId: string): Promise<RegisterEventResponse> {
+//   try {
+//     const response = await api<RegisterEventResponse>(`/api/events/${eventId}/register`, {
+//       method: 'POST'
+//     })
+//     return response
+//   } catch (error) {
+//     console.error('Error registering for event:', error)
+//     throw error
+//   }
+// }
 
 export async function unregisterForEvent(eventId: string): Promise<RegisterEventResponse> {
   try {
@@ -146,4 +146,20 @@ export async function createEvent(eventData: Omit<Trip, '_id' | 'eventType'>) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ ...eventData, eventType: 'trip' })
   });
+export async function registerForEvent(registrationData: {
+  name: string;
+  email: string;
+  studentOrStaffId: string;
+  eventName: string;
+  eventType: 'workshop' | 'trip';
+}) {
+  return api('/api/events/register', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(registrationData)
+  })
+}
+
+export async function getUserRegistrations() {
+  return api('/api/events/my-registrations', { method: 'GET' })
 }
