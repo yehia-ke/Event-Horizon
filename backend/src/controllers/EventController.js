@@ -337,7 +337,7 @@ export async function deleteEvent(req, res, next) {
     
     const event = await Event.findById(eventId);
     if (!event) {
-      return res.status(404).json({ message: 'Event not found' });
+      return res.status(404).json({ message: 'Event not found' + eventId });
     }
     
     // Check if anyone has registered for this event

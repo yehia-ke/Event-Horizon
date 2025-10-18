@@ -4,7 +4,6 @@ import { logout } from '../../api/auth';
 import { getCurrentUser } from '../../api/user';
 import type { Workshop } from '../../api/workshops';
 import { getWorkshopsByProfessor, updateWorkshop } from '../../api/workshops';
-import EventRegistration from '../../components/EventRegistration/EventRegistration'
 
 export default function ProfessorHome() {
   const navigate = useNavigate();
@@ -32,9 +31,7 @@ export default function ProfessorHome() {
     (async () => {
       const res = await getWorkshopsByProfessor(currentUserId);
       // Filter to ensure only workshops are included
-      const workshopsOnly = Array.isArray(res) ? res.filter(event => 
-        event.type === 'workshop' || event.eventType === 'workshop'
-      ) : [];
+      const workshopsOnly = Array.isArray(res) ? res.filter(event => event.type === 'workshop') : [];
       setWorkshops(workshopsOnly);
     })();
   }, [currentUserId]);
@@ -76,7 +73,7 @@ export default function ProfessorHome() {
     if (!editData?._id) return;
 
     try {
-      const { _id, type, ...rawData } = editData;
+      const { _id, ...rawData } = editData;
       
       // Format dates properly
       const updateData = {
@@ -104,14 +101,10 @@ export default function ProfessorHome() {
         const res = await getWorkshopsByProfessor(currentUserId);
         setWorkshops(Array.isArray(res) ? res : []);
       }
-    } catch (error: any) {
-      console.error('Failed to update workshop. Error details:', {
-        error,
-        message: error.message,
-        status: error.status,
-        body: error.body
-      });
-      alert(`Failed to update workshop: ${error.message || 'Unknown error'}`);
+    } catch (error: unknown) {
+      const err = error as { message?: string }
+      console.error('Failed to update workshop. Error details:', err)
+      alert(`Failed to update workshop: ${err?.message || 'Unknown error'}`)
     }
   }
 
@@ -178,7 +171,7 @@ export default function ProfessorHome() {
             View Gym Schedule
           </button>
         </div>
-        <EventRegistration userRole="professor" />
+  {/* Registration is handled on the Events page via individual event cards */}
       </div>
 
       {/* Popup for details and edit */}

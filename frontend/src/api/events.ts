@@ -146,6 +146,8 @@ export async function createEvent(eventData: Omit<Trip, '_id' | 'eventType'>) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ ...eventData, eventType: 'trip' })
   });
+}
+  
 export async function registerForEvent(registrationData: {
   name: string;
   email: string;

@@ -7,7 +7,11 @@ interface Attendee {
   email: string;
 }
 
-export default function VendorBoothApplyPage() {
+interface VendorBoothApplyPageProps {
+  onSuccess?: () => void;
+}
+
+export default function VendorBoothApplyPage({ onSuccess }: VendorBoothApplyPageProps) {
   const navigate = useNavigate();
 
   const [boothSize, setBoothSize] = useState("2x2");
@@ -15,7 +19,8 @@ export default function VendorBoothApplyPage() {
   const [location, setLocation] = useState("");
   const [attendees, setAttendees] = useState<Attendee[]>([{ name: "", email: "" }]);
   const [specialRequirements, setSpecialRequirements] = useState("");
-  const [message, setMessage] = useState("");
+  const [requestMessage, setRequestMessage] = useState("");
+  const [statusMessage, setStatusMessage] = useState("");
   const [loading, setLoading] = useState(false);
 
   const handleAttendeeChange = (index: number, field: "name" | "email", value: string) => {
@@ -39,20 +44,20 @@ export default function VendorBoothApplyPage() {
     try {
       const token = localStorage.getItem("token");
       if (!token) {
-        setMessage("❌ Please log in first.");
+        setStatusMessage("❌ Please log in first.");
         setLoading(false);
         return;
       }
 
       // Validate required fields
       if (!location) {
-        setMessage("❌ Please select a booth location.");
+        setStatusMessage("❌ Please select a booth location.");
         setLoading(false);
         return;
       }
 
       if (attendees.some(att => !att.name || !att.email)) {
-        setMessage("❌ Please fill in all attendee details.");
+        setStatusMessage("❌ Please fill in all attendee details.");
         setLoading(false);
         return;
       }
@@ -64,7 +69,7 @@ export default function VendorBoothApplyPage() {
         location,
         attendees,
         specialRequirements,
-        requestMessage: message,
+        requestMessage: requestMessage,
       };
 
       await api('/api/vendors/apply', {
@@ -73,14 +78,20 @@ export default function VendorBoothApplyPage() {
         body: JSON.stringify(body),
       });
 
-      setMessage("✅ Booth application submitted successfully!");
-      setTimeout(() => navigate("/vendor"), 1500);
+      setStatusMessage("✅ Booth application submitted successfully!");
+      
+      // Call onSuccess callback if provided (for modal), otherwise navigate
+      if (onSuccess) {
+        setTimeout(() => onSuccess(), 1500);
+      } else {
+        setTimeout(() => navigate("/vendor"), 1500);
+      }
     } catch (error) {
       console.error(error);
       if (error instanceof Error && error.message) {
-        setMessage(`❌ ${error.message}`);
+        setStatusMessage(`❌ ${error.message}`);
       } else {
-        setMessage("❌ Something went wrong.");
+        setStatusMessage("❌ Something went wrong.");
       }
     } finally {
       setLoading(false);
@@ -101,7 +112,15 @@ export default function VendorBoothApplyPage() {
           </p>
         </div>
 
-        {message && <p className="text-center mb-4 font-semibold text-green-400">{message}</p>}
+        {statusMessage && (
+          <div className={`text-center mb-4 font-semibold p-3 rounded-lg ${
+            statusMessage.includes("✅") 
+              ? "bg-green-500/20 text-green-400 border border-green-500/30" 
+              : "bg-red-500/20 text-red-400 border border-red-500/30"
+          }`}>
+            {statusMessage}
+          </div>
+        )}
 
         <form onSubmit={handleSubmit} className="space-y-6">
 
@@ -232,8 +251,8 @@ export default function VendorBoothApplyPage() {
           <div>
             <label className="block mb-2 text-sm font-medium text-gray-300">Message (optional)</label>
             <textarea
-              value={message}
-              onChange={(e) => setMessage(e.target.value)}
+              value={requestMessage}
+              onChange={(e) => setRequestMessage(e.target.value)}
               rows={3}
               placeholder="Additional message or information for the events office"
               className="w-full p-3 rounded-lg bg-[#2a2440] border border-[#3b2a5e] text-white focus:ring-2 focus:ring-[#a78bfa] focus:border-transparent"
@@ -250,7 +269,7 @@ export default function VendorBoothApplyPage() {
 
           <button
             type="button"
-            onClick={() => navigate(-1)}
+            onClick={() => onSuccess ? onSuccess() : navigate(-1)}
             className="w-full mt-3 text-gray-400 hover:text-gray-300 underline transition"
           >
             Cancel

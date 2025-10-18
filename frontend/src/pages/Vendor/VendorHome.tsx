@@ -274,7 +274,12 @@ export default function VendorHome() {
             >
               ×
             </button>
-            <VendorBoothApply />
+            <VendorBoothApply 
+              onSuccess={() => {
+                setShowBoothModal(false);
+                loadApplications(); // Refresh the applications list
+              }} 
+            />
           </div>
         </div>
       )}

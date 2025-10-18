@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { getAllEvents, registerForEvent, getUserRegistrations } from '../../api/events'
+import { getCurrentUser } from '../../api/user'
 
 type Event = {
   _id: string
@@ -10,7 +11,7 @@ type Event = {
   startTime: string
   endTime: string
   registrationDeadline: string
-  status: string
+  status?: string
   capacity?: number
   participants?: string[]
 }
@@ -25,6 +26,17 @@ type Registration = {
   registrationDate: string
 }
 
+type CurrentUser = {
+  _id?: string
+  id?: string
+  name?: string
+  firstName?: string
+  lastName?: string
+  email?: string
+  gucId?: string
+  studentOrStaffId?: string
+}
+
 interface EventRegistrationProps {
   userRole: 'student' | 'staff' | 'ta' | 'professor'
 }
@@ -32,6 +44,7 @@ interface EventRegistrationProps {
 export default function EventRegistration({ userRole }: EventRegistrationProps) {
   const [events, setEvents] = useState<Event[]>([])
   const [registrations, setRegistrations] = useState<Registration[]>([])
+  const [currentUser, setCurrentUser] = useState<CurrentUser | null>(null)
   const [loading, setLoading] = useState(false)
   const [registering, setRegistering] = useState<string | null>(null)
   const [message, setMessage] = useState('')
@@ -43,10 +56,12 @@ export default function EventRegistration({ userRole }: EventRegistrationProps) 
   async function loadEventsAndRegistrations() {
     setLoading(true)
     try {
-      const [eventsData, registrationsData] = await Promise.all([
+      const [eventsData, registrationsData, userData] = await Promise.all([
         getAllEvents(),
-        getUserRegistrations()
+        getUserRegistrations(),
+        getCurrentUser()
       ])
+  setCurrentUser((userData as CurrentUser) ?? null)
       
       // Handle the API response format { events: [...] }
       const eventsArray = eventsData && typeof eventsData === 'object' && 'events' in eventsData 
@@ -82,15 +97,21 @@ export default function EventRegistration({ userRole }: EventRegistrationProps) 
     setMessage('')
     
     try {
-      // Get ID label based on user role
-      const idLabel = userRole === 'student' ? 'Student ID' : 'Staff ID'
-      
-      const name = prompt('Enter your full name:')
-      const email = prompt('Enter your email:')
-      const id = prompt(`Enter your ${idLabel}:`)
-      
+      // Use current logged-in user's info to register
+  const user = currentUser ?? (await getCurrentUser() as CurrentUser)
+      if (!user) {
+        setMessage('❌ Unable to determine current user. Please login.')
+        return
+      }
+
+  const u: CurrentUser = user as CurrentUser
+  const name = u.name ?? ((u.firstName || u.lastName) ? `${u.firstName ?? ''} ${u.lastName ?? ''}`.trim() : u.email ?? '')
+  const email = u.email ?? ''
+  // backend expects studentOrStaffId; user model uses gucId for students/staff/etc
+  const id = u.gucId ?? u.studentOrStaffId ?? u.id ?? u._id ?? ''
+
       if (!name || !email || !id) {
-        setMessage('❌ All fields are required')
+        setMessage('❌ Your profile is missing required information (name, email, or GUC ID). Please update your profile.')
         return
       }
       
@@ -102,7 +123,7 @@ export default function EventRegistration({ userRole }: EventRegistrationProps) 
         eventType: event.eventType as 'workshop' | 'trip'
       })
       
-      setMessage('✅ Successfully registered for ' + event.eventName)
+  setMessage('✅ Successfully registered for ' + event.eventName + (userRole ? ` (${userRole})` : ''))
       loadEventsAndRegistrations() // Refresh data
     } catch (error: unknown) {
       console.error('Registration error:', error)

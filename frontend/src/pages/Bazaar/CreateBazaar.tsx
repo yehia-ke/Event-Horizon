@@ -78,7 +78,7 @@ export default function CreateBazaarPage() {
       }
 
       setSuccess("✅ Bazaar created successfully!");
-      setTimeout(() => navigate("/events-office/bazaars"), 1200);
+      setTimeout(() => navigate("/events-office"), 1200);
     } catch (err: unknown) {
       console.error(err);
       setError("❌ Error creating bazaar. Please try again.");

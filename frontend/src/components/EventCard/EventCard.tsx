@@ -1,8 +1,11 @@
 import { useState, useEffect } from 'react'
 import type { Event } from '../../api/events'
-import { registerForEvent, unregisterForEvent, approveWorkshop, publishWorkshop, rejectWorkshop, makePendingWorkshop, unpublishWorkshop, requestWorkshopEdit, deleteEvent } from '../../api/events'
+import { registerForEvent, approveWorkshop, publishWorkshop, rejectWorkshop, makePendingWorkshop, unpublishWorkshop, requestWorkshopEdit, deleteEvent } from '../../api/events'
+import { getCurrentUser } from '../../api/user'
 import { getUserById, type User } from '../../api/users'
 import { formatDate } from '../../utils/date'
+import { ManageTrips } from '../ManageTrips/ManageTrips'
+import { useNavigate } from 'react-router-dom'
 
 interface EventCardProps {
   event: Event
@@ -11,11 +14,12 @@ interface EventCardProps {
 }
 
 export default function EventCard({ event, onParticipantsUpdate, onEventUpdate }: EventCardProps) {
+  const navigate = useNavigate()
   const [organizer, setOrganizer] = useState<User | null>(null)
   const [isRegistering, setIsRegistering] = useState(false)
-  const [isUnregistering, setIsUnregistering] = useState(false)
   const [registrationError, setRegistrationError] = useState<string | null>(null)
   const [registrationSuccess, setRegistrationSuccess] = useState(false)
+  const [showEditTripModal, setShowEditTripModal] = useState(false)
   const isUpcoming = new Date(event.startTime) > new Date()
 
   useEffect(() => {
@@ -56,27 +60,36 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate }
   // Allowed user types who can register for events (lowercase to match JWT)
   const allowedUserTypes = ['student', 'staff', 'ta', 'professor']
   const canRegister = currentUserType && allowedUserTypes.includes(currentUserType)
+  // Only allow registration for workshops and trips (backend expects those types)
+  const canRegisterForEvent = canRegister && (event.eventType === 'workshop' || event.eventType === 'trip')
 
   // Helper to get display name for any user type
   function getDisplayName(user: User | null): string {
     if (!user) return ''
-    if (typeof (user as any).adminName === 'string' && (user as any).adminName) return (user as any).adminName
-    if (typeof (user as any).eventName === 'string' && (user as any).eventName) return (user as any).eventName
-    if (typeof (user as any).companyName === 'string' && (user as any).companyName) return (user as any).companyName
-    if (typeof (user as any).firstName === 'string' && typeof (user as any).lastName === 'string' && (user as any).firstName && (user as any).lastName) return `${(user as any).firstName} ${(user as any).lastName}`
-    if (typeof (user as any).name === 'string' && (user as any).name) return (user as any).name
-    if (typeof (user as any).email === 'string' && (user as any).email) return (user as any).email
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const u = user as unknown as { [k: string]: any }
+  if (typeof u?.adminName === 'string' && u.adminName) return u.adminName
+  if (typeof u?.eventName === 'string' && u.eventName) return u.eventName
+  if (typeof u?.companyName === 'string' && u.companyName) return u.companyName
+  if (typeof u?.firstName === 'string' && typeof u?.lastName === 'string' && u.firstName && u.lastName) return `${u.firstName} ${u.lastName}`
+  if (typeof u?.name === 'string' && u.name) return u.name
+  if (typeof u?.email === 'string' && u.email) return u.email
     return 'Unknown'
   }
 
   // Some event types may not have participants
-  const participants = Array.isArray((event as any).participants) ? (event as any).participants : []
-  const isRegistered = currentUserId && participants.some(
-    (id: any) => typeof id === 'string' ? id === currentUserId : id?._id === currentUserId
-  )
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const participants: Array<string | { _id?: string }> = Array.isArray((event as unknown as any)?.participants) ? (event as unknown as any).participants : []
+  const isRegistered = Boolean(currentUserId && participants.some(
+    (id) => typeof id === 'string' ? id === currentUserId : Boolean(id && (id as { _id?: string })._id === currentUserId)
+  ))
+
+  // Determine if edit has been requested (some events may have this flag)
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const editRequestedFlag = !!(event as any)?.editRequested
 
   const handleRegister = async () => {
-    if (!currentUserId || !canRegister) return
+    if (!currentUserId || !canRegisterForEvent) return
     
     setIsRegistering(true)
     setRegistrationError(null)
@@ -85,14 +98,29 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate }
     // Store original state for rollback
     const wasRegistered = isRegistered
     
-    try {
+  try {
       // 1. OPTIMISTIC UPDATE - Update parent state immediately
       if (onParticipantsUpdate) {
         onParticipantsUpdate(event._id, currentUserId, true)
       }
       
-      // 2. API CALL - Update database
-      await registerForEvent(event._id)
+      // 2. Resolve current user details and call API with full payload
+      const currentUser = await getCurrentUser()
+      const name = currentUser?.name ?? ((currentUser?.firstName || currentUser?.lastName) ? `${currentUser?.firstName ?? ''} ${currentUser?.lastName ?? ''}`.trim() : currentUser?.email ?? '')
+      const email = currentUser?.email ?? ''
+      const studentOrStaffId = currentUser?.gucId ?? currentUser?.studentOrStaffId ?? currentUser?.id ?? currentUser?._id ?? ''
+
+      if (!name || !email || !studentOrStaffId) {
+        throw new Error('Your profile is missing required information (name, email, or GUC ID). Please update your profile before registering.')
+      }
+
+      await registerForEvent({
+        name,
+        email,
+        studentOrStaffId,
+        eventName: event.eventName,
+        eventType: event.eventType as 'workshop' | 'trip'
+      })
       
       // 3. SUCCESS - Show confirmation
       setRegistrationSuccess(true)
@@ -115,42 +143,7 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate }
     }
   }
 
-  const handleUnregister = async () => {
-    if (!currentUserId || !canRegister) return
-    
-    setIsUnregistering(true)
-    setRegistrationError(null)
-    setRegistrationSuccess(false)
-    
-    // Store original state for rollback
-    const wasRegistered = isRegistered
-    
-    try {
-      // 1. OPTIMISTIC UPDATE - Update parent state immediately
-      if (onParticipantsUpdate) {
-        onParticipantsUpdate(event._id, currentUserId, false)
-      }
-      
-      // 2. API CALL - Update database
-      await unregisterForEvent(event._id)
-      
-      // 3. BACKGROUND SYNC - Refresh data after delay if needed
-      setTimeout(() => {
-        if (onEventUpdate) {
-          onEventUpdate()
-        }
-      }, 3000) // Refresh after 3 seconds to ensure consistency
-      
-    } catch (error) {
-      // 4. REVERT ON ERROR - Rollback optimistic update
-      if (onParticipantsUpdate && wasRegistered) {
-        onParticipantsUpdate(event._id, currentUserId, true)
-      }
-      setRegistrationError(error instanceof Error ? error.message : 'Failed to unregister for event')
-    } finally {
-      setIsUnregistering(false)
-    }
-  }
+  
 
   // Events Office actions (approve/publish/reject/make pending/unpublish/request edit)
   const handleApproveWorkshop = async () => {
@@ -229,6 +222,33 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate }
       const msg = err instanceof Error ? err.message : String(err)
       alert(`Failed to delete event: ${msg}`)
     }
+  }
+
+  const handleEditTrip = () => {
+    // Check if trip has already started
+    const start = new Date(event.startTime)
+    const isPast = start.getTime() < Date.now()
+    
+    if (isPast) {
+      alert('Cannot edit a trip that has already started')
+      return
+    }
+    
+    setShowEditTripModal(true)
+  }
+
+  const handleEditBazaar = () => {
+    // Check if bazaar has already started
+    const start = new Date(event.startTime)
+    const isPast = start.getTime() < Date.now()
+    
+    if (isPast) {
+      alert('Cannot edit a bazaar that has already started')
+      return
+    }
+    
+    // Navigate to the edit bazaar page
+    navigate(`/events-office/bazaars/edit/${event._id}`)
   }
 
   return (
@@ -424,37 +444,14 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate }
                   </svg>
                   Registered Successfully
                 </div>
-              ) : isRegistered ? (
-                canRegister ? (
-                  <button
-                    onClick={handleUnregister}
-                    disabled={isUnregistering}
-                    className={`px-6 py-2 rounded-lg font-medium transition-all duration-200 flex items-center gap-2
-                      ${isUnregistering
-                        ? 'bg-red-500/20 text-red-300 cursor-not-allowed'
-                        : 'bg-red-600 hover:bg-red-700 text-white'
-                      }`}
-                  >
-                    {isUnregistering ? (
-                      <>
-                        <div className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin"></div>
-                        Unregistering...
-                      </>
-                    ) : (
-                      <>
-                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                        </svg>
-                        Unregister
-                      </>
-                    )}
-                  </button>
-                ) : (
-                  <div className="px-4 py-2 bg-gray-500/20 text-gray-300 rounded-lg text-sm">
-                    Registered (Cannot modify)
-                  </div>
-                )
-              ) : canRegister ? (
+                      ) : isRegistered ? (
+                        <div className="px-4 py-2 bg-green-600 text-white rounded-lg flex items-center gap-2">
+                          <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                          </svg>
+                          Registered
+                        </div>
+              ) : canRegisterForEvent ? (
                 <button
                   onClick={handleRegister}
                   disabled={isRegistering}
@@ -480,6 +477,32 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate }
                 </button>
               ) : (
                 <div></div>
+              )}
+              
+              {/* Edit button for Trips - only for events_office */}
+              {isEventsOffice && event.eventType === 'trip' && (
+                <button
+                  onClick={handleEditTrip}
+                  className="text-blue-400 hover:text-blue-300 hover:bg-blue-900 hover:bg-opacity-30 transition-colors p-1 rounded-lg border border-blue-800 border-opacity-30"
+                  title="Edit Trip"
+                >
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                  </svg>
+                </button>
+              )}
+              
+              {/* Edit button for Bazaars - only for events_office */}
+              {isEventsOffice && event.eventType === 'bazaar' && (
+                <button
+                  onClick={handleEditBazaar}
+                  className="text-blue-400 hover:text-blue-300 hover:bg-blue-900 hover:bg-opacity-30 transition-colors p-1 rounded-lg border border-blue-800 border-opacity-30"
+                  title="Edit Bazaar"
+                >
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                  </svg>
+                </button>
               )}
               
               {/* Events Office small action buttons for workshops */}
@@ -570,8 +593,7 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate }
           </button>
         </div>
       )}
-
-      {isEventsOffice && event.eventType === 'workshop' && !(event as any).editRequested && (
+  {isEventsOffice && event.eventType === 'workshop' && !editRequestedFlag && (
         <div className="mt-3 flex justify-end">
           <button 
             onClick={handleRequestWorkshopEdit}
@@ -581,6 +603,18 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate }
             Request Edit
           </button>
         </div>
+      )}
+      
+      {/* Trip Edit Modal */}
+      {event.eventType === 'trip' && (
+        <ManageTrips
+          isOpen={showEditTripModal}
+          selectedTrip={event}
+          onClose={() => {
+            setShowEditTripModal(false)
+            if (onEventUpdate) onEventUpdate()
+          }}
+        />
       )}
     </div>
   )

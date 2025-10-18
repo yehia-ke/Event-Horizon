@@ -1,6 +1,5 @@
 import { useNavigate } from 'react-router-dom'
 import { logout } from '../../api/auth'
-import EventRegistration from '../../components/EventRegistration/EventRegistration'
 
 export default function TAHome() {
   const navigate = useNavigate()
@@ -44,7 +43,7 @@ export default function TAHome() {
             View Gym Schedule
           </button>
         </div>
-        <EventRegistration userRole="ta" />
+  {/* Registration is handled on the Events page via individual event cards */}
       </div>
     </div>
   )

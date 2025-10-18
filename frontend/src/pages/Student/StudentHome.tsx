@@ -1,6 +1,5 @@
 import { useNavigate } from 'react-router-dom'
 import { logout } from '../../api/auth'
-import EventRegistration from '../../components/EventRegistration/EventRegistration'
 
 export default function StudentHome() {
   const navigate = useNavigate()
@@ -52,7 +51,7 @@ export default function StudentHome() {
             View Available Courts
           </button>
         </div>
-        <EventRegistration userRole="student" />
+  {/* Registration is handled on the Events page via individual event cards */}
       </div>
     </div>
   )

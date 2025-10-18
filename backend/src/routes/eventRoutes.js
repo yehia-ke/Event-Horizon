@@ -8,8 +8,19 @@ import {
   deleteRegistration,
   debugUserEventState
 } from '../controllers/EventRegistrationController.js';
-import { authenticateToken, requireAdmin } from '../middleware/auth.js';
-import { getAllEvents } from '../controllers/EventController.js';
+import { authenticateToken, requireAdmin, requireAdminOrEventsOffice, requireEventsOffice } from '../middleware/auth.js';
+import { 
+  getAllEvents, 
+  deleteEvent, 
+  approveWorkshop, 
+  publishWorkshop, 
+  rejectWorkshop, 
+  makePendingWorkshop, 
+  unpublishWorkshop, 
+  requestWorkshopEdit,
+  editTrip
+} from '../controllers/EventController.js';
+import { isEventsOffice } from '../middleware/isEventsOffice.js';
 
 const router = express.Router();
 
@@ -23,6 +34,21 @@ router.get('/', getAllEvents);
 /* ----------------------------- ADMIN ROUTES ----------------------------- */
 router.get('/all', authenticateToken, requireAdmin, getAllRegistrations);
 router.get('/event/:eventName', authenticateToken, requireAdmin, getEventRegistrations);
-router.delete('/:id', authenticateToken, requireAdmin, deleteRegistration);
+// router.delete('/:id', authenticateToken, requireAdmin, deleteRegistration);
+
+/* ----------------------------- EVENTS OFFICE ROUTES ----------------------------- */
+// Workshop management routes
+router.post('/:eventId/approve', authenticateToken, requireEventsOffice, approveWorkshop);
+router.post('/:eventId/publish', authenticateToken, requireEventsOffice, publishWorkshop);
+router.post('/:eventId/reject', authenticateToken, requireEventsOffice, rejectWorkshop);
+router.post('/:eventId/make-pending', authenticateToken, requireEventsOffice, makePendingWorkshop);
+router.post('/:eventId/unpublish', authenticateToken, requireEventsOffice, unpublishWorkshop);
+router.post('/:eventId/request-edit', authenticateToken, requireEventsOffice, requestWorkshopEdit);
+
+// Trip edit route
+router.put('/trips/:id', authenticateToken, isEventsOffice, editTrip);
+
+// Delete event route (admin or events office)
+router.delete('/:eventId', authenticateToken, requireAdminOrEventsOffice, deleteEvent);
 
 export default router;
