@@ -1,3 +1,13 @@
+// Archive an event (Events Office only)
+export async function archiveEvent(req, res, next) {
+  try {
+    const event = await Event.findByIdAndUpdate(req.params.id, { archived: true }, { new: true });
+    if (!event) return res.status(404).json({ message: 'Event not found' });
+    res.json({ success: true, event });
+  } catch (err) {
+    next(err);
+  }
+}
 import mongoose from 'mongoose';
 import Joi from 'joi';
 import { Event, Workshop, Trip, Bazaar, Booth, Conference } from '../models/Event.js';
@@ -13,7 +23,8 @@ const getEventsSchema = Joi.object({
   location: Joi.string().trim().optional(),
   startDate: Joi.date().iso().optional(),
   endDate: Joi.date().iso().optional().min(Joi.ref('startDate')),
-  sortBy: Joi.string().valid('date:asc', 'date:desc').optional()
+  sortBy: Joi.string().valid('date:asc', 'date:desc').optional(),
+  archived: Joi.boolean().optional()
 });
 
 // Joi schema for event creation
@@ -267,10 +278,23 @@ export async function getAllEvents(req, res, next) {
 
     // Build query filter from optional params
     const baseFilter = {};
+    if (value.archived !== undefined) {
+      baseFilter.archived = value.archived;
+    }
     if (value.eventType) baseFilter.eventType = value.eventType;
     if (value.ownerId) baseFilter.ownerId = value.ownerId;
     if (value.location) {
       baseFilter.location = { $regex: new RegExp(value.location.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i') };
+    }
+    // Exclude archived events unless explicitly requested
+    if (!('archived' in req.query)) {
+      // Show events where archived is false or missing
+      baseFilter.$or = [
+        { archived: false },
+        { archived: { $exists: false } }
+      ];
+    } else if (req.query.archived === 'true') {
+      baseFilter.archived = true;
     }
 
     const andClauses = [];
@@ -314,16 +338,15 @@ export async function getAllEvents(req, res, next) {
 
     // If q is provided, search by eventName OR professor involvement matched by name
     if (value.q) {
-      const qRegex = new RegExp(String(value.q).trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
-      andClauses.push({
-        $or: [
-          { eventName: { $regex: qRegex } },
-          ...(professorIdsByName.length > 0 ? [
-            { ownerId: { $in: professorIdsByName } },
-            { professorParticipants: { $in: professorIdsByName } }
-          ] : [])
-        ]
-      });
+      // Exclude archived events unless explicitly requested
+      if (!('archived' in req.query)) {
+        baseFilter.$or = [
+          { archived: false },
+          { archived: { $exists: false } }
+        ];
+      } else if (req.query.archived === 'true') {
+        baseFilter.archived = true;
+      }
     }
 
     // If professorName specifically provided (stronger filter), require professor involvement

@@ -32,6 +32,10 @@ export async function deleteEvent(eventId: string) {
   return api(`/api/events/${eventId}`, { method: 'DELETE' })
 }
 
+export async function archiveEvent(eventId: string) {
+  return api(`/api/events/${eventId}/archive`, { method: 'PATCH' })
+}
+
 export interface BaseEvent {
   _id: string
   eventType: 'workshop' | 'trip' | 'bazaar' | 'booth' | 'conference'
@@ -49,6 +53,7 @@ export interface BaseEvent {
   registrationDeadline: string
   createdAt: string
   updatedAt: string
+  archived?: boolean
   comments?: Array<{
     _id: string
     user?: { _id?: string; firstName?: string; lastName?: string; name?: string; email?: string }
@@ -148,6 +153,7 @@ export async function getAllEvents(params?: {
   startDate?: string;
   endDate?: string;
   sortBy?: 'date:asc' | 'date:desc';
+  archived?: boolean;
 }): Promise<Event[]> {
   try {
     const query = new URLSearchParams()
@@ -158,12 +164,10 @@ export async function getAllEvents(params?: {
     if (params?.startDate) query.set('startDate', params.startDate)
     if (params?.endDate) query.set('endDate', params.endDate)
     if (params?.sortBy) query.set('sortBy', params.sortBy)
-    const qs = query.toString()
-    const path = `/api/events${qs ? `?${qs}` : ''}`
-    const response = await api<GetEventsResponse>(path)
+    if (typeof params?.archived === 'boolean') query.set('archived', String(params.archived))
+    const response = await api<GetEventsResponse>(`/api/events?${query.toString()}`, { method: 'GET' })
     return response.events
   } catch (error) {
-    console.error('Error fetching events:', error)
     throw error
   }
 }

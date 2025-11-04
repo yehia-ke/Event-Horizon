@@ -1,7 +1,7 @@
 import { useNavigate } from 'react-router-dom'
 import { useEffect, useState } from 'react'
 import type { Event } from '../../api/events'
-import { getAllEvents } from '../../api/events'
+import { getAllEvents, archiveEvent } from '../../api/events'
 import EventCard from '../../components/EventCard/EventCard'
 
 // Type for user objects that might be in ownerId
@@ -31,6 +31,7 @@ export default function Events() {
   const [sortBy, setSortBy] = useState<'date:asc' | 'date:desc' | ''>('')
   const [showUpcomingOnly, setShowUpcomingOnly] = useState(false)
   const [showOnlyMine, setShowOnlyMine] = useState(false)
+  const [showArchived, setShowArchived] = useState(false)
   const [refreshTrigger, setRefreshTrigger] = useState(0)
   const useServerFilters = search.trim().length > 0 || professorFilter.trim().length > 0 || filterEventType !== '' || locationFilter.trim().length > 0 || startDateFilter !== '' || endDateFilter !== '' || sortBy !== ''
 
@@ -69,10 +70,18 @@ export default function Events() {
   const dashboardPath = getDashboardPath(currentUserType)
 
   // Fetch events from MongoDB
-  const fetchEventsFromDB = async (opts?: { q?: string; professorName?: string; eventType?: 'workshop' | 'trip' | 'bazaar' | 'booth' | 'conference'; location?: string; startDate?: string; endDate?: string; sortBy?: 'date:asc' | 'date:desc' }) => {
+  const fetchEventsFromDB = async (opts?: { q?: string; professorName?: string; eventType?: 'workshop' | 'trip' | 'bazaar' | 'booth' | 'conference'; location?: string; startDate?: string; endDate?: string; sortBy?: 'date:asc' | 'date:desc'; archived?: boolean }) => {
     try {
       setLoading(true)
-      const fetchedEvents = await getAllEvents(opts)
+      // Only include 'archived' filter if explicitly toggled
+      const apiParams = { ...opts };
+      if (showArchived) {
+        apiParams.archived = true;
+      } else if (showArchived === false && opts?.archived !== true) {
+        // Do not set archived at all, so backend returns all (archived missing or false)
+        delete apiParams.archived;
+      }
+      const fetchedEvents = await getAllEvents(apiParams);
       // Sort events by start time, upcoming first
       fetchedEvents.sort((a, b) => new Date(a.startTime).getTime() - new Date(b.startTime).getTime())
       setEvents(fetchedEvents)
@@ -401,6 +410,19 @@ export default function Events() {
               className={`px-4 py-2 rounded-lg font-medium transition-all duration-200 border border-[#a78bfa] ${showOnlyMine ? 'bg-[#a78bfa] text-white' : 'bg-[#1a1629] text-[#a78bfa]'}`}
             >
               {showOnlyMine ? 'Show All Events' : 'Show Only My Registered Events'}
+            </button>
+          )}
+
+          {/* Show archived events toggle */}
+          {currentUserType === 'events_office' && (
+            <button
+              onClick={() => {
+                setShowArchived(v => !v);
+                setRefreshTrigger(prev => prev + 1);
+              }}
+              className={`px-4 py-2 rounded-lg font-medium transition-all duration-200 border ${showArchived ? 'bg-[#a78bfa] text-white border-[#a78bfa]' : 'bg-[#1a1629] text-[#a78bfa] border-[#a78bfa]'}`}
+            >
+              {showArchived ? 'Showing Active Events' : 'Show Archived Events'}
             </button>
           )}
 

@@ -425,6 +425,22 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate, 
     setShowEditWorkshopModal(true)
   }
 
+  // Archive button logic
+  const isPastEvent = new Date(event.startTime) <= new Date();
+  const isArchived = Boolean(event.archived);
+  const showArchiveButton = isEventsOffice && isPastEvent && !isArchived;
+
+  const handleArchiveEvent = async () => {
+    if (!window.confirm('Are you sure you want to archive this event?')) return;
+    try {
+      await import('../../api/events').then(api => api.archiveEvent(event._id));
+      if (onEventUpdate) onEventUpdate();
+      alert('Event archived successfully.');
+    } catch (err) {
+      alert('Failed to archive event.');
+    }
+  };
+
   return (
     <div className="bg-[#1a1629] bg-opacity-95 rounded-xl shadow-xl p-6 border border-[#271E37] mb-4 transform hover:scale-[1.02] transition-all duration-300 hover:shadow-2xl hover:shadow-purple-900/20">
       <div className="flex justify-between items-start mb-4">
@@ -486,6 +502,15 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate, 
             <span className="px-3 py-1 text-xs font-medium bg-gray-700/50 text-gray-300 rounded-full border border-gray-600">
               Past Event
             </span>
+          )}
+          {showArchiveButton && (
+            <button
+              onClick={handleArchiveEvent}
+              className="px-3 py-1 text-xs font-medium rounded bg-red-600 text-white ml-2 hover:bg-red-700 transition-colors"
+              title="Archive Event"
+            >
+              Archive
+            </button>
           )}
         </div>
       </div>
@@ -814,7 +839,19 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate, 
               )}
               
               {/* Edit button for Trips - only for events_office */}
-              {isEventsOffice && event.eventType === 'trip' && (
+              {/* Archive button for Events Office, past events, not archived */}
+              {showArchiveButton && (
+                <button
+                  onClick={handleArchiveEvent}
+                  className="text-red-400 hover:text-red-300 hover:bg-red-900 hover:bg-opacity-30 transition-colors p-1 rounded-lg border border-red-800 border-opacity-30"
+                  title="Archive Event"
+                >
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 12H4" />
+                  </svg>
+                  Archive
+                </button>
+              )}
                 <button
                   onClick={handleEditTrip}
                   className="text-blue-400 hover:text-blue-300 hover:bg-blue-900 hover:bg-opacity-30 transition-colors p-1 rounded-lg border border-blue-800 border-opacity-30"
@@ -824,7 +861,7 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate, 
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
                   </svg>
                 </button>
-              )}
+              
               
               {/* Edit button for Bazaars - only for events_office */}
               {isEventsOffice && event.eventType === 'bazaar' && (

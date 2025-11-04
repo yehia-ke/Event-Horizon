@@ -25,6 +25,7 @@ import {
 } from '../controllers/EventController.js';
 import { getEventComments, addCommentToEvent, deleteEventComment } from '../controllers/EventController.js';
 import { isEventsOffice } from '../middleware/isEventsOffice.js';
+import { archiveEvent } from '../controllers/EventController.js';
 
 const router = express.Router();
 
@@ -60,5 +61,8 @@ router.put('/workshops/:workshopId', authenticateToken, updateWorkshopEvent);
 
 // Delete event route (admin or events office)
 router.delete('/:eventId', authenticateToken, requireAdminOrEventsOffice, deleteEvent);
+
+// Archive event route (Events Office only)
+router.patch('/:id/archive', authenticateToken, requireEventsOffice, archiveEvent);
 
 export default router;

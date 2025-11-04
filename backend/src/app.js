@@ -14,6 +14,7 @@ import eventRoutes from './routes/eventRoutes.js';
 import bazaarRoutes from './routes/bazaarRoutes.js';
 import vendorRoutes from './routes/vendorRoutes.js';
 import favoriteRoutes from './routes/favoriteRoutes.js';
+// ...existing code...
 
 const app = express();
 
@@ -32,6 +33,8 @@ app.use('/api/signup-requests', signupRequestRoutes);
 app.use('/api/vendor-applications', vendorApplicationRoutes);
 app.use('/api/debug', debugRoutes);
 app.use('/api/conferences', conferenceRoutes);
+
+// ...existing code...
 app.use('/api/favorites', favoriteRoutes);
 
 app.use('/api/bazaars', bazaarRoutes);
