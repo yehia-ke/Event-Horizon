@@ -13,6 +13,15 @@ const eventSchema = new mongoose.Schema(
     registrationDeadline: { type: Date, required: true },
     status: { type: String, enum: ['pending', 'approved', 'rejected', 'published'], default: 'pending' },
     editRequested: { type: Boolean, default: false }
+    ,
+    // Comments and ratings: array of subdocuments stored on the event
+    comments: [{
+      userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+      rating: { type: Number, min: 1, max: 5 },
+      text: { type: String },
+      createdAt: { type: Date, default: Date.now },
+      updatedAt: { type: Date }
+    }]
   },
   { 
     timestamps: true,

@@ -21,9 +21,18 @@ export default function Events() {
   const [events, setEvents] = useState<Event[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [dateError, setDateError] = useState<string | null>(null)
   const [search, setSearch] = useState('')
+  const [professorFilter, setProfessorFilter] = useState('')
+  const [filterEventType, setFilterEventType] = useState<'' | 'workshop' | 'trip' | 'bazaar' | 'booth' | 'conference'>('')
+  const [locationFilter, setLocationFilter] = useState('')
+  const [startDateFilter, setStartDateFilter] = useState('') // YYYY-MM-DD
+  const [endDateFilter, setEndDateFilter] = useState('') // YYYY-MM-DD
+  const [sortBy, setSortBy] = useState<'date:asc' | 'date:desc' | ''>('')
+  const [showUpcomingOnly, setShowUpcomingOnly] = useState(false)
   const [showOnlyMine, setShowOnlyMine] = useState(false)
   const [refreshTrigger, setRefreshTrigger] = useState(0)
+  const useServerFilters = search.trim().length > 0 || professorFilter.trim().length > 0 || filterEventType !== '' || locationFilter.trim().length > 0 || startDateFilter !== '' || endDateFilter !== '' || sortBy !== ''
 
   // Get current user info from JWT
   function getCurrentUserInfo() {
@@ -60,10 +69,10 @@ export default function Events() {
   const dashboardPath = getDashboardPath(currentUserType)
 
   // Fetch events from MongoDB
-  const fetchEventsFromDB = async () => {
+  const fetchEventsFromDB = async (opts?: { q?: string; professorName?: string; eventType?: 'workshop' | 'trip' | 'bazaar' | 'booth' | 'conference'; location?: string; startDate?: string; endDate?: string; sortBy?: 'date:asc' | 'date:desc' }) => {
     try {
       setLoading(true)
-      const fetchedEvents = await getAllEvents()
+      const fetchedEvents = await getAllEvents(opts)
       // Sort events by start time, upcoming first
       fetchedEvents.sort((a, b) => new Date(a.startTime).getTime() - new Date(b.startTime).getTime())
       setEvents(fetchedEvents)
@@ -77,8 +86,56 @@ export default function Events() {
   }
 
   useEffect(() => {
-    fetchEventsFromDB()
+    // Validate date range before fetching
+    if (startDateFilter && endDateFilter) {
+      const s = new Date(startDateFilter)
+      const e = new Date(endDateFilter)
+      if (e < s) {
+        setDateError('End date must be the same as or after the start date')
+        return
+      }
+    }
+    setDateError(null)
+
+    fetchEventsFromDB(useServerFilters ? {
+      q: search.trim() || undefined,
+      professorName: professorFilter.trim() || undefined,
+      eventType: (filterEventType || undefined) as any,
+      location: locationFilter.trim() || undefined,
+      startDate: startDateFilter || undefined,
+      endDate: endDateFilter || undefined,
+      sortBy: sortBy || undefined
+    } : undefined)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [refreshTrigger])
+
+  // Debounced re-fetch when search changes
+  useEffect(() => {
+    const t = setTimeout(() => {
+      // Validate date range before fetching
+      if (startDateFilter && endDateFilter) {
+        const s = new Date(startDateFilter)
+        const e = new Date(endDateFilter)
+        if (e < s) {
+          setDateError('End date must be the same as or after the start date')
+          return
+        }
+      }
+      setDateError(null)
+
+      fetchEventsFromDB(useServerFilters ? {
+        q: search.trim() || undefined,
+        professorName: professorFilter.trim() || undefined,
+        eventType: (filterEventType || undefined) as any,
+        location: locationFilter.trim() || undefined,
+        startDate: startDateFilter || undefined,
+        endDate: endDateFilter || undefined,
+        sortBy: sortBy || undefined
+      } : undefined)
+    }, 300)
+    return () => clearTimeout(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [search, professorFilter, filterEventType, locationFilter, startDateFilter, endDateFilter, sortBy])
 
   function getCurrentUserId() {
     const token = localStorage.getItem('token')
@@ -152,8 +209,14 @@ export default function Events() {
       organizerName = getDisplayName(event.ownerId).toLowerCase()
     }
     const q = search.toLowerCase()
-    const matchesSearch = eventName.includes(q) || eventType.includes(q) || organizerName.includes(q)
+    // If server already filtered by q/eventType, don't re-filter by text here to avoid hiding server matches
+    const matchesSearch = useServerFilters ? true : (eventName.includes(q) || eventType.includes(q) || organizerName.includes(q))
     if (!matchesSearch) return false
+
+    // When searching/filtering, optionally show only upcoming
+    if (useServerFilters && showUpcomingOnly) {
+      if (new Date(event.startTime) <= new Date()) return false
+    }
     
     // Check if user is owner or participant of this workshop (for professors)
     const ownerIdString = typeof event.ownerId === 'string' 
@@ -258,12 +321,95 @@ export default function Events() {
             className="w-full sm:w-96 px-4 py-2 rounded-lg bg-[#1a1629] border border-[#271E37] text-gray-200 focus:outline-none focus:ring-2 focus:ring-[#a78bfa] transition-all"
           />
 
+          {/* Professor filter */}
+          <input
+            type="text"
+            value={professorFilter}
+            onChange={e => setProfessorFilter(e.target.value)}
+            placeholder="Professor name (workshops & conferences)"
+            className="w-full sm:w-80 px-4 py-2 rounded-lg bg-[#1a1629] border border-[#271E37] text-gray-200 focus:outline-none focus:ring-2 focus:ring-[#a78bfa] transition-all"
+          />
+
+          {/* Location filter */}
+          <input
+            type="text"
+            value={locationFilter}
+            onChange={e => setLocationFilter(e.target.value)}
+            placeholder="Location"
+            className="w-full sm:w-64 px-4 py-2 rounded-lg bg-[#1a1629] border border-[#271E37] text-gray-200 focus:outline-none focus:ring-2 focus:ring-[#a78bfa] transition-all"
+          />
+
+          {/* Start / End Date filters */}
+          <input
+            type="date"
+            value={startDateFilter}
+            onChange={e => setStartDateFilter(e.target.value)}
+            className="px-3 py-2 rounded-lg bg-[#1a1629] border border-[#271E37] text-gray-200 focus:outline-none focus:ring-2 focus:ring-[#a78bfa]"
+            title="Start date"
+          />
+          <input
+            type="date"
+            value={endDateFilter}
+            onChange={e => setEndDateFilter(e.target.value)}
+            className="px-3 py-2 rounded-lg bg-[#1a1629] border border-[#271E37] text-gray-200 focus:outline-none focus:ring-2 focus:ring-[#a78bfa]"
+            title="End date"
+          />
+
+          {/* Date validation message */}
+          {dateError && (
+            <div className="w-full sm:w-auto text-sm text-red-400 mt-2">{dateError}</div>
+          )}
+
+          {/* Sort by date */}
+          <select
+            value={sortBy}
+            onChange={e => setSortBy(e.target.value as any)}
+            className="px-3 py-2 rounded-lg bg-[#1a1629] border border-[#271E37] text-gray-200 focus:outline-none focus:ring-2 focus:ring-[#a78bfa]"
+          >
+            <option value="">Default sort</option>
+            <option value="date:asc">Date ↑ (earliest first)</option>
+            <option value="date:desc">Date ↓ (latest first)</option>
+          </select>
+
+          {/* Event type filter */}
+          <select
+            value={filterEventType}
+            onChange={e => setFilterEventType(e.target.value as any)}
+            className="px-4 py-2 rounded-lg bg-[#1a1629] border border-[#271E37] text-gray-200 focus:outline-none focus:ring-2 focus:ring-[#a78bfa]"
+          >
+            <option value="">All types</option>
+            <option value="workshop">Workshop</option>
+            <option value="trip">Trip</option>
+            <option value="bazaar">Bazaar</option>
+            <option value="booth">Booth</option>
+            <option value="conference">Conference</option>
+          </select>
+
+          {/* Show upcoming only toggle (when searching/filtering) */}
+          {useServerFilters && (
+            <button
+              onClick={() => setShowUpcomingOnly(v => !v)}
+              className={`px-4 py-2 rounded-lg font-medium transition-all duration-200 border ${showUpcomingOnly ? 'bg-[#a78bfa] text-white border-[#a78bfa]' : 'bg-[#1a1629] text-[#a78bfa] border-[#a78bfa]'}`}
+            >
+              {showUpcomingOnly ? 'Showing Upcoming Only' : 'Show Upcoming Only'}
+            </button>
+          )}
+
           {!(currentUserType === 'events_office' || currentUserType === 'eventsoffice' || currentUserType === 'admin') && (
             <button
               onClick={() => setShowOnlyMine(v => !v)}
               className={`px-4 py-2 rounded-lg font-medium transition-all duration-200 border border-[#a78bfa] ${showOnlyMine ? 'bg-[#a78bfa] text-white' : 'bg-[#1a1629] text-[#a78bfa]'}`}
             >
               {showOnlyMine ? 'Show All Events' : 'Show Only My Registered Events'}
+            </button>
+          )}
+
+          {(search.trim() || professorFilter.trim() || filterEventType || locationFilter.trim() || startDateFilter || endDateFilter || sortBy) && (
+            <button
+              onClick={() => { setSearch(''); setProfessorFilter(''); setFilterEventType(''); setLocationFilter(''); setStartDateFilter(''); setEndDateFilter(''); setSortBy(''); setDateError(null); setShowUpcomingOnly(false); setRefreshTrigger(prev => prev + 1) }}
+              className="px-4 py-2 rounded-lg font-medium bg-[#332447] text-white hover:bg-[#3f2a57] transition-all border border-[#4a3466]"
+            >
+              Clear
             </button>
           )}
           
@@ -293,6 +439,46 @@ export default function Events() {
           </div>
         ) : (
           <>
+            {useServerFilters ? (
+              <section className="mb-12">
+                <div className="flex items-center gap-3 mb-6">
+                  <div className="h-8 w-1 bg-blue-500 rounded-full"></div>
+                  <h2 className="text-2xl font-semibold text-[#a78bfa]">
+                    Search Results
+                  </h2>
+                  {(startDateFilter || endDateFilter) && (
+                    <span className="ml-3 text-sm text-gray-300">
+                      Date: {startDateFilter || 'any'} 17 {endDateFilter || 'any'}
+                    </span>
+                  )}
+                  <span className="px-2.5 py-1 bg-blue-500/20 text-blue-300 rounded-full text-sm">
+                    {filteredEvents.length}
+                  </span>
+                </div>
+                {filteredEvents.length === 0 ? (
+                  <div className="bg-[#1a1629] bg-opacity-95 rounded-xl p-8 text-center border border-[#271E37]">
+                    <svg className="w-12 h-12 text-gray-500 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    <p className="text-gray-400 text-lg">No events match your search.</p>
+                    <p className="text-gray-500 mt-2">Try a different keyword or clear filters.</p>
+                  </div>
+                ) : (
+                  <div className="space-y-6">
+                    {filteredEvents.map(event => (
+                      <EventCard 
+                        key={event._id} 
+                        event={event} 
+                        onParticipantsUpdate={updateEventParticipants}
+                        onEventUpdate={refreshEvents}
+                        onFavoriteToggle={refreshEvents}
+                      />
+                    ))}
+                  </div>
+                )}
+              </section>
+            ) : (
+            <>
             {/* My Created Workshops Section - Only for professors */}
             {currentUserType === 'professor' && myCreatedWorkshops.length > 0 && (
               <section className="mb-12">
@@ -322,6 +508,7 @@ export default function Events() {
                           event={event} 
                           onParticipantsUpdate={updateEventParticipants}
                           onEventUpdate={refreshEvents}
+                          onFavoriteToggle={refreshEvents}
                         />
                       ))}
                     </div>
@@ -344,6 +531,7 @@ export default function Events() {
                           event={event} 
                           onParticipantsUpdate={updateEventParticipants}
                           onEventUpdate={refreshEvents}
+                          onFavoriteToggle={refreshEvents}
                         />
                       ))}
                     </div>
@@ -378,6 +566,7 @@ export default function Events() {
                       event={event} 
                       onParticipantsUpdate={updateEventParticipants}
                       onEventUpdate={refreshEvents}
+                      onFavoriteToggle={refreshEvents}
                     />
                   ))}
                 </div>
@@ -410,11 +599,14 @@ export default function Events() {
                       event={event} 
                       onParticipantsUpdate={updateEventParticipants}
                       onEventUpdate={refreshEvents}
+                      onFavoriteToggle={refreshEvents}
                     />
                   ))}
                 </div>
               )}
             </section>
+            </>
+            )}
           </>
         )}
       </div>

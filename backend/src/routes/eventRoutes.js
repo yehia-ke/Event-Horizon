@@ -23,6 +23,7 @@ import {
   editTrip,
   updateWorkshopEvent
 } from '../controllers/EventController.js';
+import { getEventComments, addCommentToEvent, deleteEventComment } from '../controllers/EventController.js';
 import { isEventsOffice } from '../middleware/isEventsOffice.js';
 
 const router = express.Router();
@@ -33,6 +34,11 @@ router.get('/my-registrations', authenticateToken, getMyEventRegistrations);
 router.get('/my-registered-events', authenticateToken, getMyRegisteredEvents);
 router.get('/debug-state', authenticateToken, debugUserEventState);
 router.get('/', getAllEvents);
+
+// Comments & ratings
+router.get('/:eventId/comments', getEventComments);
+router.post('/:eventId/comments', authenticateToken, addCommentToEvent);
+router.delete('/:eventId/comments/:commentId', authenticateToken, deleteEventComment);
 
 /* ----------------------------- EVENT CREATION ----------------------------- */
 // Create event - Professors can only create workshops, Events Office can create all event types

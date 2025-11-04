@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
-import { login } from '../../api/auth'
-import { api } from '../../api/client'
+import { login as apiLogin } from '../../api/auth'
 import './App.css'
 
 function Login() {
@@ -28,51 +27,12 @@ function Login() {
     e.preventDefault()
     setError(null)
     try {
-      const res: unknown = await login({ email, password })
-      // if login returns a user object with role, use it; otherwise fetch /me using the stored token
-      let role: string | undefined
-      if (res && typeof res === 'object' && 'user' in res) {
-        const u = (res as { user?: unknown }).user
-        if (u && typeof u === 'object' && 'role' in u) role = (u as { role?: unknown }).role as string | undefined
-      }
-      if (!role) {
-        try {
-          const me: unknown = await api('/api/auth/me', { method: 'GET' })
-          if (me && typeof me === 'object' && 'user' in me) {
-            const u = (me as { user?: unknown }).user
-            if (u && typeof u === 'object' && 'role' in u) role = (u as { role?: unknown }).role as string | undefined
-          }
-        } catch {
-          // ignore; we'll just navigate to dashboard for role-based redirect
-        }
-      }
-      
-      // Role-based navigation
-      switch (role) {
-        case 'admin':
-          navigate('/admin')
-          break
-        case 'student':
-          navigate('/student')
-          break
-        case 'staff':
-          navigate('/staff')
-          break
-        case 'professor':
-          navigate('/professor')
-          break
-        case 'ta':
-          navigate('/ta')
-          break
-        case 'events_office':
-          navigate('/events-office')
-          break
-        case 'vendor':
-          navigate('/vendor')
-          break
-        default:
-          navigate('/dashboard') // This will redirect based on role
-          break
+      const res = await apiLogin({ email, password })
+      if (res && res.token) {
+        localStorage.setItem('token', res.token)
+        navigate('/dashboard')
+      } else {
+        throw new Error('Login failed: No token received')
       }
     } catch (err: unknown) {
       const msg = err && typeof err === 'object' && 'message' in err ? (err as { message?: unknown }).message : String(err)
