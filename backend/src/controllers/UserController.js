@@ -1,3 +1,14 @@
+// Get user by ID
+export async function getUserById(req, res, next) {
+  try {
+    const { userId } = req.params;
+    const user = await User.findById(userId).lean();
+    if (!user) return res.status(404).json({ message: 'User not found' });
+    res.json(user);
+  } catch (err) {
+    next(err);
+  }
+}
 import Joi from 'joi';
 import bcrypt from 'bcryptjs';
 import { User, Admin, EventsOffice } from '../models/User.js';
@@ -166,6 +177,62 @@ export async function toggleUserStatus(req, res, next) {
       message: `User status changed to ${newStatus}`,
       user: userObject
     });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// Get all professors for workshop selection
+export async function getAllProfessors(req, res, next) {
+  try {
+    const professors = await User.find({ role: 'professor' })
+      .select('_id firstName lastName email')
+      .lean();
+    
+    const professorsWithFullName = professors.map(prof => ({
+      ...prof,
+      fullName: `${prof.firstName} ${prof.lastName}`
+    }));
+    
+    res.json({ professors: professorsWithFullName });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// Get all workshops for a professor (created + participating)
+export async function getProfessorWorkshops(req, res, next) {
+  try {
+    const { professorId } = req.params;
+    
+    const professor = await User.findById(professorId)
+      .populate('participatingWorkshops')
+      .lean();
+    
+    if (!professor || professor.role !== 'professor') {
+      return res.status(404).json({ message: 'Professor not found' });
+    }
+    
+    // Get workshops created by the professor
+    const { Event } = await import('../models/Event.js');
+    const createdWorkshops = await Event.find({ 
+      eventType: 'workshop', 
+      ownerId: professorId 
+    }).lean();
+    
+    // Combine created and participating workshops, remove duplicates
+    const allWorkshops = [...createdWorkshops];
+    const createdIds = new Set(createdWorkshops.map(w => w._id.toString()));
+    
+    if (professor.participatingWorkshops) {
+      professor.participatingWorkshops.forEach(workshop => {
+        if (!createdIds.has(workshop._id.toString())) {
+          allWorkshops.push(workshop);
+        }
+      });
+    }
+    
+    res.json({ workshops: allWorkshops });
   } catch (err) {
     next(err);
   }

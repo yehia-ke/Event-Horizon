@@ -6,6 +6,11 @@ yarn-debug.log*
 yarn-error.log*
 lerna-debug.log*
 
+# GitHub settings and copilot instructions
+.github/
+.github/copilot-instructions.md
+copilot-instructions.md
+
 # Diagnostic reports
 report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
 
@@ -251,3 +256,10 @@ prisma/*.sqlite
 
 # Ignore Husky hooks
 .husky/_/
+
+# Event-Horizon specific
+# Documentation files (optional - uncomment if you don't want to track these)
+# CONFERENCE_REGISTRATION_UPDATE.md
+# CONFERENCES_AUTHORIZATION.md
+# CONFERENCES_FEATURE.md
+# EVENT_REGISTRATION_FIX.md
