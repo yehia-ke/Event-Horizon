@@ -175,6 +175,39 @@ export async function getEventRegistrations(req, res) {
   }
 }
 
+// Report: total attendees for an event (registrations, participants, and unique attendees)
+export async function getEventAttendeesCount(req, res) {
+  try {
+    const { eventId } = req.params;
+
+    // Find the event
+    const event = await Event.findById(eventId).lean();
+    if (!event) return res.status(404).json({ message: 'Event not found' });
+
+    // Count registration records that match the event by name and type
+    const registrations = await EventRegistration.find({ eventName: event.eventName, eventType: event.eventType }).select('user');
+
+    // Collect user IDs from registrations and event participants
+    const registrationUserIds = registrations.map(r => (r.user ? r.user.toString() : null)).filter(Boolean);
+    const participantIds = (event.participants || []).map(p => p.toString());
+
+    // Compute unique attendees (union of both sets)
+    const uniqueSet = new Set([...registrationUserIds, ...participantIds]);
+
+    res.json({
+      eventId: event._id,
+      eventName: event.eventName,
+      eventType: event.eventType,
+      registrationCount: registrations.length,
+      participantsCount: participantIds.length,
+      uniqueAttendees: uniqueSet.size
+    });
+  } catch (error) {
+    console.error('Error fetching attendees count:', error);
+    res.status(500).json({ message: 'Server error', error: error.message });
+  }
+}
+
 // Delete a specific registration (Admin only)
 export async function deleteRegistration(req, res) {
   try {

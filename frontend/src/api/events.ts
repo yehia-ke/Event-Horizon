@@ -171,3 +171,12 @@ export async function registerForEvent(registrationData: {
 export async function getUserRegistrations() {
   return api('/api/events/my-registrations', { method: 'GET' })
 }
+
+export async function getEventAttendeesCount(eventId: string) {
+  try {
+    return api<{ eventId: string; eventName: string; eventType: string; registrationCount: number; participantsCount: number; uniqueAttendees: number }>(`/api/events/${eventId}/attendees-count`, { method: 'GET' })
+  } catch (error) {
+    console.error('Error fetching attendees count:', error)
+    throw error
+  }
+}

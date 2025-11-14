@@ -4,6 +4,7 @@ import {
   getMyEventRegistrations,
   getMyRegisteredEvents,
   getAllRegistrations,
+  getEventAttendeesCount,
   getEventRegistrations,
   deleteRegistration,
   debugUserEventState
@@ -51,6 +52,9 @@ router.post('/:eventId/unrequest-edit', authenticateToken, requireEventsOffice, 
 // Edit routes - specific routes first
 router.put('/trips/:id', authenticateToken, isEventsOffice, editTrip);
 router.put('/workshops/:workshopId', authenticateToken, updateWorkshopEvent);
+
+// Report: attendees count for an event (admin or events office)
+router.get('/:eventId/attendees-count', authenticateToken, requireAdminOrEventsOffice, getEventAttendeesCount);
 
 // Delete event route (admin or events office)
 router.delete('/:eventId', authenticateToken, requireAdminOrEventsOffice, deleteEvent);
