@@ -4,6 +4,7 @@ import { ManageTrips } from '../../components/ManageTrips/ManageTrips';
 import { useState, useEffect } from 'react';
 import { getAllEvents, type Trip, type Event } from '../../api/events';
 import { Link } from 'react-router-dom'; // Import Link for navigation
+import NotificationCenter from '../../components/NotificationCenter/NotificationCenter';
 
 export default function EventsOfficeHome() {
   const navigate = useNavigate();
@@ -40,7 +41,8 @@ export default function EventsOfficeHome() {
           <h1 className="text-3xl font-bold text-[#a78bfa]">
             Events Office Dashboard
           </h1>
-          <div className="flex gap-4">
+          <div className="flex gap-4 items-center">
+            <NotificationCenter />
             <button
               onClick={() => navigate('/events')}
               className="bg-[#7c3aed] hover:bg-[#6d28d9] text-white px-4 py-2 rounded-lg transition-colors duration-200 font-medium"

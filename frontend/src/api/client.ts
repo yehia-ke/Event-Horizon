@@ -9,7 +9,13 @@ export async function api<T = unknown>(path: string, options: ReqOptions = {}): 
     'Accept': 'application/json',
   }
 
-  if (!(options && options.headers)) headers['Content-Type'] = 'application/json'
+  // Only set default Content-Type if not already provided
+  const hasContentType = options.headers && Object.keys(options.headers).some(
+    key => key.toLowerCase() === 'content-type'
+  )
+  if (!hasContentType) {
+    headers['Content-Type'] = 'application/json'
+  }
 
   if (token) headers['Authorization'] = `Bearer ${token}`
 

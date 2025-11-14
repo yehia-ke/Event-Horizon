@@ -13,11 +13,7 @@ import conferenceRoutes from './routes/conference.js';
 import eventRoutes from './routes/eventRoutes.js';
 import bazaarRoutes from './routes/bazaarRoutes.js';
 import vendorRoutes from './routes/vendorRoutes.js';
-
-
-
-
-
+import notificationRoutes from './routes/notifications.js';
 
 const app = express();
 
@@ -40,6 +36,7 @@ app.use('/api/conferences', conferenceRoutes);
 app.use('/api/bazaars', bazaarRoutes);
 app.use("/api/vendors", vendorRoutes);
 app.use("/api/vendorapplications", vendorApplicationRoutes);
+app.use('/api/notifications', notificationRoutes);
 
 // Not found
 app.use((req, res, next) => {

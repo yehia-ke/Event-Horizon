@@ -39,6 +39,11 @@ router.get('/', getAllEvents);
 // Create event - Professors can only create workshops, Events Office can create all event types
 router.post('/', authenticateToken, requireProfessorOrEventsOffice, createEvent);
 
+/* ----------------------------- SPECIFIC ROUTES (must come before generic :eventId routes) ----------------------------- */
+// Edit routes - specific routes first
+router.put('/trips/:id', authenticateToken, isEventsOffice, editTrip);
+router.put('/workshops/:workshopId', authenticateToken, updateWorkshopEvent);
+
 /* ----------------------------- EVENTS OFFICE ROUTES ----------------------------- */
 // Workshop management routes
 router.post('/:eventId/approve', authenticateToken, requireEventsOffice, approveWorkshop);
@@ -48,10 +53,6 @@ router.post('/:eventId/make-pending', authenticateToken, requireEventsOffice, ma
 router.post('/:eventId/unpublish', authenticateToken, requireEventsOffice, unpublishWorkshop);
 router.post('/:eventId/request-edit', authenticateToken, requireEventsOffice, requestWorkshopEdit);
 router.post('/:eventId/unrequest-edit', authenticateToken, requireEventsOffice, unrequestWorkshopEdit);
-
-// Edit routes - specific routes first
-router.put('/trips/:id', authenticateToken, isEventsOffice, editTrip);
-router.put('/workshops/:workshopId', authenticateToken, updateWorkshopEvent);
 
 // Report: attendees count for an event (admin or events office)
 router.get('/:eventId/attendees-count', authenticateToken, requireAdminOrEventsOffice, getEventAttendeesCount);

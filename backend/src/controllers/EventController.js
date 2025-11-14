@@ -873,12 +873,34 @@ export async function editTrip(req, res, next) {
 
     // Requirement 34 - Prevent editing if the trip has already started
     const now = new Date();
+    
+    // Use the NEW startTime if provided, otherwise use the existing one
+    const startTimeToCheck = req.body.startTime ? new Date(req.body.startTime) : new Date(trip.startTime);
+    const deadlineToCheck = req.body.registrationDeadline ? new Date(req.body.registrationDeadline) : new Date(trip.registrationDeadline);
+    
     if (new Date(trip.startTime) <= now) {
       return res.status(400).json({ message: 'Cannot edit a trip that has already started' });
     }
 
     if (new Date(trip.registrationDeadline) <= now) {
       return res.status(400).json({ message: 'Cannot edit trip — registration deadline has passed' });
+    }
+    
+    // Validate the new dates if they're being updated
+    if (req.body.startTime || req.body.endTime || req.body.registrationDeadline) {
+      const newStartTime = req.body.startTime ? new Date(req.body.startTime) : new Date(trip.startTime);
+      const newEndTime = req.body.endTime ? new Date(req.body.endTime) : new Date(trip.endTime);
+      const newDeadline = req.body.registrationDeadline ? new Date(req.body.registrationDeadline) : new Date(trip.registrationDeadline);
+      
+      if (newStartTime >= newEndTime) {
+        return res.status(400).json({ message: 'Start time must be before end time' });
+      }
+      if (newDeadline >= newStartTime) {
+        return res.status(400).json({ message: 'Registration deadline must be before start time' });
+      }
+      if (newDeadline <= now) {
+        return res.status(400).json({ message: 'Registration deadline must be in the future' });
+      }
     }
 
     const updatedTrip = await Trip.findByIdAndUpdate(req.params.id, req.body, { new: true });

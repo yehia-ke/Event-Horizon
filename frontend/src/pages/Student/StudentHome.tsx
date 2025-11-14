@@ -1,5 +1,6 @@
 import { useNavigate } from 'react-router-dom'
 import { logout } from '../../api/auth'
+import NotificationCenter from '../../components/NotificationCenter/NotificationCenter'
 
 export default function StudentHome() {
   const navigate = useNavigate()
@@ -15,7 +16,8 @@ export default function StudentHome() {
       <div className="max-w-7xl mx-auto">
         <div className="flex justify-between items-center mb-8">
           <h1 className="text-3xl font-bold text-[#a78bfa]">Student Dashboard</h1>
-          <div className="flex gap-3">
+          <div className="flex gap-3 items-center">
+            <NotificationCenter />
             <button
               onClick={() => navigate('/events')}
               className="bg-[#7c3aed] hover:bg-[#6d28d9] text-white px-4 py-2 rounded-lg transition-colors duration-200 font-medium"
