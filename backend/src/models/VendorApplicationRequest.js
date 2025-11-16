@@ -9,7 +9,7 @@ const vendorApplicationRequestSchema = new mongoose.Schema(
     },
     vendorId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: false },
     eventType: { type: String, enum: ['bazaar', 'booth'], required: true },
-    status: { type: String, enum: ['pending', 'accepted', 'rejected'], default: 'pending' },
+  status: { type: String, enum: ['pending', 'accepted', 'rejected', 'cancelled'], default: 'pending' },
     
     // Bazaar-specific fields
     boothSize: { 
@@ -52,7 +52,13 @@ const vendorApplicationRequestSchema = new mongoose.Schema(
     attendees: {
       type: [{
         name: { type: String, required: true },
-        email: { type: String, required: true }
+        email: { type: String, required: true },
+        idDocument: { 
+          filename: { type: String },
+          originalName: { type: String },
+          path: { type: String },
+          uploadedAt: { type: Date }
+        }
       }],
       validate: {
         validator: function(attendees) {
@@ -66,7 +72,18 @@ const vendorApplicationRequestSchema = new mongoose.Schema(
     // Admin response fields
     responseMessage: { type: String }, // Optional response from events office/admin
     reviewedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' }, // Who reviewed the request
-    reviewedAt: { type: Date }
+    reviewedAt: { type: Date },
+
+    // Payment fields
+    feeAmount: { type: Number }, // Calculated fee for participation (in your currency units)
+    paymentDeadline: { type: Date }, // 3 days after acceptance
+    paymentStatus: { type: String, enum: ['none', 'pending', 'paid', 'overdue'], default: 'none' },
+    paymentReceipt: {
+      amount: { type: Number },
+      method: { type: String },
+      transactionId: { type: String },
+      paidAt: { type: Date }
+    }
   },
   { 
     timestamps: true 
