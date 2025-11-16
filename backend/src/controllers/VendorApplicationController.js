@@ -1,5 +1,7 @@
 import { VendorApplicationRequest } from '../models/VendorApplicationRequest.js';
 import { Event } from '../models/Event.js';
+import { sendStatusEmail } from '../utils/mailer.js';
+import { sendReceiptEmail, sendQrCodesEmail } from '../utils/mailer.js';
 
 // Create a new vendor participation request (for vendors - no auth required)
 export async function createVendorRequest(req, res, next) {
@@ -125,6 +127,20 @@ export async function updateVendorRequestStatus(req, res, next) {
         .populate('vendorId', 'email vendorName companyName')
         .populate('reviewedBy', 'email role adminName');
 
+      // Send notification email to vendor
+      try {
+        const vendorEmail = populatedRequest.vendorId?.email || populatedRequest.contactEmail;
+        if (vendorEmail) {
+          const subj = `Your vendor application has been rejected`;
+          const body = `Hello ${populatedRequest.contactPerson || ''},\n\nYour application for ${populatedRequest.eventId?.eventName || 'the event'} has been rejected.\n\nResponse: ${populatedRequest.responseMessage || 'No message provided.'}\n\nIf you have questions, please contact the events office.`;
+          await sendStatusEmail(vendorEmail, subj, body);
+        } else {
+          console.log('[vendor-notify] no vendor email to notify for rejected request', populatedRequest._id);
+        }
+      } catch (err) {
+        console.error('[vendor-notify] failed to send rejection email:', err);
+      }
+
       return res.json({ 
         message: 'Vendor participation request rejected',
         request: populatedRequest
@@ -140,6 +156,28 @@ export async function updateVendorRequestStatus(req, res, next) {
         return res.status(404).json({ message: 'Event not found for this request' });
       }
 
+      // Calculate participation fee and set payment deadline (3 days from now)
+      try {
+        // Basic fee calculation rules:
+        // - booth: based on duration (weeks) and location/size -> simple example: base 100 per week * size multiplier
+        // - bazaar: based on booth size and event-specific pricing -> simple example: 200 for 2x2, 350 for 4x4
+        let fee = 0;
+        if (event.eventType === 'booth') {
+          const weeks = request.durationWeeks || 1;
+          const size = request.requestedSize || '2x2';
+          const sizeMultiplier = size === '4x4' ? 2 : 1;
+          fee = 100 * weeks * sizeMultiplier; // example pricing
+        } else if (event.eventType === 'bazaar') {
+          const size = request.boothSize || '2x2';
+          fee = size === '4x4' ? 350 : 200; // example bazaar pricing
+        }
+
+        request.feeAmount = fee;
+        request.paymentDeadline = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000); // 3 days
+        request.paymentStatus = 'pending';
+      } catch (e) {
+        console.error('[payment] fee calculation failed:', e);
+      }
       // Add vendor to appropriate event type
       if (event.eventType === 'bazaar') {
         // For bazaar, add to companies array with booth size
@@ -191,6 +229,28 @@ export async function updateVendorRequestStatus(req, res, next) {
       'accepted': 'Vendor participation request approved and vendor added to event successfully', 
       'rejected': 'Vendor participation request rejected and deleted'
     };
+
+    // Send notification email for accepted/pending
+    try {
+      const vendorEmail = populatedRequest.vendorId?.email || populatedRequest.contactEmail;
+      if (vendorEmail && (status === 'accepted' || status === 'pending')) {
+        if (status === 'accepted') {
+          // Ensure paymentDeadline is an actual date string in the populated request
+          const deadline = populatedRequest.paymentDeadline ? new Date(populatedRequest.paymentDeadline) : null;
+          const subj = `Your vendor application has been accepted, payment due`;
+          const body = `Hello ${populatedRequest.contactPerson || ''},\n\nCongratulations; your application for ${populatedRequest.eventId?.eventName || 'the event'} has been accepted.\n\nParticipation fee: ${populatedRequest.feeAmount || 'TBD'}\nPayment deadline: ${deadline ? deadline.toUTCString() : new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toUTCString()}\n\nPlease pay the fee within 3 days to confirm your participation. You will receive QR codes for your attendees after payment is completed.\n\nRegards,\nEvents Office`;
+          await sendStatusEmail(vendorEmail, subj, body);
+        } else {
+          const subj = `Your vendor application status updated`;
+          const body = `Hello ${populatedRequest.contactPerson || ''},\n\nYour application for ${populatedRequest.eventId?.eventName || 'the event'} has been set to '${status}'.\n\nResponse: ${populatedRequest.responseMessage || 'No message provided.'}\n\nRegards,\nEvents Office`;
+          await sendStatusEmail(vendorEmail, subj, body);
+        }
+      } else if (!vendorEmail) {
+        console.log('[vendor-notify] no vendor email to notify for request', populatedRequest._id);
+      }
+    } catch (err) {
+      console.error('[vendor-notify] failed to send status email:', err);
+    }
 
     res.json({ 
       message: statusMessages[status], 
