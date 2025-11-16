@@ -37,6 +37,64 @@ export async function getUnreadCount(req, res) {
   }
 }
 
+// Get vendor request notifications (for Admin and Events Office)
+export async function getVendorRequestNotifications(req, res) {
+  try {
+    const userId = req.user.id;
+    const userRole = req.user.role;
+
+    // Only allow admin and events_office to access this endpoint
+    if (!['admin', 'events_office'].includes(userRole)) {
+      return res.status(403).json({ message: 'Access denied. Only Admin and Events Office can view vendor request notifications.' });
+    }
+
+    const { isRead } = req.query;
+
+    const filter = { 
+      user: userId,
+      type: { $in: ['vendor_request_pending', 'vendor_request_approved', 'vendor_request_rejected'] }
+    };
+    
+    if (isRead !== undefined) {
+      filter.isRead = isRead === 'true';
+    }
+
+    const notifications = await Notification.find(filter)
+      .populate('vendorRequest')
+      .sort({ createdAt: -1 })
+      .limit(50);
+
+    res.json({ notifications });
+  } catch (error) {
+    console.error('Error fetching vendor request notifications:', error);
+    res.status(500).json({ message: 'Server error', error: error.message });
+  }
+}
+
+// Get unread vendor request notification count (for Admin and Events Office)
+export async function getUnreadVendorRequestCount(req, res) {
+  try {
+    const userId = req.user.id;
+    const userRole = req.user.role;
+
+    // Only allow admin and events_office to access this endpoint
+    if (!['admin', 'events_office'].includes(userRole)) {
+      return res.status(403).json({ message: 'Access denied.' });
+    }
+
+    const count = await Notification.countDocuments({ 
+      user: userId, 
+      isRead: false,
+      type: { $in: ['vendor_request_pending', 'vendor_request_approved', 'vendor_request_rejected'] }
+    });
+
+    res.json({ count });
+  } catch (error) {
+    console.error('Error fetching unread vendor request count:', error);
+    res.status(500).json({ message: 'Server error', error: error.message });
+  }
+}
+
 // Mark notification as read
 export async function markAsRead(req, res) {
   try {

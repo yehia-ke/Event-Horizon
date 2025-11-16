@@ -2,6 +2,13 @@ import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { logout } from "../../api/auth";
 import { getMyVendorApplications } from "../../api/vendorApplications";
+import { 
+  getMyLoyaltyProgram, 
+  applyToLoyaltyProgram, 
+  cancelLoyaltyProgram,
+  getAllActiveLoyaltyPrograms
+} from "../../api/loyaltyProgram";
+import type { LoyaltyProgram } from "../../api/loyaltyProgram";
 import VendorBoothApply  from "../../pages/Vendorapply/VendorBoothApply";
 
 type VendorApplication = {
@@ -39,9 +46,31 @@ export default function VendorHome() {
   const [applicationsLoading, setApplicationsLoading] = useState(false);
   const [eventTypeFilter, setEventTypeFilter] = useState<'all' | 'bazaar' | 'booth'>('all');
   const [statusFilter, setStatusFilter] = useState<'all' | 'pending' | 'accepted' | 'rejected'>('all');
+  
+  // Loyalty Program States
+  const [hasLoyaltyProgram, setHasLoyaltyProgram] = useState(false);
+  const [loyaltyProgram, setLoyaltyProgram] = useState<LoyaltyProgram | null>(null);
+  const [showLoyaltyForm, setShowLoyaltyForm] = useState(false);
+  const [showBrandsBrowser, setShowBrandsBrowser] = useState(false);
+  const [activeBrands, setActiveBrands] = useState<LoyaltyProgram[]>([]);
+  const [loyaltyFormData, setLoyaltyFormData] = useState({
+    discountRate: 10,
+    promoCode: '',
+    termsAndConditions: '',
+    brandLogo: '',
+    brandDescription: '',
+    contactEmail: '',
+    contactPhone: '',
+    website: '',
+    category: 'Other'
+  });
+  const [loyaltyLoading, setLoyaltyLoading] = useState(false);
+  const [loyaltyError, setLoyaltyError] = useState('');
 
   useEffect(() => {
     loadApplications();
+    loadLoyaltyProgram();
+    loadActiveBrands();
   }, []);
 
   async function loadApplications() {
@@ -55,6 +84,82 @@ export default function VendorHome() {
       console.error('Error loading applications:', error);
     } finally {
       setApplicationsLoading(false);
+    }
+  }
+
+  async function loadLoyaltyProgram() {
+    try {
+      const result = await getMyLoyaltyProgram() as { hasProgram: boolean; program: LoyaltyProgram | null };
+      setHasLoyaltyProgram(result.hasProgram);
+      setLoyaltyProgram(result.program);
+      
+      // Pre-fill form with existing data if program exists
+      if (result.program) {
+        setLoyaltyFormData({
+          discountRate: result.program.discountRate,
+          promoCode: result.program.promoCode,
+          termsAndConditions: result.program.termsAndConditions,
+          brandLogo: result.program.brandLogo || '',
+          brandDescription: result.program.brandDescription || '',
+          contactEmail: result.program.contactEmail,
+          contactPhone: result.program.contactPhone || '',
+          website: result.program.website || '',
+          category: result.program.category || 'Other'
+        });
+      }
+    } catch (error) {
+      console.error('Error loading loyalty program:', error);
+    }
+  }
+
+  async function loadActiveBrands() {
+    try {
+      const result = await getAllActiveLoyaltyPrograms();
+      if (Array.isArray(result)) {
+        setActiveBrands(result);
+      }
+    } catch (error) {
+      console.error('Error loading active brands:', error);
+    }
+  }
+
+  async function handleLoyaltySubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setLoyaltyLoading(true);
+    setLoyaltyError('');
+
+    try {
+      await applyToLoyaltyProgram(loyaltyFormData);
+      await loadLoyaltyProgram();
+      setShowLoyaltyForm(false);
+      alert('Successfully applied to GUC Loyalty Program!');
+    } catch (error: unknown) {
+      const errorMessage = error && typeof error === 'object' && 'message' in error 
+        ? String((error as { message: unknown }).message)
+        : 'Failed to apply to loyalty program';
+      setLoyaltyError(errorMessage);
+    } finally {
+      setLoyaltyLoading(false);
+    }
+  }
+
+  async function handleCancelLoyalty() {
+    if (!confirm('Are you sure you want to cancel your participation in the GUC Loyalty Program?')) {
+      return;
+    }
+
+    setLoyaltyLoading(true);
+    try {
+      await cancelLoyaltyProgram();
+      await loadLoyaltyProgram();
+      alert('Successfully cancelled loyalty program participation');
+    } catch (error: unknown) {
+      const errorMessage = error && typeof error === 'object' && 'message' in error 
+        ? String((error as { message: unknown }).message)
+        : 'Failed to cancel loyalty program';
+      alert(errorMessage);
+    } finally {
+      setLoyaltyLoading(false);
     }
   }
 
@@ -115,7 +220,253 @@ export default function VendorHome() {
             >
               🏠 Apply for Booth
             </button>
+
+            <button
+              onClick={() => setShowBrandsBrowser(true)}
+              className="bg-[#f59e0b] hover:bg-[#d97706] text-white px-6 py-3 rounded-lg font-medium transition"
+            >
+              🏆 Browse GUC Loyalty Brands
+            </button>
           </div>
+        </div>
+
+        {/* GUC Loyalty Program Section */}
+        <div className="bg-[#1a1629] bg-opacity-95 rounded-xl shadow-xl p-6 border border-[#271E37] mt-8">
+          <div className="flex justify-between items-center mb-6">
+            <div>
+              <h2 className="text-2xl font-semibold text-[#f59e0b] mb-2">GUC Loyalty Program</h2>
+              <p className="text-gray-400 text-sm">Offer exclusive discounts to GUC students and staff</p>
+            </div>
+            {!hasLoyaltyProgram && !showLoyaltyForm && (
+              <button
+                onClick={() => setShowLoyaltyForm(true)}
+                className="bg-[#f59e0b] hover:bg-[#d97706] text-white px-6 py-3 rounded-lg font-medium transition"
+              >
+                ✨ Apply to Join
+              </button>
+            )}
+          </div>
+
+          {/* Current Loyalty Program Display */}
+          {hasLoyaltyProgram && loyaltyProgram && (
+            <div className="bg-[#2a2440] border border-[#3b2a5e] rounded-lg p-6">
+              <div className="flex justify-between items-start mb-4">
+                <div>
+                  <h3 className="text-xl font-semibold text-white mb-2">{loyaltyProgram.companyName}</h3>
+                  <span className="inline-block bg-green-100 text-green-800 px-3 py-1 rounded-full text-sm font-medium">
+                    ✓ Active
+                  </span>
+                </div>
+                <button
+                  onClick={handleCancelLoyalty}
+                  disabled={loyaltyLoading}
+                  className="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg transition-colors duration-200 disabled:opacity-50"
+                >
+                  Cancel Participation
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+                <div>
+                  <p className="text-gray-400 text-sm mb-1">Discount Rate</p>
+                  <p className="text-white font-semibold text-lg">{loyaltyProgram.discountRate}% OFF</p>
+                </div>
+                <div>
+                  <p className="text-gray-400 text-sm mb-1">Promo Code</p>
+                  <p className="text-[#f59e0b] font-semibold text-lg">{loyaltyProgram.promoCode}</p>
+                </div>
+                <div>
+                  <p className="text-gray-400 text-sm mb-1">Category</p>
+                  <p className="text-white">{loyaltyProgram.category}</p>
+                </div>
+                <div>
+                  <p className="text-gray-400 text-sm mb-1">Contact Email</p>
+                  <p className="text-white">{loyaltyProgram.contactEmail}</p>
+                </div>
+              </div>
+
+              {loyaltyProgram.brandDescription && (
+                <div className="mt-4">
+                  <p className="text-gray-400 text-sm mb-1">Brand Description</p>
+                  <p className="text-white text-sm">{loyaltyProgram.brandDescription}</p>
+                </div>
+              )}
+
+              <div className="mt-4">
+                <p className="text-gray-400 text-sm mb-1">Terms and Conditions</p>
+                <p className="text-white text-sm bg-[#1a1629] p-3 rounded">{loyaltyProgram.termsAndConditions}</p>
+              </div>
+
+              {loyaltyProgram.website && (
+                <div className="mt-4">
+                  <p className="text-gray-400 text-sm mb-1">Website</p>
+                  <a href={loyaltyProgram.website} target="_blank" rel="noopener noreferrer" className="text-[#a78bfa] hover:text-[#8b5cf6]">
+                    {loyaltyProgram.website}
+                  </a>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Loyalty Program Application Form */}
+          {showLoyaltyForm && !hasLoyaltyProgram && (
+            <form onSubmit={handleLoyaltySubmit} className="bg-[#2a2440] border border-[#3b2a5e] rounded-lg p-6">
+              <h3 className="text-lg font-semibold text-white mb-4">Join GUC Loyalty Program</h3>
+              
+              {loyaltyError && (
+                <div className="bg-red-900 bg-opacity-30 border border-red-500 text-red-200 px-4 py-3 rounded mb-4">
+                  {loyaltyError}
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-300 mb-2">
+                    Discount Rate * (1-100%)
+                  </label>
+                  <input
+                    type="number"
+                    min="1"
+                    max="100"
+                    required
+                    value={loyaltyFormData.discountRate}
+                    onChange={(e) => setLoyaltyFormData({...loyaltyFormData, discountRate: parseInt(e.target.value)})}
+                    className="w-full p-3 rounded-lg bg-[#1a1629] border border-[#3b2a5e] text-white focus:border-[#f59e0b] focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-300 mb-2">
+                    Promo Code * (3-20 characters)
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    minLength={3}
+                    maxLength={20}
+                    value={loyaltyFormData.promoCode}
+                    onChange={(e) => setLoyaltyFormData({...loyaltyFormData, promoCode: e.target.value.toUpperCase()})}
+                    className="w-full p-3 rounded-lg bg-[#1a1629] border border-[#3b2a5e] text-white focus:border-[#f59e0b] focus:outline-none uppercase"
+                    placeholder="GUCSPECIAL"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-300 mb-2">
+                    Contact Email *
+                  </label>
+                  <input
+                    type="email"
+                    required
+                    value={loyaltyFormData.contactEmail}
+                    onChange={(e) => setLoyaltyFormData({...loyaltyFormData, contactEmail: e.target.value})}
+                    className="w-full p-3 rounded-lg bg-[#1a1629] border border-[#3b2a5e] text-white focus:border-[#f59e0b] focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-300 mb-2">
+                    Category
+                  </label>
+                  <select
+                    value={loyaltyFormData.category}
+                    onChange={(e) => setLoyaltyFormData({...loyaltyFormData, category: e.target.value})}
+                    className="w-full p-3 rounded-lg bg-[#1a1629] border border-[#3b2a5e] text-white focus:border-[#f59e0b] focus:outline-none"
+                  >
+                    <option value="Food & Beverage">Food & Beverage</option>
+                    <option value="Fashion & Apparel">Fashion & Apparel</option>
+                    <option value="Electronics">Electronics</option>
+                    <option value="Health & Beauty">Health & Beauty</option>
+                    <option value="Education">Education</option>
+                    <option value="Entertainment">Entertainment</option>
+                    <option value="Travel">Travel</option>
+                    <option value="Services">Services</option>
+                    <option value="Other">Other</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-300 mb-2">
+                    Contact Phone
+                  </label>
+                  <input
+                    type="tel"
+                    value={loyaltyFormData.contactPhone}
+                    onChange={(e) => setLoyaltyFormData({...loyaltyFormData, contactPhone: e.target.value})}
+                    className="w-full p-3 rounded-lg bg-[#1a1629] border border-[#3b2a5e] text-white focus:border-[#f59e0b] focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-300 mb-2">
+                    Website
+                  </label>
+                  <input
+                    type="url"
+                    value={loyaltyFormData.website}
+                    onChange={(e) => setLoyaltyFormData({...loyaltyFormData, website: e.target.value})}
+                    className="w-full p-3 rounded-lg bg-[#1a1629] border border-[#3b2a5e] text-white focus:border-[#f59e0b] focus:outline-none"
+                    placeholder="https://example.com"
+                  />
+                </div>
+              </div>
+
+              <div className="mt-4">
+                <label className="block text-sm font-medium text-gray-300 mb-2">
+                  Brand Description
+                </label>
+                <textarea
+                  value={loyaltyFormData.brandDescription}
+                  onChange={(e) => setLoyaltyFormData({...loyaltyFormData, brandDescription: e.target.value})}
+                  rows={3}
+                  className="w-full p-3 rounded-lg bg-[#1a1629] border border-[#3b2a5e] text-white focus:border-[#f59e0b] focus:outline-none"
+                  placeholder="Tell students and staff about your brand..."
+                />
+              </div>
+
+              <div className="mt-4">
+                <label className="block text-sm font-medium text-gray-300 mb-2">
+                  Terms and Conditions * (Minimum 10 characters)
+                </label>
+                <textarea
+                  required
+                  minLength={10}
+                  value={loyaltyFormData.termsAndConditions}
+                  onChange={(e) => setLoyaltyFormData({...loyaltyFormData, termsAndConditions: e.target.value})}
+                  rows={4}
+                  className="w-full p-3 rounded-lg bg-[#1a1629] border border-[#3b2a5e] text-white focus:border-[#f59e0b] focus:outline-none"
+                  placeholder="e.g., Valid for GUC students and staff with valid ID. Not combinable with other offers..."
+                />
+              </div>
+
+              <div className="flex gap-4 mt-6">
+                <button
+                  type="submit"
+                  disabled={loyaltyLoading}
+                  className="bg-[#f59e0b] hover:bg-[#d97706] text-white px-6 py-3 rounded-lg font-medium transition disabled:opacity-50 flex-1"
+                >
+                  {loyaltyLoading ? 'Submitting...' : 'Submit Application'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowLoyaltyForm(false);
+                    setLoyaltyError('');
+                  }}
+                  className="bg-gray-600 hover:bg-gray-700 text-white px-6 py-3 rounded-lg font-medium transition"
+                >
+                  Cancel
+                </button>
+              </div>
+            </form>
+          )}
+
+          {!hasLoyaltyProgram && !showLoyaltyForm && (
+            <div className="text-center py-8">
+              <p className="text-gray-400 mb-4">You are not currently participating in the GUC Loyalty Program</p>
+              <p className="text-gray-500 text-sm">Join now to offer exclusive discounts to GUC students and staff!</p>
+            </div>
+          )}
         </div>
 
         {/* My Applications Section */}
@@ -280,6 +631,73 @@ export default function VendorHome() {
                 loadApplications(); // Refresh the applications list
               }} 
             />
+          </div>
+        </div>
+      )}
+
+      {/* Brands Browser Modal */}
+      {showBrandsBrowser && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4 overflow-auto">
+          <div className="relative w-full max-w-5xl mx-auto bg-[#1a1629] border border-[#3b2a5e] rounded-xl p-6 shadow-xl max-h-[90vh] overflow-y-auto">
+            <button
+              onClick={() => setShowBrandsBrowser(false)}
+              className="absolute top-4 right-4 text-white text-2xl font-bold hover:text-gray-300 z-50"
+            >
+              ×
+            </button>
+            
+            <h2 className="text-2xl font-bold text-[#f59e0b] mb-4">GUC Loyalty Program Brands</h2>
+            <p className="text-gray-400 mb-6">Discover all vendors participating in the GUC Loyalty Program</p>
+
+            {activeBrands.length === 0 ? (
+              <div className="text-center py-12">
+                <p className="text-gray-400">No active brands at the moment</p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {activeBrands.map((brand) => (
+                  <div
+                    key={brand._id}
+                    className="bg-[#2a2440] border border-[#3b2a5e] rounded-lg p-4 hover:bg-[#2f2947] transition"
+                  >
+                    <div className="flex justify-between items-start mb-3">
+                      <div>
+                        <h3 className="text-lg font-semibold text-white mb-1">{brand.companyName}</h3>
+                        <span className="inline-block bg-purple-100 text-purple-800 px-2 py-1 rounded text-xs font-medium">
+                          {brand.category}
+                        </span>
+                      </div>
+                      <div className="text-right">
+                        <p className="text-[#f59e0b] font-bold text-xl">{brand.discountRate}% OFF</p>
+                        <p className="text-gray-400 text-xs">Use code: <span className="text-white font-mono">{brand.promoCode}</span></p>
+                      </div>
+                    </div>
+
+                    {brand.brandDescription && (
+                      <p className="text-gray-300 text-sm mb-3">{brand.brandDescription}</p>
+                    )}
+
+                    <div className="border-t border-[#3b2a5e] pt-3 mt-3">
+                      <p className="text-gray-400 text-xs mb-2">Terms & Conditions:</p>
+                      <p className="text-gray-300 text-xs line-clamp-2">{brand.termsAndConditions}</p>
+                    </div>
+
+                    <div className="flex gap-4 mt-3 text-xs">
+                      {brand.contactEmail && (
+                        <a href={`mailto:${brand.contactEmail}`} className="text-[#a78bfa] hover:text-[#8b5cf6]">
+                          📧 {brand.contactEmail}
+                        </a>
+                      )}
+                      {brand.website && (
+                        <a href={brand.website} target="_blank" rel="noopener noreferrer" className="text-[#a78bfa] hover:text-[#8b5cf6]">
+                          🌐 Website
+                        </a>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       )}

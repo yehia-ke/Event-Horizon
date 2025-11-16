@@ -1,5 +1,53 @@
 import { VendorApplicationRequest } from '../models/VendorApplicationRequest.js';
 import { Event } from '../models/Event.js';
+import { Notification } from '../models/Notification.js';
+import { User } from '../models/User.js';
+
+// Helper function to create vendor request notifications for Events Office and Admin users
+async function createVendorRequestNotification(vendorRequest, type = 'vendor_request_pending') {
+  try {
+    // Find all Events Office and Admin users
+    const adminAndEventsOfficeUsers = await User.find({
+      role: { $in: ['admin', 'events_office'] },
+      status: 'active'
+    }).select('_id');
+
+    // Create notification message based on type
+    let message = '';
+    switch (type) {
+      case 'vendor_request_pending':
+        message = `New vendor participation request from ${vendorRequest.companyName || 'a vendor'} for ${vendorRequest.eventId?.eventName || 'an event'}`;
+        break;
+      case 'vendor_request_approved':
+        message = `Vendor request from ${vendorRequest.companyName} has been approved`;
+        break;
+      case 'vendor_request_rejected':
+        message = `Vendor request from ${vendorRequest.companyName} has been rejected`;
+        break;
+      default:
+        message = `Vendor request update from ${vendorRequest.companyName}`;
+    }
+
+    // Create notifications for each admin/events office user
+    const notifications = adminAndEventsOfficeUsers.map(user => ({
+      user: user._id,
+      vendorRequest: vendorRequest._id,
+      eventName: vendorRequest.eventId?.eventName,
+      eventType: vendorRequest.eventType,
+      message,
+      type,
+      isRead: false
+    }));
+
+    if (notifications.length > 0) {
+      await Notification.insertMany(notifications);
+      console.log(`Created ${notifications.length} vendor request notifications for ${type}`);
+    }
+  } catch (error) {
+    console.error('Error creating vendor request notifications:', error);
+    // Don't throw - notifications are not critical to the main operation
+  }
+}
 
 // Create a new vendor participation request (for vendors - no auth required)
 export async function createVendorRequest(req, res, next) {
@@ -49,6 +97,14 @@ export async function createVendorRequest(req, res, next) {
     });
 
     await vendorRequest.save();
+
+    // Populate the vendor request with event details for notification
+    const populatedRequest = await VendorApplicationRequest.findById(vendorRequest._id)
+      .populate('eventId', 'eventName eventType')
+      .populate('vendorId', 'companyName');
+
+    // Create notifications for Admin and Events Office users
+    await createVendorRequestNotification(populatedRequest, 'vendor_request_pending');
 
     res.status(201).json({
       message: 'Vendor participation request submitted successfully',

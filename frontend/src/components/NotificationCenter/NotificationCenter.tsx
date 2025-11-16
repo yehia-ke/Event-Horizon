@@ -1,12 +1,27 @@
 import { useEffect, useState } from 'react'
-import { getMyNotifications, getUnreadCount, markNotificationAsRead, markAllNotificationsAsRead, deleteNotification, type Notification } from '../../api/notifications'
+import { getMyNotifications, getUnreadCount, getVendorRequestNotifications, getUnreadVendorRequestCount, markNotificationAsRead, markAllNotificationsAsRead, deleteNotification, type Notification } from '../../api/notifications'
 
 export default function NotificationCenter() {
   const [notifications, setNotifications] = useState<Notification[]>([])
   const [unreadCount, setUnreadCount] = useState(0)
+  const [vendorRequestCount, setVendorRequestCount] = useState(0)
   const [showDropdown, setShowDropdown] = useState(false)
   const [loading, setLoading] = useState(false)
-  const [filter, setFilter] = useState<'all' | 'unread'>('all')
+  const [filter, setFilter] = useState<'all' | 'unread' | 'vendor_requests'>('all')
+  const [currentUserRole, setCurrentUserRole] = useState<string | null>(null)
+
+  useEffect(() => {
+    // Get user role from localStorage or context
+    const user = localStorage.getItem('user')
+    if (user) {
+      try {
+        const userData = JSON.parse(user)
+        setCurrentUserRole(userData.role)
+      } catch (e) {
+        console.error('Error parsing user data:', e)
+      }
+    }
+  }, [])
 
   useEffect(() => {
     loadNotifications()
@@ -26,9 +41,17 @@ export default function NotificationCenter() {
   async function loadNotifications() {
     try {
       setLoading(true)
-      const isRead = filter === 'unread' ? false : undefined
-      const result = await getMyNotifications(isRead)
-      setNotifications(result.notifications)
+      
+      if (filter === 'vendor_requests') {
+        // Load vendor request notifications for admin/events_office
+        const result = await getVendorRequestNotifications()
+        setNotifications(result.notifications)
+      } else {
+        // Load regular event notifications
+        const isRead = filter === 'unread' ? false : undefined
+        const result = await getMyNotifications(isRead)
+        setNotifications(result.notifications)
+      }
     } catch (error) {
       console.error('Error loading notifications:', error)
     } finally {
@@ -40,6 +63,16 @@ export default function NotificationCenter() {
     try {
       const result = await getUnreadCount()
       setUnreadCount(result.count)
+      
+      // Also load vendor request count if user is admin or events_office
+      if (currentUserRole === 'admin' || currentUserRole === 'events_office') {
+        try {
+          const vendorResult = await getUnreadVendorRequestCount()
+          setVendorRequestCount(vendorResult.count)
+        } catch (error) {
+          console.error('Error loading vendor request count:', error)
+        }
+      }
     } catch (error) {
       console.error('Error loading unread count:', error)
     }
@@ -101,9 +134,9 @@ export default function NotificationCenter() {
         <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
         </svg>
-        {unreadCount > 0 && (
+        {(unreadCount + vendorRequestCount) > 0 && (
           <span className="absolute top-0 right-0 inline-flex items-center justify-center px-2 py-1 text-xs font-bold leading-none text-white transform translate-x-1/2 -translate-y-1/2 bg-red-600 rounded-full">
-            {unreadCount > 99 ? '99+' : unreadCount}
+            {(unreadCount + vendorRequestCount) > 99 ? '99+' : (unreadCount + vendorRequestCount)}
           </span>
         )}
       </button>
@@ -155,6 +188,18 @@ export default function NotificationCenter() {
                 >
                   Unread {unreadCount > 0 && `(${unreadCount})`}
                 </button>
+                {(currentUserRole === 'admin' || currentUserRole === 'events_office') && (
+                  <button
+                    onClick={() => setFilter('vendor_requests')}
+                    className={`px-3 py-1 rounded-lg text-sm transition-colors ${
+                      filter === 'vendor_requests' 
+                        ? 'bg-[#7c3aed] text-white' 
+                        : 'bg-[#271E37] text-gray-400 hover:text-white'
+                    }`}
+                  >
+                    Vendor Requests {vendorRequestCount > 0 && `(${vendorRequestCount})`}
+                  </button>
+                )}
               </div>
             </div>
 
@@ -188,9 +233,21 @@ export default function NotificationCenter() {
                               <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-blue-900 text-blue-200">
                                 1 Day Reminder
                               </span>
-                            ) : (
+                            ) : notification.type === 'event_reminder_1hour' ? (
                               <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-orange-900 text-orange-200">
                                 1 Hour Reminder
+                              </span>
+                            ) : notification.type === 'vendor_request_pending' ? (
+                              <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-yellow-900 text-yellow-200">
+                                🏪 Vendor Request
+                              </span>
+                            ) : notification.type === 'vendor_request_approved' ? (
+                              <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-green-900 text-green-200">
+                                ✓ Approved
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-red-900 text-red-200">
+                                ✗ Rejected
                               </span>
                             )}
                             {!notification.isRead && (
@@ -201,10 +258,28 @@ export default function NotificationCenter() {
                           {/* Message */}
                           <p className="text-sm text-gray-300 mb-1">{notification.message}</p>
                           
-                          {/* Event Info */}
+                          {/* Event/Type Info */}
                           <p className="text-xs text-gray-500">
-                            {notification.eventType} • {formatTimeAgo(notification.createdAt)}
+                            {notification.eventType || 'Notification'} • {formatTimeAgo(notification.createdAt)}
                           </p>
+
+                          {/* View Vendor Request Button for vendor request notifications */}
+                          {notification.type.startsWith('vendor_request_') && notification.vendorRequest && (
+                            <button
+                              onClick={() => {
+                                setShowDropdown(false)
+                                // Navigate to vendor requests page based on role
+                                if (currentUserRole === 'admin') {
+                                  window.location.href = 'http://localhost:5000/admin/vendor-requests'
+                                } else if (currentUserRole === 'events_office') {
+                                  window.location.href = 'http://localhost:5000/events-office/vendor-requests'
+                                }
+                              }}
+                              className="mt-2 text-xs text-[#a78bfa] hover:text-[#8b5cf6] transition-colors"
+                            >
+                              View Vendor Requests →
+                            </button>
+                          )}
                         </div>
 
                         {/* Actions */}
