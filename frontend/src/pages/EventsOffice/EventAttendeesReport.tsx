@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { getAllEvents, getEventAttendeesCount } from '../../api/events'
+import { getAllEvents, getEventAttendeesCount, getRegisteredUsersForExport } from '../../api/events'
+import * as XLSX from 'xlsx'
 
 interface EventReport {
   eventId: string
@@ -19,6 +20,7 @@ export default function EventAttendeesReport() {
   const [reports, setReports] = useState<EventReport[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [exportingEventId, setExportingEventId] = useState<string | null>(null)
   
   // Filter states
   const [nameFilter, setNameFilter] = useState('')
@@ -59,6 +61,52 @@ export default function EventAttendeesReport() {
       setError('Failed to load events and reports')
     } finally {
       setLoading(false)
+    }
+  }
+
+  async function exportToExcel(eventId: string, eventName: string, eventType: string) {
+    // Don't allow export for conferences
+    if (eventType === 'conference') {
+      alert('Export is not available for conferences')
+      return
+    }
+
+    try {
+      setExportingEventId(eventId)
+      const data = await getRegisteredUsersForExport(eventId)
+      
+      if (!data.users || data.users.length === 0) {
+        alert('No registered users found for this event')
+        return
+      }
+
+      // Create worksheet data
+      const worksheetData = [
+        ['Name', 'Email', 'Role', 'GUC ID'], // Headers
+        ...data.users.map(user => [
+          user.name,
+          user.email,
+          user.role,
+          user.gucId
+        ])
+      ]
+
+      // Create workbook and worksheet
+      const ws = XLSX.utils.aoa_to_sheet(worksheetData)
+      const wb = XLSX.utils.book_new()
+      XLSX.utils.book_append_sheet(wb, ws, 'Attendees')
+
+      // Generate filename
+      const sanitizedEventName = eventName.replace(/[^a-z0-9]/gi, '_')
+      const filename = `${sanitizedEventName}_Attendees.xlsx`
+
+      // Download file
+      XLSX.writeFile(wb, filename)
+    } catch (err) {
+      console.error('Export error:', err)
+      alert('Failed to export attendees. Please try again.')
+    } finally {
+      setExportingEventId(null)
     }
   }
 
@@ -233,6 +281,7 @@ export default function EventAttendeesReport() {
                     <th className="px-6 py-4 text-center text-sm font-semibold text-[#a78bfa]">Registrations</th>
                     <th className="px-6 py-4 text-center text-sm font-semibold text-[#a78bfa]">Participants</th>
                     <th className="px-6 py-4 text-center text-sm font-semibold text-[#a78bfa]">Unique Attendees</th>
+                    <th className="px-6 py-4 text-center text-sm font-semibold text-[#a78bfa]">Export</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#271E37]">
@@ -250,6 +299,34 @@ export default function EventAttendeesReport() {
                         <span className="inline-flex items-center px-3 py-1 rounded-full text-sm font-semibold bg-[#7c3aed] text-white">
                           {report.uniqueAttendees}
                         </span>
+                      </td>
+                      <td className="px-6 py-4 text-center">
+                        {report.eventType === 'conference' ? (
+                          <span className="text-gray-500 text-sm">N/A</span>
+                        ) : (
+                          <button
+                            onClick={() => exportToExcel(report.eventId, report.eventName, report.eventType)}
+                            disabled={exportingEventId === report.eventId}
+                            className="bg-green-600 hover:bg-green-700 disabled:bg-gray-600 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors duration-200 flex items-center gap-2 mx-auto"
+                          >
+                            {exportingEventId === report.eventId ? (
+                              <>
+                                <svg className="animate-spin h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                                </svg>
+                                Exporting...
+                              </>
+                            ) : (
+                              <>
+                                <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                                </svg>
+                                Export
+                              </>
+                            )}
+                          </button>
+                        )}
                       </td>
                     </tr>
                   ))}

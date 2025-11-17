@@ -184,3 +184,19 @@ export async function getEventAttendeesCount(eventId: string) {
     throw error
   }
 }
+
+export interface RegisteredUser {
+  name: string;
+  email: string;
+  role: string;
+  gucId: string;
+}
+
+export async function getRegisteredUsersForExport(eventId: string) {
+  try {
+    return api<{ eventId: string; eventName: string; eventType: string; users: RegisteredUser[] }>(`/api/events/${eventId}/registered-users`, { method: 'GET' })
+  } catch (error) {
+    console.error('Error fetching registered users:', error)
+    throw error
+  }
+}

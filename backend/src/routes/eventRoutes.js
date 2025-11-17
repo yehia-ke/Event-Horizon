@@ -7,7 +7,8 @@ import {
   getEventAttendeesCount,
   getEventRegistrations,
   deleteRegistration,
-  debugUserEventState
+  debugUserEventState,
+  getRegisteredUsersForExport
 } from '../controllers/eventRegistrationController.js';
 import { authenticateToken, requireAdmin, requireAdminOrEventsOffice, requireEventsOffice, requireProfessorOrEventsOffice } from '../middleware/auth.js';
 import { 
@@ -56,6 +57,9 @@ router.post('/:eventId/unrequest-edit', authenticateToken, requireEventsOffice, 
 
 // Report: attendees count for an event (admin or events office)
 router.get('/:eventId/attendees-count', authenticateToken, requireAdminOrEventsOffice, getEventAttendeesCount);
+
+// Export: get registered users with details for Excel export (admin or events office)
+router.get('/:eventId/registered-users', authenticateToken, requireAdminOrEventsOffice, getRegisteredUsersForExport);
 
 // Delete event route (admin or events office)
 router.delete('/:eventId', authenticateToken, requireAdminOrEventsOffice, deleteEvent);
