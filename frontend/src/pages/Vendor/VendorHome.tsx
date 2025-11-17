@@ -253,8 +253,16 @@ export default function VendorHome() {
               <div className="flex justify-between items-start mb-4">
                 <div>
                   <h3 className="text-xl font-semibold text-white mb-2">{loyaltyProgram.companyName}</h3>
-                  <span className="inline-block bg-green-100 text-green-800 px-3 py-1 rounded-full text-sm font-medium">
-                    ✓ Active
+                  <span className={`inline-block px-3 py-1 rounded-full text-sm font-medium ${
+                    loyaltyProgram.status === 'active' ? 'bg-green-100 text-green-800' :
+                    loyaltyProgram.status === 'pending' ? 'bg-yellow-100 text-yellow-800' :
+                    loyaltyProgram.status === 'rejected' ? 'bg-red-100 text-red-800' :
+                    'bg-gray-100 text-gray-800'
+                  }`}>
+                    {loyaltyProgram.status === 'active' ? '✓ Active' :
+                     loyaltyProgram.status === 'pending' ? '⏳ Pending Approval' :
+                     loyaltyProgram.status === 'rejected' ? '✗ Rejected' :
+                     loyaltyProgram.status}
                   </span>
                 </div>
                 <button
@@ -262,9 +270,26 @@ export default function VendorHome() {
                   disabled={loyaltyLoading}
                   className="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg transition-colors duration-200 disabled:opacity-50"
                 >
-                  Cancel Participation
+                  Cancel {loyaltyProgram.status === 'pending' ? 'Application' : 'Participation'}
                 </button>
               </div>
+
+              {/* Show rejection reason if rejected */}
+              {loyaltyProgram.status === 'rejected' && loyaltyProgram.rejectionReason && (
+                <div className="bg-red-900/20 border border-red-500/30 rounded-lg p-4 mb-4">
+                  <p className="text-red-300 font-semibold mb-2">Rejection Reason:</p>
+                  <p className="text-red-200">{loyaltyProgram.rejectionReason}</p>
+                </div>
+              )}
+
+              {/* Show pending message if pending */}
+              {loyaltyProgram.status === 'pending' && (
+                <div className="bg-yellow-900/20 border border-yellow-500/30 rounded-lg p-4 mb-4">
+                  <p className="text-yellow-200">
+                    ⏳ Your application is pending review by admin. You'll be notified once it's approved or if changes are needed.
+                  </p>
+                </div>
+              )}
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
                 <div>

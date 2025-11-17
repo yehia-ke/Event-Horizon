@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react'
-import { getMyNotifications, getUnreadCount, getVendorRequestNotifications, getUnreadVendorRequestCount, markNotificationAsRead, markAllNotificationsAsRead, deleteNotification, type Notification } from '../../api/notifications'
+import { getMyNotifications, getUnreadCount, getVendorRequestNotifications, getUnreadVendorRequestCount, getLoyaltyProgramNotifications, getUnreadLoyaltyProgramCount, markNotificationAsRead, markAllNotificationsAsRead, deleteNotification, type Notification } from '../../api/notifications'
 
 export default function NotificationCenter() {
   const [notifications, setNotifications] = useState<Notification[]>([])
   const [unreadCount, setUnreadCount] = useState(0)
   const [vendorRequestCount, setVendorRequestCount] = useState(0)
+  const [loyaltyProgramCount, setLoyaltyProgramCount] = useState(0)
   const [showDropdown, setShowDropdown] = useState(false)
   const [loading, setLoading] = useState(false)
-  const [filter, setFilter] = useState<'all' | 'unread' | 'vendor_requests'>('all')
+  const [filter, setFilter] = useState<'all' | 'unread' | 'vendor_requests' | 'loyalty_programs'>('all')
   const [currentUserRole, setCurrentUserRole] = useState<string | null>(null)
 
   useEffect(() => {
@@ -46,6 +47,10 @@ export default function NotificationCenter() {
         // Load vendor request notifications for admin/events_office
         const result = await getVendorRequestNotifications()
         setNotifications(result.notifications)
+      } else if (filter === 'loyalty_programs') {
+        // Load loyalty program notifications for admin/events_office
+        const result = await getLoyaltyProgramNotifications()
+        setNotifications(result.notifications)
       } else {
         // Load regular event notifications
         const isRead = filter === 'unread' ? false : undefined
@@ -69,8 +74,11 @@ export default function NotificationCenter() {
         try {
           const vendorResult = await getUnreadVendorRequestCount()
           setVendorRequestCount(vendorResult.count)
+          
+          const loyaltyResult = await getUnreadLoyaltyProgramCount()
+          setLoyaltyProgramCount(loyaltyResult.count)
         } catch (error) {
-          console.error('Error loading vendor request count:', error)
+          console.error('Error loading vendor/loyalty request counts:', error)
         }
       }
     } catch (error) {
@@ -134,9 +142,9 @@ export default function NotificationCenter() {
         <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
         </svg>
-        {(unreadCount + vendorRequestCount) > 0 && (
+        {(unreadCount + vendorRequestCount + loyaltyProgramCount) > 0 && (
           <span className="absolute top-0 right-0 inline-flex items-center justify-center px-2 py-1 text-xs font-bold leading-none text-white transform translate-x-1/2 -translate-y-1/2 bg-red-600 rounded-full">
-            {(unreadCount + vendorRequestCount) > 99 ? '99+' : (unreadCount + vendorRequestCount)}
+            {(unreadCount + vendorRequestCount + loyaltyProgramCount) > 99 ? '99+' : (unreadCount + vendorRequestCount + loyaltyProgramCount)}
           </span>
         )}
       </button>
@@ -189,16 +197,28 @@ export default function NotificationCenter() {
                   Unread {unreadCount > 0 && `(${unreadCount})`}
                 </button>
                 {(currentUserRole === 'admin' || currentUserRole === 'events_office') && (
-                  <button
-                    onClick={() => setFilter('vendor_requests')}
-                    className={`px-3 py-1 rounded-lg text-sm transition-colors ${
-                      filter === 'vendor_requests' 
-                        ? 'bg-[#7c3aed] text-white' 
-                        : 'bg-[#271E37] text-gray-400 hover:text-white'
-                    }`}
-                  >
-                    Vendor Requests {vendorRequestCount > 0 && `(${vendorRequestCount})`}
-                  </button>
+                  <>
+                    <button
+                      onClick={() => setFilter('vendor_requests')}
+                      className={`px-3 py-1 rounded-lg text-sm transition-colors ${
+                        filter === 'vendor_requests' 
+                          ? 'bg-[#7c3aed] text-white' 
+                          : 'bg-[#271E37] text-gray-400 hover:text-white'
+                      }`}
+                    >
+                      Vendor Booths {vendorRequestCount > 0 && `(${vendorRequestCount})`}
+                    </button>
+                    <button
+                      onClick={() => setFilter('loyalty_programs')}
+                      className={`px-3 py-1 rounded-lg text-sm transition-colors ${
+                        filter === 'loyalty_programs' 
+                          ? 'bg-[#7c3aed] text-white' 
+                          : 'bg-[#271E37] text-gray-400 hover:text-white'
+                      }`}
+                    >
+                      Loyalty Programs {loyaltyProgramCount > 0 && `(${loyaltyProgramCount})`}
+                    </button>
+                  </>
                 )}
               </div>
             </div>
@@ -239,15 +259,35 @@ export default function NotificationCenter() {
                               </span>
                             ) : notification.type === 'vendor_request_pending' ? (
                               <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-yellow-900 text-yellow-200">
-                                🏪 Vendor Request
+                                🏪 Vendor Booth Request
                               </span>
                             ) : notification.type === 'vendor_request_approved' ? (
                               <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-green-900 text-green-200">
-                                ✓ Approved
+                                ✓ Booth Approved
+                              </span>
+                            ) : notification.type === 'vendor_request_rejected' ? (
+                              <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-red-900 text-red-200">
+                                ✗ Booth Rejected
+                              </span>
+                            ) : notification.type === 'loyalty_program_pending' ? (
+                              <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-yellow-900 text-yellow-200">
+                                🎁 Loyalty Program Request
+                              </span>
+                            ) : notification.type === 'loyalty_program_approved' ? (
+                              <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-green-900 text-green-200">
+                                ✓ Loyalty Approved
+                              </span>
+                            ) : notification.type === 'loyalty_program_rejected' ? (
+                              <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-red-900 text-red-200">
+                                ✗ Loyalty Rejected
+                              </span>
+                            ) : notification.type === 'new_loyalty_partner' ? (
+                              <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-purple-900 text-purple-200">
+                                ✨ New Partner
                               </span>
                             ) : (
-                              <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-red-900 text-red-200">
-                                ✗ Rejected
+                              <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-gray-900 text-gray-200">
+                                Notification
                               </span>
                             )}
                             {!notification.isRead && (
@@ -277,7 +317,38 @@ export default function NotificationCenter() {
                               }}
                               className="mt-2 text-xs text-[#a78bfa] hover:text-[#8b5cf6] transition-colors"
                             >
-                              View Vendor Requests →
+                              View Vendor Booth Requests →
+                            </button>
+                          )}
+
+                          {/* View Loyalty Partners Link for new_loyalty_partner notifications */}
+                          {notification.type === 'new_loyalty_partner' && (
+                            <button
+                              onClick={() => {
+                                setShowDropdown(false)
+                                window.location.href = 'http://localhost:5000/loyalty-partners'
+                              }}
+                              className="mt-2 text-xs text-[#a78bfa] hover:text-[#8b5cf6] transition-colors"
+                            >
+                              View All Partners →
+                            </button>
+                          )}
+
+                          {/* View Loyalty Program Request for loyalty_program notifications (admin/events office) */}
+                          {notification.type.startsWith('loyalty_program_') && notification.loyaltyProgramId && (currentUserRole === 'admin' || currentUserRole === 'events_office') && (
+                            <button
+                              onClick={() => {
+                                setShowDropdown(false)
+                                // Navigate to loyalty program review page
+                                if (currentUserRole === 'admin') {
+                                  window.location.href = 'http://localhost:5000/admin/loyalty-requests'
+                                } else if (currentUserRole === 'events_office') {
+                                  window.location.href = 'http://localhost:5000/events-office/loyalty-requests'
+                                }
+                              }}
+                              className="mt-2 text-xs text-[#a78bfa] hover:text-[#8b5cf6] transition-colors"
+                            >
+                              View Loyalty Requests →
                             </button>
                           )}
                         </div>

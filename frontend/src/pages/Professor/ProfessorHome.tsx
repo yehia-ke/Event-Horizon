@@ -42,7 +42,7 @@ export default function ProfessorHome() {
             This is your professor dashboard. Here you can view and register for events, 
             manage your registrations, and access professor-specific features.
           </p>
-          <div className="flex gap-3">
+          <div className="flex flex-wrap gap-3">
             <button 
               onClick={() => navigate("/gym-schedule")} 
               className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg transition-colors duration-200 font-medium"
@@ -54,6 +54,12 @@ export default function ProfessorHome() {
               className="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg transition-colors duration-200 font-medium"
             >
               Create Workshop
+            </button>
+            <button
+              onClick={() => navigate('/loyalty-partners')}
+              className="bg-[#f59e0b] hover:bg-[#d97706] text-white px-6 py-3 rounded-lg transition-all duration-200 font-medium"
+            >
+              🎁 Loyalty Partners
             </button>
           </div>
         </div>

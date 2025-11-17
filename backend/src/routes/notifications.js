@@ -4,6 +4,8 @@ import {
   getUnreadCount,
   getVendorRequestNotifications,
   getUnreadVendorRequestCount,
+  getLoyaltyProgramNotifications,
+  getUnreadLoyaltyProgramCount,
   markAsRead,
   markAllAsRead,
   deleteNotification,
@@ -23,6 +25,10 @@ router.delete('/:notificationId', authenticateToken, deleteNotification);
 // Vendor request notification routes (Admin and Events Office only)
 router.get('/vendor-requests', authenticateToken, getVendorRequestNotifications);
 router.get('/vendor-requests/unread-count', authenticateToken, getUnreadVendorRequestCount);
+
+// Loyalty program notification routes (Admin and Events Office only)
+router.get('/loyalty-programs', authenticateToken, getLoyaltyProgramNotifications);
+router.get('/loyalty-programs/unread-count', authenticateToken, getUnreadLoyaltyProgramCount);
 
 // Admin route to manually trigger reminder creation (for testing)
 router.post('/trigger-reminders', authenticateToken, requireAdmin, triggerReminderCreation);

@@ -95,6 +95,64 @@ export async function getUnreadVendorRequestCount(req, res) {
   }
 }
 
+// Get loyalty program notifications (for Admin and Events Office - pending programs)
+export async function getLoyaltyProgramNotifications(req, res) {
+  try {
+    const userId = req.user.id;
+    const userRole = req.user.role;
+
+    // Only allow admin and events_office to access pending program notifications
+    if (!['admin', 'events_office'].includes(userRole)) {
+      return res.status(403).json({ message: 'Access denied. Only Admin and Events Office can view loyalty program requests.' });
+    }
+
+    const { isRead } = req.query;
+
+    const filter = { 
+      user: userId,
+      type: { $in: ['loyalty_program_pending', 'loyalty_program_approved', 'loyalty_program_rejected'] }
+    };
+    
+    if (isRead !== undefined) {
+      filter.isRead = isRead === 'true';
+    }
+
+    const notifications = await Notification.find(filter)
+      .populate('loyaltyProgramId')
+      .sort({ createdAt: -1 })
+      .limit(50);
+
+    res.json({ notifications });
+  } catch (error) {
+    console.error('Error fetching loyalty program notifications:', error);
+    res.status(500).json({ message: 'Server error', error: error.message });
+  }
+}
+
+// Get unread loyalty program notification count (for Admin and Events Office)
+export async function getUnreadLoyaltyProgramCount(req, res) {
+  try {
+    const userId = req.user.id;
+    const userRole = req.user.role;
+
+    // Only allow admin and events_office to access this endpoint
+    if (!['admin', 'events_office'].includes(userRole)) {
+      return res.status(403).json({ message: 'Access denied.' });
+    }
+
+    const count = await Notification.countDocuments({ 
+      user: userId, 
+      isRead: false,
+      type: { $in: ['loyalty_program_pending', 'loyalty_program_approved', 'loyalty_program_rejected'] }
+    });
+
+    res.json({ count });
+  } catch (error) {
+    console.error('Error fetching unread loyalty program count:', error);
+    res.status(500).json({ message: 'Server error', error: error.message });
+  }
+}
+
 // Mark notification as read
 export async function markAsRead(req, res) {
   try {

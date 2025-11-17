@@ -16,7 +16,12 @@ export interface LoyaltyProgram extends LoyaltyProgramData {
   _id: string;
   vendorId: string;
   companyName: string;
-  status: 'active' | 'cancelled';
+  status: 'pending' | 'active' | 'rejected' | 'cancelled';
+  approvedBy?: string;
+  approvedAt?: string;
+  rejectedBy?: string;
+  rejectedAt?: string;
+  rejectionReason?: string;
   cancelledAt?: string;
   createdAt: string;
   updatedAt: string;
@@ -66,4 +71,27 @@ export async function getAllActiveLoyaltyPrograms(category?: string, search?: st
   return api(url, {
     method: 'GET'
   });
+}
+
+// Get all pending loyalty programs (admin/events office only)
+export async function getPendingLoyaltyPrograms() {
+  return api('/api/loyalty-program/pending', {
+    method: 'GET'
+  });
+}
+
+// Approve loyalty program (admin/events office only)
+export async function approveLoyaltyProgram(id: string) {
+  return api(`/api/loyalty-program/${id}/approve`, {
+    method: 'POST'
+  });
+}
+
+// Reject loyalty program (admin/events office only)
+export async function rejectLoyaltyProgram(id: string, reason: string) {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return api(`/api/loyalty-program/${id}/reject`, {
+    method: 'POST',
+    body: { reason }
+  } as any);
 }

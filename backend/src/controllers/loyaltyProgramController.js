@@ -1,5 +1,6 @@
 import { LoyaltyProgram } from '../models/LoyaltyProgram.js';
 import { User } from '../models/User.js';
+import { Notification } from '../models/Notification.js';
 
 // Apply to GUC Loyalty Program (Vendor only)
 export const applyToLoyaltyProgram = async (req, res) => {
@@ -39,22 +40,22 @@ export const applyToLoyaltyProgram = async (req, res) => {
       });
     }
 
-    // Check if vendor already has an active loyalty program
+    // Check if vendor already has an active or pending loyalty program
     const existingProgram = await LoyaltyProgram.findOne({
       vendorId,
-      status: 'active'
+      status: { $in: ['active', 'pending'] }
     });
 
     if (existingProgram) {
       return res.status(400).json({
-        message: 'You already have an active loyalty program. Please cancel it first if you want to create a new one.'
+        message: `You already have a ${existingProgram.status} loyalty program. Please cancel it first if you want to create a new one.`
       });
     }
 
     // Check if promo code is already in use
     const existingPromoCode = await LoyaltyProgram.findOne({
       promoCode: promoCode.toUpperCase(),
-      status: 'active'
+      status: { $in: ['active', 'pending'] }
     });
 
     if (existingPromoCode) {
@@ -69,7 +70,7 @@ export const applyToLoyaltyProgram = async (req, res) => {
       return res.status(404).json({ message: 'Vendor not found' });
     }
 
-    // Create loyalty program
+    // Create loyalty program with pending status
     const loyaltyProgram = new LoyaltyProgram({
       vendorId,
       companyName: vendor.companyName || 'Unknown Company',
@@ -82,13 +83,30 @@ export const applyToLoyaltyProgram = async (req, res) => {
       contactPhone: contactPhone || '',
       website: website || '',
       category: category || 'Other',
-      status: 'active'
+      status: 'pending'
     });
 
     await loyaltyProgram.save();
 
+    // Create notifications for admin and events office users
+    const adminsAndEventsOffice = await User.find({
+      role: { $in: ['admin', 'events_office'] }
+    });
+
+    const notifications = adminsAndEventsOffice.map(user => ({
+      user: user._id,
+      type: 'loyalty_program_pending',
+      message: `New loyalty program application from ${vendor.companyName}`,
+      loyaltyProgramId: loyaltyProgram._id,
+      isRead: false
+    }));
+
+    if (notifications.length > 0) {
+      await Notification.insertMany(notifications);
+    }
+
     res.status(201).json({
-      message: 'Successfully applied to GUC Loyalty Program',
+      message: 'Successfully submitted application to GUC Loyalty Program. Waiting for admin approval.',
       loyaltyProgram
     });
   } catch (error) {
@@ -118,26 +136,23 @@ export const cancelLoyaltyProgram = async (req, res) => {
   try {
     const vendorId = req.user.id;
 
-    // Find active loyalty program for this vendor
+    // Find active or pending loyalty program for this vendor
     const loyaltyProgram = await LoyaltyProgram.findOne({
       vendorId,
-      status: 'active'
+      status: { $in: ['active', 'pending'] }
     });
 
     if (!loyaltyProgram) {
       return res.status(404).json({
-        message: 'No active loyalty program found'
+        message: 'No active or pending loyalty program found'
       });
     }
 
-    // Update status to cancelled
-    loyaltyProgram.status = 'cancelled';
-    loyaltyProgram.cancelledAt = new Date();
-    await loyaltyProgram.save();
+    // Delete the loyalty program from database
+    await LoyaltyProgram.findByIdAndDelete(loyaltyProgram._id);
 
     res.json({
-      message: 'Successfully cancelled participation in GUC Loyalty Program',
-      loyaltyProgram
+      message: 'Successfully cancelled and removed participation in GUC Loyalty Program'
     });
   } catch (error) {
     console.error('Error cancelling loyalty program:', error);
@@ -155,7 +170,7 @@ export const getMyLoyaltyProgram = async (req, res) => {
 
     const loyaltyProgram = await LoyaltyProgram.findOne({
       vendorId,
-      status: 'active'
+      status: { $in: ['active', 'pending'] }
     });
 
     if (!loyaltyProgram) {
@@ -229,12 +244,19 @@ export const updateLoyaltyProgram = async (req, res) => {
     // Find active loyalty program
     const loyaltyProgram = await LoyaltyProgram.findOne({
       vendorId,
-      status: 'active'
+      status: { $in: ['active', 'pending'] }
     });
 
     if (!loyaltyProgram) {
       return res.status(404).json({
-        message: 'No active loyalty program found'
+        message: 'No active or pending loyalty program found'
+      });
+    }
+
+    // Don't allow updates if program is still pending approval
+    if (loyaltyProgram.status === 'pending') {
+      return res.status(400).json({
+        message: 'Cannot update a loyalty program that is pending approval. Please wait for admin review.'
       });
     }
 
@@ -319,6 +341,140 @@ export const updateLoyaltyProgram = async (req, res) => {
     
     res.status(500).json({
       message: 'Server error while updating loyalty program',
+      error: error.message
+    });
+  }
+};
+
+// Get all pending loyalty programs (Admin/Events Office only)
+export const getPendingLoyaltyPrograms = async (req, res) => {
+  try {
+    const programs = await LoyaltyProgram.find({ status: 'pending' })
+      .populate('vendorId', 'email companyName')
+      .sort({ createdAt: -1 });
+
+    res.json(programs);
+  } catch (error) {
+    console.error('Error fetching pending loyalty programs:', error);
+    res.status(500).json({
+      message: 'Server error while fetching pending loyalty programs',
+      error: error.message
+    });
+  }
+};
+
+// Approve loyalty program (Admin/Events Office only)
+export const approveLoyaltyProgram = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const approverId = req.user.id;
+
+    const loyaltyProgram = await LoyaltyProgram.findById(id).populate('vendorId');
+
+    if (!loyaltyProgram) {
+      return res.status(404).json({ message: 'Loyalty program not found' });
+    }
+
+    if (loyaltyProgram.status !== 'pending') {
+      return res.status(400).json({
+        message: `Cannot approve a loyalty program with status: ${loyaltyProgram.status}`
+      });
+    }
+
+    // Update status to active
+    loyaltyProgram.status = 'active';
+    loyaltyProgram.approvedBy = approverId;
+    loyaltyProgram.approvedAt = new Date();
+    await loyaltyProgram.save();
+
+    // Notify the vendor
+    await Notification.create({
+      user: loyaltyProgram.vendorId._id,
+      type: 'loyalty_program_approved',
+      message: `Your loyalty program application has been approved!`,
+      loyaltyProgramId: loyaltyProgram._id,
+      isRead: false
+    });
+
+    // Notify all students, staff, TAs, and professors about new loyalty partner
+    const eligibleUsers = await User.find({
+      role: { $in: ['student', 'staff', 'ta', 'professor'] }
+    });
+
+    const notifications = eligibleUsers.map(user => ({
+      user: user._id,
+      type: 'new_loyalty_partner',
+      message: `New loyalty partner: ${loyaltyProgram.companyName} - Get ${loyaltyProgram.discountRate}% off with code ${loyaltyProgram.promoCode}`,
+      loyaltyProgramId: loyaltyProgram._id,
+      isRead: false
+    }));
+
+    if (notifications.length > 0) {
+      await Notification.insertMany(notifications);
+    }
+
+    res.json({
+      message: 'Loyalty program approved successfully',
+      loyaltyProgram
+    });
+  } catch (error) {
+    console.error('Error approving loyalty program:', error);
+    res.status(500).json({
+      message: 'Server error while approving loyalty program',
+      error: error.message
+    });
+  }
+};
+
+// Reject loyalty program (Admin/Events Office only)
+export const rejectLoyaltyProgram = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const rejecterId = req.user.id;
+    const { reason } = req.body;
+
+    if (!reason || reason.trim().length === 0) {
+      return res.status(400).json({
+        message: 'Rejection reason is required'
+      });
+    }
+
+    const loyaltyProgram = await LoyaltyProgram.findById(id).populate('vendorId');
+
+    if (!loyaltyProgram) {
+      return res.status(404).json({ message: 'Loyalty program not found' });
+    }
+
+    if (loyaltyProgram.status !== 'pending') {
+      return res.status(400).json({
+        message: `Cannot reject a loyalty program with status: ${loyaltyProgram.status}`
+      });
+    }
+
+    // Update status to rejected
+    loyaltyProgram.status = 'rejected';
+    loyaltyProgram.rejectedBy = rejecterId;
+    loyaltyProgram.rejectedAt = new Date();
+    loyaltyProgram.rejectionReason = reason;
+    await loyaltyProgram.save();
+
+    // Notify the vendor
+    await Notification.create({
+      user: loyaltyProgram.vendorId._id,
+      type: 'loyalty_program_rejected',
+      message: `Your loyalty program application has been rejected. Reason: ${reason}`,
+      loyaltyProgramId: loyaltyProgram._id,
+      isRead: false
+    });
+
+    res.json({
+      message: 'Loyalty program rejected successfully',
+      loyaltyProgram
+    });
+  } catch (error) {
+    console.error('Error rejecting loyalty program:', error);
+    res.status(500).json({
+      message: 'Server error while rejecting loyalty program',
       error: error.message
     });
   }

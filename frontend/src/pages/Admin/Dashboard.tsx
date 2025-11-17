@@ -339,7 +339,7 @@ export default function AdminDashboard() {
 
         {/* Navigation Menu */}
         <div className="bg-[#1a1629] bg-opacity-95 rounded-xl shadow-xl p-4 border border-[#271E37] mb-8">
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-4 flex-wrap">
             <h3 className="text-lg font-semibold text-[#a78bfa]">Quick Access:</h3>
             <button
               onClick={() => navigate('/admin/vendor-requests')}
@@ -348,7 +348,16 @@ export default function AdminDashboard() {
               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
               </svg>
-              <span>Vendor Requests</span>
+              <span>Vendor Booth Requests</span>
+            </button>
+            <button
+              onClick={() => navigate('/admin/loyalty-requests')}
+              className="flex items-center gap-2 bg-[#f59e0b] bg-opacity-60 hover:bg-opacity-80 text-white px-4 py-2 rounded-lg transition-colors duration-200 border border-gray-600 hover:border-[#f59e0b]"
+            >
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v13m0-13V6a2 2 0 112 2h-2zm0 0V5.5A2.5 2.5 0 109.5 8H12zm-7 4h14M5 12a2 2 0 110-4h14a2 2 0 110 4M5 12v7a2 2 0 002 2h10a2 2 0 002-2v-7" />
+              </svg>
+              <span>🎁 Loyalty Program Requests</span>
             </button>
             <button
               onClick={() => navigate('/events-office/reports/attendees')}

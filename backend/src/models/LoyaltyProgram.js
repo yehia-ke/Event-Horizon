@@ -5,8 +5,8 @@ const loyaltyProgramSchema = new mongoose.Schema(
     vendorId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',
-      required: true,
-      unique: true // Each vendor can only have one active loyalty program
+      required: true
+      // Removed unique constraint - vendors can have multiple programs (but only one active at a time)
     },
     companyName: {
       type: String,
@@ -38,8 +38,30 @@ const loyaltyProgramSchema = new mongoose.Schema(
     },
     status: {
       type: String,
-      enum: ['active', 'cancelled'],
-      default: 'active'
+      enum: ['pending', 'active', 'rejected', 'cancelled'],
+      default: 'pending'
+    },
+    approvedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      default: null
+    },
+    approvedAt: {
+      type: Date,
+      default: null
+    },
+    rejectedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      default: null
+    },
+    rejectedAt: {
+      type: Date,
+      default: null
+    },
+    rejectionReason: {
+      type: String,
+      default: ''
     },
     brandLogo: {
       type: String, // URL or base64 image
@@ -80,5 +102,6 @@ const loyaltyProgramSchema = new mongoose.Schema(
 loyaltyProgramSchema.index({ status: 1 });
 loyaltyProgramSchema.index({ promoCode: 1 });
 loyaltyProgramSchema.index({ vendorId: 1 });
+loyaltyProgramSchema.index({ vendorId: 1, status: 1 }); // Compound index for finding active programs per vendor
 
 export const LoyaltyProgram = mongoose.model('LoyaltyProgram', loyaltyProgramSchema);

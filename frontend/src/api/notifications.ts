@@ -10,11 +10,18 @@ export interface Notification {
     eventType: string
     status: string
   }
+  loyaltyProgramId?: string | {
+    _id: string
+    companyName: string
+    discountRate: number
+    promoCode: string
+    status: string
+  }
   eventName?: string
   eventType?: string
   eventStartTime?: string
   message: string
-  type: 'event_reminder_1day' | 'event_reminder_1hour' | 'vendor_request_pending' | 'vendor_request_approved' | 'vendor_request_rejected'
+  type: 'event_reminder_1day' | 'event_reminder_1hour' | 'vendor_request_pending' | 'vendor_request_approved' | 'vendor_request_rejected' | 'loyalty_program_pending' | 'loyalty_program_approved' | 'loyalty_program_rejected' | 'new_loyalty_partner'
   isRead: boolean
   createdAt: string
 }
@@ -43,6 +50,19 @@ export async function getVendorRequestNotifications(isRead?: boolean) {
 
 export async function getUnreadVendorRequestCount() {
   return api<{ count: number }>('/api/notifications/vendor-requests/unread-count', { method: 'GET' })
+}
+
+export async function getLoyaltyProgramNotifications(isRead?: boolean) {
+  const params = new URLSearchParams()
+  if (isRead !== undefined) {
+    params.append('isRead', String(isRead))
+  }
+  const url = `/api/notifications/loyalty-programs${params.toString() ? '?' + params.toString() : ''}`
+  return api<{ notifications: Notification[] }>(url, { method: 'GET' })
+}
+
+export async function getUnreadLoyaltyProgramCount() {
+  return api<{ count: number }>('/api/notifications/loyalty-programs/unread-count', { method: 'GET' })
 }
 
 export async function markNotificationAsRead(notificationId: string) {

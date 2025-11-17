@@ -35,23 +35,33 @@ export default function StudentHome() {
         
         <div className="bg-[#1a1629] bg-opacity-95 rounded-xl shadow-xl p-6 border border-[#271E37]">
           <h2 className="text-2xl font-semibold text-[#a78bfa] mb-6">Welcome, Student!</h2>
-          <p className="text-gray-300">
+          <p className="text-gray-300 mb-6">
             This is your student dashboard. Here you can view and register for events, 
             manage your registrations, and access student-specific features.
           </p>
-          <button 
-            onClick={() => navigate("/gym-schedule")} 
-            className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg mb-6 transition-colors duration-200 font-medium"
-          >
-            View Gym Schedule
-          </button>
           
-          <button
-            onClick = {() => navigate('/court-schedules')} // to redirect student to court schedules page
-            className="bg-[#a78bfa] hover:bg-[#8b5cf6] text-white px-6 py-3 rounded-lg transition-all duration-200 font-medium"
-          >
-            View Available Courts
-          </button>
+          <div className="flex flex-wrap gap-3">
+            <button 
+              onClick={() => navigate("/gym-schedule")} 
+              className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg transition-colors duration-200 font-medium"
+            >
+              View Gym Schedule
+            </button>
+            
+            <button
+              onClick={() => navigate('/court-schedules')}
+              className="bg-[#a78bfa] hover:bg-[#8b5cf6] text-white px-6 py-3 rounded-lg transition-all duration-200 font-medium"
+            >
+              View Available Courts
+            </button>
+            
+            <button
+              onClick={() => navigate('/loyalty-partners')}
+              className="bg-[#f59e0b] hover:bg-[#d97706] text-white px-6 py-3 rounded-lg transition-all duration-200 font-medium"
+            >
+              🎁 Loyalty Partners
+            </button>
+          </div>
         </div>
   {/* Registration is handled on the Events page via individual event cards */}
       </div>
