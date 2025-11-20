@@ -24,6 +24,11 @@ export async function registerForEvent(req, res, next) {
       return res.status(400).json({ success: false, message: 'Registration not supported for this event type' });
     }
 
+    // Check if registration deadline has passed
+    if (event.registrationDeadline && new Date() > new Date(event.registrationDeadline)) {
+      return res.status(400).json({ success: false, message: 'Registration deadline has passed for this event' });
+    }
+
     // Check if already registered
     if (event.participants.some(id => id.equals(userId))) {
       return res.status(400).json({ success: false, message: 'You are already registered for this event' });
@@ -103,6 +108,18 @@ const createConferenceSchema = Joi.object({
   extraResources: Joi.string().allow('').optional(),
   registrationDeadline: Joi.date().iso().required(),
   capacity: Joi.number().min(1).required()
+}).custom((value, helpers) => {
+  // Validate registration deadline is before start time
+  if (value.registrationDeadline && value.startTime) {
+    const deadline = new Date(value.registrationDeadline);
+    const start = new Date(value.startTime);
+    if (deadline >= start) {
+      return helpers.error('any.invalid', { 
+        message: 'Registration deadline must be before the event start time' 
+      });
+    }
+  }
+  return value;
 });
 
 // Joi schema for updating a conference
@@ -119,7 +136,15 @@ const updateConferenceSchema = Joi.object({
   extraResources: Joi.string().allow('').optional(),
   registrationDeadline: Joi.date().iso().optional(),
   capacity: Joi.number().min(1).optional()
-}).min(1); // At least one field must be provided
+}).min(1).custom((value, helpers) => {
+  // Validate registration deadline is before start time
+  // Need to check against existing data if only one field is being updated
+  if (value.registrationDeadline || value.startTime) {
+    // This will be validated in the controller with access to existing data
+    return value;
+  }
+  return value;
+}); // At least one field must be provided
 
 // Create a new conference
 export async function createConference(req, res, next) {
@@ -223,6 +248,17 @@ export async function updateConference(req, res, next) {
     // Check if user is the owner of the conference
     if (conference.ownerId.toString() !== userId.toString()) {
       return res.status(403).json({ success: false, message: 'You are not authorized to update this conference' });
+    }
+
+    // Validate registration deadline is before start time (considering both new and existing values)
+    const newDeadline = value.registrationDeadline ? new Date(value.registrationDeadline) : new Date(conference.registrationDeadline);
+    const newStartTime = value.startTime ? new Date(value.startTime) : new Date(conference.startTime);
+    
+    if (newDeadline >= newStartTime) {
+      return res.status(400).json({ 
+        success: false, 
+        message: 'Registration deadline must be before the event start time' 
+      });
     }
 
     // Update conference fields

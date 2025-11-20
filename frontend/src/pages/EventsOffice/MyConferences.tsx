@@ -78,6 +78,16 @@ export default function MyConferences() {
 
   async function handleCreateConference(e: React.FormEvent) {
     e.preventDefault()
+    
+    // Validate registration deadline is before start time
+    const deadline = new Date(formData.registrationDeadline)
+    const startTime = new Date(formData.startTime)
+    
+    if (deadline >= startTime) {
+      alert('Registration deadline must be before the event start time')
+      return
+    }
+    
     try {
       await createConference(formData)
       setShowCreateModal(false)
@@ -92,6 +102,18 @@ export default function MyConferences() {
   async function handleUpdateConference(e: React.FormEvent) {
     e.preventDefault()
     if (!editingConference) return
+
+    // Validate registration deadline is before start time (using final values)
+    const finalDeadline = formData.registrationDeadline || editingConference.registrationDeadline
+    const finalStartTime = formData.startTime || editingConference.startTime
+    
+    const deadline = new Date(finalDeadline)
+    const startTime = new Date(finalStartTime)
+    
+    if (deadline >= startTime) {
+      alert('Registration deadline must be before the event start time')
+      return
+    }
 
     try {
       const updateData: UpdateConferenceData = {}
@@ -326,9 +348,11 @@ export default function MyConferences() {
                     name="registrationDeadline"
                     value={formData.registrationDeadline}
                     onChange={handleInputChange}
+                    max={formData.startTime || undefined}
                     required
                     className="w-full bg-[#271E37] text-white px-4 py-2 rounded-lg border border-[#7c3aed] focus:outline-none focus:border-[#a78bfa]"
                   />
+                  <p className="text-gray-400 text-sm mt-1">Must be before event start time</p>
                 </div>
 
                 <div>
@@ -511,9 +535,11 @@ export default function MyConferences() {
                     name="registrationDeadline"
                     value={formData.registrationDeadline}
                     onChange={handleInputChange}
+                    max={formData.startTime || undefined}
                     required
                     className="w-full bg-[#271E37] text-white px-4 py-2 rounded-lg border border-[#7c3aed] focus:outline-none focus:border-[#a78bfa]"
                   />
+                  <p className="text-gray-400 text-sm mt-1">Must be before event start time</p>
                 </div>
 
                 <div>
