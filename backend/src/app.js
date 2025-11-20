@@ -1,14 +1,23 @@
 import express from 'express';
 import morgan from 'morgan';
 import cors from 'cors';
+
 import authRoutes from './routes/auth.js';
 import courtRoutes from './routes/court.js';
-import eventRoutes from './routes/event.js';
 import sessionRoutes from './routes/session.js';
 import userRoutes from './routes/user.js';
 import signupRequestRoutes from './routes/signupRequests.js';
+import vendorApplicationRoutes from './routes/vendorApplications.js';
 import debugRoutes from './routes/debug.js';
 import conferenceRoutes from './routes/conference.js';
+import eventRoutes from './routes/eventRoutes.js';
+import bazaarRoutes from './routes/bazaarRoutes.js';
+import vendorRoutes from './routes/vendorRoutes.js';
+
+
+
+
+
 
 const app = express();
 
@@ -24,8 +33,13 @@ app.use('/api/events', eventRoutes);
 app.use('/api/sessions', sessionRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/signup-requests', signupRequestRoutes);
+app.use('/api/vendor-applications', vendorApplicationRoutes);
 app.use('/api/debug', debugRoutes);
 app.use('/api/conferences', conferenceRoutes);
+
+app.use('/api/bazaars', bazaarRoutes);
+app.use("/api/vendors", vendorRoutes);
+app.use("/api/vendorapplications", vendorApplicationRoutes);
 
 // Not found
 app.use((req, res, next) => {

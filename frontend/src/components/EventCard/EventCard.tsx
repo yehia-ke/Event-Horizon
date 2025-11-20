@@ -1,8 +1,12 @@
 import { useState, useEffect } from 'react'
 import type { Event } from '../../api/events'
-import { registerForEvent, unregisterForEvent } from '../../api/events'
-import { getUserById, type User } from '../../api/users'
+import { registerForEvent, approveWorkshop, publishWorkshop, rejectWorkshop, makePendingWorkshop, unpublishWorkshop, requestWorkshopEdit, unrequestWorkshopEdit, deleteEvent } from '../../api/events'
+import { getCurrentUser } from '../../api/user'
+import { getUserById, type User, getAllProfessors, type Professor } from '../../api/users'
 import { formatDate } from '../../utils/date'
+import { ManageTrips } from '../ManageTrips/ManageTrips'
+import { useNavigate } from 'react-router-dom'
+import { updateWorkshop } from '../../api/workshops'
 
 interface EventCardProps {
   event: Event
@@ -11,11 +15,14 @@ interface EventCardProps {
 }
 
 export default function EventCard({ event, onParticipantsUpdate, onEventUpdate }: EventCardProps) {
+  const navigate = useNavigate()
   const [organizer, setOrganizer] = useState<User | null>(null)
+  const [professorParticipants, setProfessorParticipants] = useState<User[]>([])
   const [isRegistering, setIsRegistering] = useState(false)
-  const [isUnregistering, setIsUnregistering] = useState(false)
   const [registrationError, setRegistrationError] = useState<string | null>(null)
   const [registrationSuccess, setRegistrationSuccess] = useState(false)
+  const [showEditTripModal, setShowEditTripModal] = useState(false)
+  const [showEditWorkshopModal, setShowEditWorkshopModal] = useState(false)
   const isUpcoming = new Date(event.startTime) > new Date()
 
   useEffect(() => {
@@ -29,7 +36,27 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate }
       }
     }
     fetchOrganizer()
-  }, [event.ownerId])
+    
+    // Fetch professor participants for workshops and conferences
+    const fetchProfessorParticipants = async () => {
+      if (event.eventType === 'workshop' || event.eventType === 'conference') {
+        const professorIds = (event as { professorParticipants?: (string | { _id: string })[] }).professorParticipants
+        if (professorIds && Array.isArray(professorIds)) {
+          try {
+            const professors = await Promise.all(
+              professorIds.map((profId) => 
+                getUserById(typeof profId === 'string' ? profId : profId._id)
+              )
+            )
+            setProfessorParticipants(professors)
+          } catch (error) {
+            console.error('Error fetching professor participants:', error)
+          }
+        }
+      }
+    }
+    fetchProfessorParticipants()
+  }, [event])
 
   // Get current user info from JWT in localStorage
   function getCurrentUserInfo() {
@@ -50,30 +77,55 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate }
   const currentUserId = currentUserInfo?.id
   const currentUserType = currentUserInfo?.userType
 
+  const isEventsOffice = currentUserType === 'events_office' || currentUserType === 'eventsoffice'
+  const canDelete = currentUserType === 'admin' || currentUserType === 'events_office' || currentUserType === 'eventsoffice'
+
   // Allowed user types who can register for events (lowercase to match JWT)
   const allowedUserTypes = ['student', 'staff', 'ta', 'professor']
   const canRegister = currentUserType && allowedUserTypes.includes(currentUserType)
+  // Only allow registration for workshops and trips (backend expects those types)
+  const canRegisterForEvent = canRegister && (event.eventType === 'workshop' || event.eventType === 'trip')
 
   // Helper to get display name for any user type
   function getDisplayName(user: User | null): string {
     if (!user) return ''
-    if (typeof (user as any).adminName === 'string' && (user as any).adminName) return (user as any).adminName
-    if (typeof (user as any).eventName === 'string' && (user as any).eventName) return (user as any).eventName
-    if (typeof (user as any).companyName === 'string' && (user as any).companyName) return (user as any).companyName
-    if (typeof (user as any).firstName === 'string' && typeof (user as any).lastName === 'string' && (user as any).firstName && (user as any).lastName) return `${(user as any).firstName} ${(user as any).lastName}`
-    if (typeof (user as any).name === 'string' && (user as any).name) return (user as any).name
-    if (typeof (user as any).email === 'string' && (user as any).email) return (user as any).email
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const u = user as unknown as { [k: string]: any }
+  if (typeof u?.adminName === 'string' && u.adminName) return u.adminName
+  if (typeof u?.eventName === 'string' && u.eventName) return u.eventName
+  if (typeof u?.companyName === 'string' && u.companyName) return u.companyName
+  if (typeof u?.firstName === 'string' && typeof u?.lastName === 'string' && u.firstName && u.lastName) return `${u.firstName} ${u.lastName}`
+  if (typeof u?.name === 'string' && u.name) return u.name
+  if (typeof u?.email === 'string' && u.email) return u.email
     return 'Unknown'
   }
 
   // Some event types may not have participants
-  const participants = Array.isArray((event as any).participants) ? (event as any).participants : []
-  const isRegistered = currentUserId && participants.some(
-    (id: any) => typeof id === 'string' ? id === currentUserId : id?._id === currentUserId
-  )
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const participants: Array<string | { _id?: string }> = Array.isArray((event as unknown as any)?.participants) ? (event as unknown as any).participants : []
+  const isRegistered = Boolean(currentUserId && participants.some(
+    (id) => typeof id === 'string' ? id === currentUserId : Boolean(id && (id as { _id?: string })._id === currentUserId)
+  ))
+
+  // Check if professor is already participating in the workshop
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const professorParticipantIds: Array<string | { _id?: string }> = Array.isArray((event as unknown as any)?.professorParticipants) ? (event as unknown as any).professorParticipants : []
+  const isProfessorParticipant = Boolean(currentUserType === 'professor' && currentUserId && professorParticipantIds.some(
+    (id) => typeof id === 'string' ? id === currentUserId : Boolean(id && (id as { _id?: string })._id === currentUserId)
+  ))
+
+  // Determine if edit has been requested (some events may have this flag)
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const editRequestedFlag = !!(event as any)?.editRequested
+
+  // Check if current user is the owner of this workshop
+  const ownerIdString = typeof event.ownerId === 'string' 
+    ? event.ownerId 
+    : (event.ownerId as { _id?: string })?._id
+  const isOwner = currentUserId && ownerIdString === currentUserId
 
   const handleRegister = async () => {
-    if (!currentUserId || !canRegister) return
+    if (!currentUserId || !canRegisterForEvent) return
     
     setIsRegistering(true)
     setRegistrationError(null)
@@ -82,14 +134,29 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate }
     // Store original state for rollback
     const wasRegistered = isRegistered
     
-    try {
+  try {
       // 1. OPTIMISTIC UPDATE - Update parent state immediately
       if (onParticipantsUpdate) {
         onParticipantsUpdate(event._id, currentUserId, true)
       }
       
-      // 2. API CALL - Update database
-      await registerForEvent(event._id)
+      // 2. Resolve current user details and call API with full payload
+      const currentUser = await getCurrentUser()
+      const name = currentUser?.name ?? ((currentUser?.firstName || currentUser?.lastName) ? `${currentUser?.firstName ?? ''} ${currentUser?.lastName ?? ''}`.trim() : currentUser?.email ?? '')
+      const email = currentUser?.email ?? ''
+      const studentOrStaffId = currentUser?.gucId ?? currentUser?.studentOrStaffId ?? currentUser?.id ?? currentUser?._id ?? ''
+
+      if (!name || !email || !studentOrStaffId) {
+        throw new Error('Your profile is missing required information (name, email, or GUC ID). Please update your profile before registering.')
+      }
+
+      await registerForEvent({
+        name,
+        email,
+        studentOrStaffId,
+        eventName: event.eventName,
+        eventType: event.eventType as 'workshop' | 'trip'
+      })
       
       // 3. SUCCESS - Show confirmation
       setRegistrationSuccess(true)
@@ -112,41 +179,136 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate }
     }
   }
 
-  const handleUnregister = async () => {
-    if (!currentUserId || !canRegister) return
-    
-    setIsUnregistering(true)
-    setRegistrationError(null)
-    setRegistrationSuccess(false)
-    
-    // Store original state for rollback
-    const wasRegistered = isRegistered
-    
+  
+
+  // Events Office actions (approve/publish/reject/make pending/unpublish/request edit)
+  const handleApproveWorkshop = async () => {
     try {
-      // 1. OPTIMISTIC UPDATE - Update parent state immediately
-      if (onParticipantsUpdate) {
-        onParticipantsUpdate(event._id, currentUserId, false)
-      }
-      
-      // 2. API CALL - Update database
-      await unregisterForEvent(event._id)
-      
-      // 3. BACKGROUND SYNC - Refresh data after delay if needed
-      setTimeout(() => {
-        if (onEventUpdate) {
-          onEventUpdate()
-        }
-      }, 3000) // Refresh after 3 seconds to ensure consistency
-      
+      await approveWorkshop(event._id)
+      if (onEventUpdate) onEventUpdate()
+      alert('Workshop approved successfully')
     } catch (error) {
-      // 4. REVERT ON ERROR - Rollback optimistic update
-      if (onParticipantsUpdate && wasRegistered) {
-        onParticipantsUpdate(event._id, currentUserId, true)
-      }
-      setRegistrationError(error instanceof Error ? error.message : 'Failed to unregister for event')
-    } finally {
-      setIsUnregistering(false)
+      const msg = error instanceof Error ? error.message : String(error)
+      alert(`Failed to approve workshop: ${msg}`)
     }
+  }
+
+  const handlePublishWorkshop = async () => {
+    try {
+      await publishWorkshop(event._id)
+      if (onEventUpdate) onEventUpdate()
+      alert('Workshop published successfully')
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : String(error)
+      alert(`Failed to publish workshop: ${msg}`)
+    }
+  }
+
+  const handleRejectWorkshop = async () => {
+    try {
+      await rejectWorkshop(event._id)
+      if (onEventUpdate) onEventUpdate()
+      alert('Workshop rejected successfully')
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : String(error)
+      alert(`Failed to reject workshop: ${msg}`)
+    }
+  }
+
+  const handleMakePendingWorkshop = async () => {
+    try {
+      await makePendingWorkshop(event._id)
+      if (onEventUpdate) onEventUpdate()
+      alert('Workshop set to pending successfully')
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : String(error)
+      alert(`Failed to make workshop pending: ${msg}`)
+    }
+  }
+
+  const handleUnpublishWorkshop = async () => {
+    try {
+      await unpublishWorkshop(event._id)
+      if (onEventUpdate) onEventUpdate()
+      alert('Workshop unpublished successfully')
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : String(error)
+      alert(`Failed to unpublish workshop: ${msg}`)
+    }
+  }
+
+  const handleRequestWorkshopEdit = async () => {
+    try {
+      await requestWorkshopEdit(event._id)
+      if (onEventUpdate) onEventUpdate()
+      alert('Edit request sent to workshop creator successfully')
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : String(error)
+      alert(`Failed to request edit: ${msg}`)
+    }
+  }
+
+  const handleUnrequestWorkshopEdit = async () => {
+    try {
+      await unrequestWorkshopEdit(event._id)
+      if (onEventUpdate) onEventUpdate()
+      alert('Edit request cancelled successfully')
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : String(error)
+      alert(`Failed to cancel edit request: ${msg}`)
+    }
+  }
+
+  const handleDeleteEvent = async () => {
+    if (!confirm(`Are you sure you want to delete the event "${event.eventName}"? This action cannot be undone.`)) return
+    try {
+      await deleteEvent(event._id)
+      if (onEventUpdate) onEventUpdate()
+      alert('Event deleted successfully')
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err)
+      alert(`Failed to delete event: ${msg}`)
+    }
+  }
+
+  const handleEditTrip = () => {
+    // Check if trip has already started
+    const start = new Date(event.startTime)
+    const isPast = start.getTime() < Date.now()
+    
+    if (isPast) {
+      alert('Cannot edit a trip that has already started')
+      return
+    }
+    
+    setShowEditTripModal(true)
+  }
+
+  const handleEditBazaar = () => {
+    // Check if bazaar has already started
+    const start = new Date(event.startTime)
+    const isPast = start.getTime() < Date.now()
+    
+    if (isPast) {
+      alert('Cannot edit a bazaar that has already started')
+      return
+    }
+    
+    // Navigate to the edit bazaar page
+    navigate(`/events-office/bazaars/edit/${event._id}`)
+  }
+
+  const handleEditWorkshop = () => {
+    // Check if workshop has already started
+    const start = new Date(event.startTime)
+    const isPast = start.getTime() < Date.now()
+    
+    if (isPast) {
+      alert('Cannot edit a workshop that has already started')
+      return
+    }
+    
+    setShowEditWorkshopModal(true)
   }
 
   return (
@@ -164,6 +326,27 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate }
             }`}>
               {event.eventType.toUpperCase()}
             </span>
+            {isOwner && event.eventType === 'workshop' && (
+              <span className="px-2 py-1 text-xs font-medium rounded bg-green-600 text-white">
+                Owner
+              </span>
+            )}
+            {((isOwner || isEventsOffice) && editRequestedFlag && event.eventType === 'workshop') && (
+              <span className="px-2 py-1 text-xs font-medium rounded bg-orange-500 text-white animate-pulse">
+                Edit Requested
+              </span>
+            )}
+            {event.eventType === 'workshop' && event.status && (
+              <span className={`px-2 py-1 text-xs font-medium rounded ${
+                event.status === 'published' ? 'bg-green-700 text-white' :
+                event.status === 'approved' ? 'bg-blue-700 text-white' :
+                event.status === 'rejected' ? 'bg-red-700 text-white' :
+                event.status === 'pending' ? 'bg-yellow-700 text-white' :
+                'bg-gray-700 text-white'
+              }`}>
+                {event.status.charAt(0).toUpperCase() + event.status.slice(1)}
+              </span>
+            )}
           </div>
         </div>
         {!isUpcoming && (
@@ -226,6 +409,21 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate }
             <p className="text-gray-400 text-xs uppercase tracking-wider mb-2">Full Agenda</p>
             <p className="text-gray-200 whitespace-pre-line leading-relaxed">{event.fullAgenda}</p>
           </div>
+          {professorParticipants.length > 0 && (
+            <div className="bg-[#271E37]/30 p-4 rounded-lg mt-4">
+              <p className="text-gray-400 text-xs uppercase tracking-wider mb-2">Participating Professors</p>
+              <div className="space-y-2">
+                {professorParticipants.map((professor) => (
+                  <div key={professor._id} className="flex items-center gap-2 text-gray-200">
+                    <svg className="w-4 h-4 text-[#a78bfa]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                    </svg>
+                    <span>{getDisplayName(professor)}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -324,6 +522,21 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate }
               <p className="text-gray-200 whitespace-pre-line leading-relaxed">{event.fullAgenda}</p>
             </div>
           </div>
+          {professorParticipants.length > 0 && (
+            <div className="bg-[#271E37]/30 p-4 rounded-lg mt-4">
+              <p className="text-gray-400 text-xs uppercase tracking-wider mb-2">Participating Professors</p>
+              <div className="space-y-2">
+                {professorParticipants.map((professor) => (
+                  <div key={professor._id} className="flex items-center gap-2 text-gray-200">
+                    <svg className="w-4 h-4 text-[#a78bfa]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                    </svg>
+                    <span>{getDisplayName(professor)}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -342,37 +555,21 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate }
                   </svg>
                   Registered Successfully
                 </div>
-              ) : isRegistered ? (
-                canRegister ? (
-                  <button
-                    onClick={handleUnregister}
-                    disabled={isUnregistering}
-                    className={`px-6 py-2 rounded-lg font-medium transition-all duration-200 flex items-center gap-2
-                      ${isUnregistering
-                        ? 'bg-red-500/20 text-red-300 cursor-not-allowed'
-                        : 'bg-red-600 hover:bg-red-700 text-white'
-                      }`}
-                  >
-                    {isUnregistering ? (
-                      <>
-                        <div className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin"></div>
-                        Unregistering...
-                      </>
-                    ) : (
-                      <>
-                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                        </svg>
-                        Unregister
-                      </>
-                    )}
-                  </button>
-                ) : (
-                  <div className="px-4 py-2 bg-gray-500/20 text-gray-300 rounded-lg text-sm">
-                    Registered (Cannot modify)
-                  </div>
-                )
-              ) : canRegister ? (
+                      ) : isRegistered ? (
+                        <div className="px-4 py-2 bg-green-600 text-white rounded-lg flex items-center gap-2">
+                          <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                          </svg>
+                          Registered
+                        </div>
+              ) : isProfessorParticipant ? (
+                <div className="px-4 py-2 bg-blue-600 text-white rounded-lg flex items-center gap-2">
+                  <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                  </svg>
+                  Participating
+                </div>
+              ) : canRegisterForEvent ? (
                 <button
                   onClick={handleRegister}
                   disabled={isRegistering}
@@ -397,9 +594,97 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate }
                   )}
                 </button>
               ) : (
-                <div className="px-4 py-2 bg-gray-500/20 text-gray-300 rounded-lg text-sm">
-                  Registration not available for your user type
+                <div></div>
+              )}
+              
+              {/* Edit button for Trips - only for events_office */}
+              {isEventsOffice && event.eventType === 'trip' && (
+                <button
+                  onClick={handleEditTrip}
+                  className="text-blue-400 hover:text-blue-300 hover:bg-blue-900 hover:bg-opacity-30 transition-colors p-1 rounded-lg border border-blue-800 border-opacity-30"
+                  title="Edit Trip"
+                >
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                  </svg>
+                </button>
+              )}
+              
+              {/* Edit button for Bazaars - only for events_office */}
+              {isEventsOffice && event.eventType === 'bazaar' && (
+                <button
+                  onClick={handleEditBazaar}
+                  className="text-blue-400 hover:text-blue-300 hover:bg-blue-900 hover:bg-opacity-30 transition-colors p-1 rounded-lg border border-blue-800 border-opacity-30"
+                  title="Edit Bazaar"
+                >
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                  </svg>
+                </button>
+              )}
+              
+              {/* Edit button for Workshops - only for professors who own them */}
+              {isOwner && event.eventType === 'workshop' && currentUserType === 'professor' && (
+                <button
+                  onClick={handleEditWorkshop}
+                  className="text-blue-400 hover:text-blue-300 hover:bg-blue-900 hover:bg-opacity-30 transition-colors p-1 rounded-lg border border-blue-800 border-opacity-30"
+                  title="Edit Workshop"
+                >
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                  </svg>
+                </button>
+              )}
+              
+              {/* Events Office small action buttons for workshops */}
+              {isEventsOffice && event.eventType === 'workshop' && (
+                <div className="flex items-center gap-2">
+                  {(event.status === 'pending' || !event.status || event.status === 'rejected') && (
+                    <button
+                      onClick={handleApproveWorkshop}
+                      className="text-green-400 hover:text-green-300 transition-colors p-1"
+                      title="Approve Workshop"
+                    >
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                      </svg>
+                    </button>
+                  )}
+
+                  {event.status === 'approved' && (
+                    <button
+                      onClick={handlePublishWorkshop}
+                      className="text-[#a78bfa] hover:text-white transition-colors px-3 py-1 bg-[#271E37] rounded-lg border border-[#a78bfa] text-xs"
+                      title="Publish Workshop"
+                    >
+                      Publish
+                    </button>
+                  )}
+
+                  {(event.status === 'pending' || !event.status || event.status === 'approved') && (
+                    <button
+                      onClick={handleRejectWorkshop}
+                      className="text-red-400 hover:text-red-300 transition-colors p-1"
+                      title="Reject Workshop"
+                    >
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                      </svg>
+                    </button>
+                  )}
                 </div>
+              )}
+              {/* Delete button - only for admin or events_office */}
+              {canDelete && (
+                <button
+                  onClick={handleDeleteEvent}
+                  className="text-orange-400 hover:text-orange-300 hover:bg-orange-900 hover:bg-opacity-30 transition-colors p-1 rounded-lg border border-orange-800 border-opacity-30"
+                  title={`Delete ${event.eventType.charAt(0).toUpperCase() + event.eventType.slice(1)}`}
+                >
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                  </svg>
+                </button>
               )}
             </div>
           )}
@@ -413,6 +698,446 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate }
             {registrationError}
           </div>
         )}
+      </div>
+      
+      {/* Events Office bottom actions: Make Pending, Unpublish, Request Edit */}
+      {isEventsOffice && event.eventType === 'workshop' && (event.status === 'rejected' || event.status === 'approved') && (
+        <div className="mt-3 flex justify-end">
+          <button 
+            onClick={handleMakePendingWorkshop}
+            className="text-yellow-400 hover:text-yellow-300 transition-colors px-2 py-1 bg-[#271E37] rounded border border-yellow-400 text-xs" 
+            title="Make Pending"
+          >
+            Make Pending
+          </button>
+        </div>
+      )}
+
+      {isEventsOffice && event.eventType === 'workshop' && event.status === 'published' && (
+        <div className="mt-3 flex justify-end">
+          <button 
+            onClick={handleUnpublishWorkshop}
+            className="text-blue-400 hover:text-blue-300 transition-colors px-2 py-1 bg-[#271E37] rounded border border-blue-400 text-xs" 
+            title="Unpublish Workshop"
+          >
+            Unpublish
+          </button>
+        </div>
+      )}
+  {isEventsOffice && event.eventType === 'workshop' && !editRequestedFlag && (
+        <div className="mt-3 flex justify-end">
+          <button 
+            onClick={handleRequestWorkshopEdit}
+            className="text-purple-400 hover:text-purple-300 transition-colors px-2 py-1 bg-[#271E37] rounded border border-purple-400 text-xs" 
+            title="Request Edit from Creator"
+          >
+            Request Edit
+          </button>
+        </div>
+      )}
+      
+      {isEventsOffice && event.eventType === 'workshop' && editRequestedFlag && (
+        <div className="mt-3 flex justify-end">
+          <button 
+            onClick={handleUnrequestWorkshopEdit}
+            className="text-orange-400 hover:text-orange-300 transition-colors px-2 py-1 bg-[#271E37] rounded border border-orange-400 text-xs" 
+            title="Cancel Edit Request"
+          >
+            Cancel Edit Request
+          </button>
+        </div>
+      )}
+      
+      {/* Trip Edit Modal */}
+      {event.eventType === 'trip' && (
+        <ManageTrips
+          isOpen={showEditTripModal}
+          selectedTrip={event}
+          onClose={() => {
+            setShowEditTripModal(false)
+            if (onEventUpdate) onEventUpdate()
+          }}
+        />
+      )}
+      
+      {/* Workshop Edit Modal - for professors who own the workshop */}
+      {event.eventType === 'workshop' && showEditWorkshopModal && (
+        <EditWorkshopModal
+          isOpen={showEditWorkshopModal}
+          workshop={event}
+          onClose={() => {
+            setShowEditWorkshopModal(false)
+            if (onEventUpdate) onEventUpdate()
+          }}
+        />
+      )}
+    </div>
+  )
+}
+
+// Workshop Edit Modal Component
+interface EditWorkshopModalProps {
+  isOpen: boolean
+  workshop: Event
+  onClose: () => void
+}
+
+function EditWorkshopModal({ isOpen, workshop, onClose }: EditWorkshopModalProps) {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const workshopData = workshop as any
+  
+  const [formData, setFormData] = useState({
+    eventName: workshop.eventName || '',
+    location: workshop.location || '',
+    description: workshop.description || '',
+    startTime: '',
+    endTime: '',
+    registrationDeadline: '',
+    fullAgenda: workshopData.fullAgenda || '',
+    faculty: workshopData.faculty || '',
+    budget: workshopData.budget?.toString() || '',
+    fundingSource: workshopData.fundingSource || '',
+    extraResources: workshopData.extraResources || '',
+    capacity: workshopData.capacity?.toString() || '',
+    professorParticipants: workshopData.professorParticipants || []
+  })
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [professors, setProfessors] = useState<Professor[]>([])
+  const [loadingProfessors, setLoadingProfessors] = useState(false)
+
+  // Fetch all professors
+  useEffect(() => {
+    const fetchProfessors = async () => {
+      setLoadingProfessors(true)
+      try {
+        const response = await getAllProfessors()
+        setProfessors(response.professors || [])
+      } catch (err) {
+        console.error('Error fetching professors:', err)
+      } finally {
+        setLoadingProfessors(false)
+      }
+    }
+    
+    if (isOpen) {
+      fetchProfessors()
+    }
+  }, [isOpen])
+
+  useEffect(() => {
+    if (!isOpen) return
+    
+    // Format dates for datetime-local inputs
+    const formatDateTime = (dateStr: string | Date) => {
+      const date = new Date(dateStr)
+      const pad = (n: number) => n.toString().padStart(2, '0')
+      const yyyy = date.getFullYear()
+      const mm = pad(date.getMonth() + 1)
+      const dd = pad(date.getDate())
+      const hh = pad(date.getHours())
+      const min = pad(date.getMinutes())
+      return `${yyyy}-${mm}-${dd}T${hh}:${min}`
+    }
+
+    setFormData({
+      eventName: workshop.eventName || '',
+      location: workshop.location || '',
+      description: workshop.description || '',
+      startTime: formatDateTime(workshop.startTime),
+      endTime: formatDateTime(workshop.endTime),
+      registrationDeadline: formatDateTime(workshop.registrationDeadline),
+      fullAgenda: workshopData.fullAgenda || '',
+      faculty: workshopData.faculty || '',
+      budget: workshopData.budget?.toString() || '',
+      fundingSource: workshopData.fundingSource || '',
+      extraResources: workshopData.extraResources || '',
+      capacity: workshopData.capacity?.toString() || '',
+      professorParticipants: workshopData.professorParticipants || []
+    })
+  }, [isOpen, workshop, workshopData])
+
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
+    setFormData(prev => ({
+      ...prev,
+      [e.target.name]: e.target.value
+    }))
+  }
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setSaving(true)
+    setError(null)
+
+    try {
+      const updateData = {
+        eventName: formData.eventName,
+        location: formData.location,
+        description: formData.description,
+        startTime: new Date(formData.startTime).toISOString(),
+        endTime: new Date(formData.endTime).toISOString(),
+        registrationDeadline: new Date(formData.registrationDeadline).toISOString(),
+        fullAgenda: formData.fullAgenda,
+        faculty: formData.faculty,
+        budget: Number(formData.budget),
+        fundingSource: formData.fundingSource,
+        extraResources: formData.extraResources,
+        capacity: Number(formData.capacity),
+        professorParticipants: formData.professorParticipants.map((p: string | { _id: string }) => 
+          typeof p === 'string' ? p : p._id
+        )
+      }
+
+      await updateWorkshop(workshop._id, updateData)
+      onClose()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to update workshop')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  if (!isOpen) return null
+
+  return (
+    <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 p-4">
+      <div className="bg-[#1a1629] rounded-xl shadow-xl border border-[#a78bfa] w-full max-w-3xl max-h-[90vh] overflow-y-auto">
+        <div className="sticky top-0 bg-[#1a1629] border-b border-[#271E37] p-6 flex justify-between items-center">
+          <h3 className="text-2xl font-bold text-[#a78bfa]">Edit Workshop</h3>
+          <button
+            onClick={onClose}
+            className="text-gray-400 hover:text-white text-2xl"
+          >
+            &times;
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="p-6">
+          {error && (
+            <div className="mb-4 p-3 bg-red-900/20 border border-red-500 rounded text-red-200">
+              {error}
+            </div>
+          )}
+
+          <div className="space-y-4">
+            <div>
+              <label className="block text-gray-300 mb-2">Workshop Name *</label>
+              <input
+                type="text"
+                name="eventName"
+                value={formData.eventName}
+                onChange={handleChange}
+                required
+                className="w-full px-4 py-2 rounded-lg bg-[#271E37] border border-[#3b2a5e] text-white focus:outline-none focus:ring-2 focus:ring-[#a78bfa]"
+              />
+            </div>
+
+            <div>
+              <label className="block text-gray-300 mb-2">Location *</label>
+              <select
+                name="location"
+                value={formData.location}
+                onChange={handleChange}
+                required
+                className="w-full px-4 py-2 rounded-lg bg-[#271E37] border border-[#3b2a5e] text-white focus:outline-none focus:ring-2 focus:ring-[#a78bfa]"
+              >
+                <option value="">Select Location</option>
+                <option value="GUC Cairo">GUC Cairo</option>
+                <option value="GUC Berlin">GUC Berlin</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-gray-300 mb-2">Description *</label>
+              <textarea
+                name="description"
+                value={formData.description}
+                onChange={handleChange}
+                required
+                rows={3}
+                className="w-full px-4 py-2 rounded-lg bg-[#271E37] border border-[#3b2a5e] text-white focus:outline-none focus:ring-2 focus:ring-[#a78bfa]"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-gray-300 mb-2">Start Time *</label>
+                <input
+                  type="datetime-local"
+                  name="startTime"
+                  value={formData.startTime}
+                  onChange={handleChange}
+                  required
+                  className="w-full px-4 py-2 rounded-lg bg-[#271E37] border border-[#3b2a5e] text-white focus:outline-none focus:ring-2 focus:ring-[#a78bfa]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-gray-300 mb-2">End Time *</label>
+                <input
+                  type="datetime-local"
+                  name="endTime"
+                  value={formData.endTime}
+                  onChange={handleChange}
+                  required
+                  className="w-full px-4 py-2 rounded-lg bg-[#271E37] border border-[#3b2a5e] text-white focus:outline-none focus:ring-2 focus:ring-[#a78bfa]"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-gray-300 mb-2">Registration Deadline *</label>
+              <input
+                type="datetime-local"
+                name="registrationDeadline"
+                value={formData.registrationDeadline}
+                onChange={handleChange}
+                required
+                className="w-full px-4 py-2 rounded-lg bg-[#271E37] border border-[#3b2a5e] text-white focus:outline-none focus:ring-2 focus:ring-[#a78bfa]"
+              />
+            </div>
+
+            <div>
+              <label className="block text-gray-300 mb-2">Full Agenda *</label>
+              <textarea
+                name="fullAgenda"
+                value={formData.fullAgenda}
+                onChange={handleChange}
+                required
+                rows={4}
+                className="w-full px-4 py-2 rounded-lg bg-[#271E37] border border-[#3b2a5e] text-white focus:outline-none focus:ring-2 focus:ring-[#a78bfa]"
+              />
+            </div>
+
+            <div>
+              <label className="block text-gray-300 mb-2">Faculty *</label>
+              <input
+                type="text"
+                name="faculty"
+                value={formData.faculty}
+                onChange={handleChange}
+                required
+                className="w-full px-4 py-2 rounded-lg bg-[#271E37] border border-[#3b2a5e] text-white focus:outline-none focus:ring-2 focus:ring-[#a78bfa]"
+              />
+            </div>
+
+            <div>
+              <label className="block text-gray-300 mb-2">Participating Professors</label>
+              {loadingProfessors ? (
+                <div className="text-gray-400 text-sm">Loading professors...</div>
+              ) : (
+                <div className="bg-[#271E37] border border-[#3b2a5e] rounded-lg p-3 max-h-48 overflow-y-auto">
+                  {professors.length === 0 ? (
+                    <div className="text-gray-400 text-sm">No professors available</div>
+                  ) : (
+                    professors.map((prof) => {
+                      const profId = typeof prof === 'object' && '_id' in prof ? prof._id : prof
+                      const isSelected = formData.professorParticipants.some((p: string | { _id: string }) => 
+                        typeof p === 'string' ? p === profId : p._id === profId
+                      )
+                      
+                      return (
+                        <label key={profId} className="flex items-center gap-2 py-2 hover:bg-[#3b2a5e]/30 px-2 rounded cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={isSelected}
+                            onChange={(e) => {
+                              if (e.target.checked) {
+                                setFormData(prev => ({
+                                  ...prev,
+                                  professorParticipants: [...prev.professorParticipants, profId]
+                                }))
+                              } else {
+                                setFormData(prev => ({
+                                  ...prev,
+                                  professorParticipants: prev.professorParticipants.filter((p: string | { _id: string }) => 
+                                    typeof p === 'string' ? p !== profId : p._id !== profId
+                                  )
+                                }))
+                              }
+                            }}
+                            className="rounded border-gray-400 text-[#a78bfa] focus:ring-[#a78bfa]"
+                          />
+                          <span className="text-gray-200">
+                            {prof.firstName} {prof.lastName} ({prof.email})
+                          </span>
+                        </label>
+                      )
+                    })
+                  )}
+                </div>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-gray-300 mb-2">Budget *</label>
+                <input
+                  type="number"
+                  name="budget"
+                  value={formData.budget}
+                  onChange={handleChange}
+                  required
+                  min="0"
+                  className="w-full px-4 py-2 rounded-lg bg-[#271E37] border border-[#3b2a5e] text-white focus:outline-none focus:ring-2 focus:ring-[#a78bfa]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-gray-300 mb-2">Funding Source *</label>
+                <input
+                  type="text"
+                  name="fundingSource"
+                  value={formData.fundingSource}
+                  onChange={handleChange}
+                  required
+                  className="w-full px-4 py-2 rounded-lg bg-[#271E37] border border-[#3b2a5e] text-white focus:outline-none focus:ring-2 focus:ring-[#a78bfa]"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-gray-300 mb-2">Extra Resources</label>
+              <textarea
+                name="extraResources"
+                value={formData.extraResources}
+                onChange={handleChange}
+                rows={2}
+                className="w-full px-4 py-2 rounded-lg bg-[#271E37] border border-[#3b2a5e] text-white focus:outline-none focus:ring-2 focus:ring-[#a78bfa]"
+              />
+            </div>
+
+            <div>
+              <label className="block text-gray-300 mb-2">Capacity *</label>
+              <input
+                type="number"
+                name="capacity"
+                value={formData.capacity}
+                onChange={handleChange}
+                required
+                min="1"
+                className="w-full px-4 py-2 rounded-lg bg-[#271E37] border border-[#3b2a5e] text-white focus:outline-none focus:ring-2 focus:ring-[#a78bfa]"
+              />
+            </div>
+          </div>
+
+          <div className="mt-6 flex justify-end gap-3">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-6 py-2 rounded-lg bg-gray-600 hover:bg-gray-700 text-white transition-colors"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={saving}
+              className="px-6 py-2 rounded-lg bg-[#a78bfa] hover:bg-[#8b5cf6] disabled:bg-gray-600 text-white transition-colors"
+            >
+              {saving ? 'Saving...' : 'Save Changes'}
+            </button>
+          </div>
+        </form>
       </div>
     </div>
   )

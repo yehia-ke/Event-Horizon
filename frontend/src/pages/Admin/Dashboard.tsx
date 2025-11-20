@@ -62,8 +62,8 @@ export default function AdminDashboard() {
   const [showCreateForm, setShowCreateForm] = useState<boolean>(false)
   const [createFormError, setCreateFormError] = useState<string | null>(null)
   const [createFormLoading, setCreateFormLoading] = useState<boolean>(false)
-  const [autoRefresh, setAutoRefresh] = useState<boolean>(true)
-  const [lastRefresh, setLastRefresh] = useState<Date>(new Date())
+  const [autoRefresh] = useState<boolean>(true)
+  const [, setLastRefresh] = useState<Date>(new Date())
   const [createForm, setCreateForm] = useState<CreateUserForm>({
     role: 'admin',
     email: '',
@@ -152,10 +152,6 @@ export default function AdminDashboard() {
     }
   }
 
-  async function handleRefresh() {
-    setLastRefresh(new Date())
-    await Promise.all([loadRequests(), loadUsers()])
-  }
 
   async function handleApprove(id: string) {
     try {
@@ -323,14 +319,38 @@ export default function AdminDashboard() {
   return (
     <div className="min-h-screen bg-gradient-to-br from-[#271E37] to-[#1a1629] p-6">
       <div className="max-w-7xl mx-auto">
-        <div className="flex justify-between items-center mb-8">
+        <div className="flex justify-between items-center mb-6">
           <h1 className="text-3xl font-bold text-[#a78bfa]">Admin Dashboard</h1>
-          <button
-            onClick={() => navigate('/events')}
-            className="bg-[#7c3aed] hover:bg-[#6d28d9] text-white px-4 py-2 rounded-lg transition-colors duration-200 font-medium"
-          >
-            View Events
-          </button>
+          <div className="flex gap-3">
+            <button
+              onClick={() => navigate('/events')}
+              className="bg-[#7c3aed] hover:bg-[#6d28d9] text-white px-4 py-2 rounded-lg transition-colors duration-200 font-medium"
+            >
+              View Events
+            </button>
+            <button
+              onClick={() => handleLogout()}
+              className="bg-[#7c3aed] hover:bg-[#6d28d9] text-white px-4 py-2 rounded-lg transition-colors duration-200 font-medium"
+            >
+              Logout
+            </button>
+          </div>
+        </div>
+
+        {/* Navigation Menu */}
+        <div className="bg-[#1a1629] bg-opacity-95 rounded-xl shadow-xl p-4 border border-[#271E37] mb-8">
+          <div className="flex items-center gap-4">
+            <h3 className="text-lg font-semibold text-[#a78bfa]">Quick Access:</h3>
+            <button
+              onClick={() => navigate('/admin/vendor-requests')}
+              className="flex items-center gap-2 bg-[#271E37] bg-opacity-60 hover:bg-opacity-80 text-white px-4 py-2 rounded-lg transition-colors duration-200 border border-gray-600 hover:border-[#a78bfa]"
+            >
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
+              </svg>
+              <span>Vendor Requests</span>
+            </button>
+          </div>
         </div>
         
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">

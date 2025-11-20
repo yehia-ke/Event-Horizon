@@ -1,12 +1,16 @@
-import { useNavigate } from 'react-router-dom'
-import { logout } from '../../api/auth'
+import { useNavigate } from 'react-router-dom';
+import { logout } from '../../api/auth';
 
 export default function ProfessorHome() {
-  const navigate = useNavigate()
+  const navigate = useNavigate();
 
   function handleLogout() {
-    logout()
-    navigate('/login')
+    logout();
+    navigate('/login');
+  }
+
+  function handleWorkshopCreation() {
+    navigate('/workshops/create');
   }
 
   return (
@@ -14,7 +18,7 @@ export default function ProfessorHome() {
       <div className="max-w-7xl mx-auto">
         <div className="flex justify-between items-center mb-8">
           <h1 className="text-3xl font-bold text-[#a78bfa]">Professor Dashboard</h1>
-          <div className="flex gap-4">
+          <div className="flex gap-3">
             <button
               onClick={() => navigate('/events')}
               className="bg-[#7c3aed] hover:bg-[#6d28d9] text-white px-4 py-2 rounded-lg transition-colors duration-200 font-medium"
@@ -32,12 +36,26 @@ export default function ProfessorHome() {
         
         <div className="bg-[#1a1629] bg-opacity-95 rounded-xl shadow-xl p-6 border border-[#271E37]">
           <h2 className="text-2xl font-semibold text-[#a78bfa] mb-6">Welcome, Professor!</h2>
-          <p className="text-gray-300">
+          <p className="text-gray-300 mb-6">
             This is your professor dashboard. Here you can view and register for events, 
             manage your registrations, and access professor-specific features.
           </p>
+          <div className="flex gap-3">
+            <button 
+              onClick={() => navigate("/gym-schedule")} 
+              className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg transition-colors duration-200 font-medium"
+            >
+              View Gym Schedule
+            </button>
+            <button
+              onClick={handleWorkshopCreation}
+              className="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg transition-colors duration-200 font-medium"
+            >
+              Create Workshop
+            </button>
+          </div>
         </div>
       </div>
     </div>
-  )
+  );
 }
