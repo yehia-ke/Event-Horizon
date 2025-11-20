@@ -45,6 +45,14 @@ export function ManageTrips({ isOpen, onClose, selectedTrip }: ManageTripsProps)
     }
   }, [isOpen, selectedTrip])
 
+  function toggleExcludedRole(role: string) {
+    setFormData(prev => {
+      const arr = (prev.excludedUserTypes as string[]) || []
+      const exists = arr.includes(role)
+      return { ...prev, excludedUserTypes: exists ? arr.filter(r => r !== role) : [...arr, role] }
+    })
+  }
+
 
 
 
@@ -123,7 +131,7 @@ export function ManageTrips({ isOpen, onClose, selectedTrip }: ManageTripsProps)
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center">
       <div className="absolute inset-0 bg-black opacity-50" onClick={onClose}></div>
-      <div className="relative w-full max-w-3xl bg-[#1a1629] rounded-xl p-6 border border-[#271E37] shadow-lg mx-4">
+      <div className="relative w-full max-w-3xl bg-[#1a1629] rounded-xl p-6 border border-[#271E37] shadow-lg mx-4 max-h-[90vh] overflow-y-auto">
         <div className="flex justify-between items-center mb-4">
           <h3 className="text-xl font-semibold text-[#a78bfa]">Trip Management</h3>
           <button onClick={onClose} className="text-gray-300 hover:text-white">Close</button>
@@ -195,6 +203,18 @@ export function ManageTrips({ isOpen, onClose, selectedTrip }: ManageTripsProps)
             className={`w-full bg-[#1a1629] border rounded-lg p-2 text-gray-200 ${errors.capacity ? 'border-red-500' : 'border-[#3b2f52]'}`}
           />
           {errors.capacity && <p className="text-xs text-red-400">{errors.capacity}</p>}
+          <div>
+            <label className="block text-gray-300 mb-2">Exclude User Types (they won't see this trip)</label>
+            <div className="flex flex-wrap gap-3 mb-2">
+              {['student','staff','professor','ta','vendor','events_office','admin'].map(role => (
+                <label key={role} className="inline-flex items-center gap-2 bg-[#1a1629] px-3 py-2 rounded-md border border-[#271E37]">
+                  <input type="checkbox" checked={((formData.excludedUserTypes as string[])||[]).includes(role)} onChange={() => toggleExcludedRole(role)} />
+                  <span className="text-gray-300 text-sm">{role}</span>
+                </label>
+              ))}
+            </div>
+            <p className="text-gray-400 text-sm">Selected roles will not see this trip in the events listings.</p>
+          </div>
           <div className="flex items-center gap-3">
             <button
               type="submit"

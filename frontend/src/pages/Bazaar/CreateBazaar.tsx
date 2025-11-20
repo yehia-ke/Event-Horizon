@@ -16,6 +16,7 @@ export default function CreateBazaarPage() {
   const [location, setLocation] = useState("");
   const [description, setDescription] = useState("");
   const [registrationDeadline, setRegistrationDeadline] = useState("");
+  const [excludedUserTypes, setExcludedUserTypes] = useState<string[]>([]);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
@@ -69,6 +70,7 @@ export default function CreateBazaarPage() {
           description,
           registrationDeadline,
           ownerId: decoded.id,
+          excludedUserTypes,
         }),
       });
 
@@ -152,6 +154,21 @@ export default function CreateBazaarPage() {
               className="w-full p-3 rounded-lg bg-[#271E37] text-white border border-[#3b2a5e] focus:ring-2 focus:ring-[#a78bfa]"
               required
             />
+          </div>
+
+          <div>
+            <label className="block text-gray-300 mb-2">Exclude User Types (they won't see this bazaar)</label>
+            <div className="flex flex-wrap gap-3 mb-2">
+              {['student','staff','professor','ta','vendor','events_office','admin'].map(role => (
+                <label key={role} className="inline-flex items-center gap-2 bg-[#1a1629] px-3 py-2 rounded-md border border-[#271E37]">
+                  <input type="checkbox" checked={excludedUserTypes.includes(role)} onChange={() => {
+                    setExcludedUserTypes(prev => prev.includes(role) ? prev.filter(r=>r!==role) : [...prev, role])
+                  }} />
+                  <span className="text-gray-300 text-sm">{role}</span>
+                </label>
+              ))}
+            </div>
+            <p className="text-gray-400 text-sm">Selected roles will not see this bazaar in the events listings.</p>
           </div>
 
           {error && <p className="text-red-500 font-medium">{error}</p>}

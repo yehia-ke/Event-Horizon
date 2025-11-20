@@ -28,6 +28,7 @@ export default function MyConferences() {
     budget: 0,
     fundingSource: 'GUC',
     extraResources: '',
+    excludedUserTypes: [],
     registrationDeadline: '',
     capacity: 0
   })
@@ -74,6 +75,17 @@ export default function MyConferences() {
     }))
   }
 
+  function toggleExcludedRole(role: string) {
+    setFormData(prev => {
+      const arr = prev.excludedUserTypes || []
+      const exists = arr.includes(role)
+      return {
+        ...prev,
+        excludedUserTypes: exists ? arr.filter(r => r !== role) : [...arr, role]
+      }
+    })
+  }
+
   async function handleCreateConference(e: React.FormEvent) {
     e.preventDefault()
     
@@ -87,7 +99,7 @@ export default function MyConferences() {
     }
     
     try {
-      await createConference(formData)
+      await createConference(formData as CreateConferenceData)
       setShowCreateModal(false)
       resetForm()
       fetchConferences()
@@ -126,6 +138,10 @@ export default function MyConferences() {
       if (formData.budget !== editingConference.budget) updateData.budget = formData.budget
       if (formData.fundingSource !== editingConference.fundingSource) updateData.fundingSource = formData.fundingSource
       if (formData.extraResources !== editingConference.extraResources) updateData.extraResources = formData.extraResources
+      // handle excludedUserTypes changes
+      if (JSON.stringify(formData.excludedUserTypes || []) !== JSON.stringify(editingConference.excludedUserTypes || [])) {
+        updateData.excludedUserTypes = formData.excludedUserTypes || []
+      }
       if (formData.registrationDeadline !== editingConference.registrationDeadline) updateData.registrationDeadline = formData.registrationDeadline
       if (formData.capacity !== editingConference.capacity) updateData.capacity = formData.capacity
 
@@ -152,6 +168,7 @@ export default function MyConferences() {
       budget: conference.budget,
       fundingSource: conference.fundingSource,
       extraResources: conference.extraResources || '',
+      excludedUserTypes: conference.excludedUserTypes || [],
       registrationDeadline: conference.registrationDeadline,
       capacity: conference.capacity
     })
@@ -431,6 +448,23 @@ export default function MyConferences() {
                   />
                 </div>
 
+                <div>
+                  <label className="block text-gray-300 mb-2">Exclude User Types (they won't see this conference)</label>
+                  <div className="flex flex-wrap gap-3">
+                    {['student','staff','professor','ta','vendor','events_office','admin'].map(role => (
+                      <label key={role} className="inline-flex items-center gap-2 bg-[#1a1629] px-3 py-2 rounded-md border border-[#271E37]">
+                        <input
+                          type="checkbox"
+                          checked={(formData.excludedUserTypes || []).includes(role)}
+                          onChange={() => toggleExcludedRole(role)}
+                        />
+                        <span className="text-gray-300 text-sm">{role}</span>
+                      </label>
+                    ))}
+                  </div>
+                  <p className="text-gray-400 text-sm mt-1">Selected roles will not see this conference in the events listings.</p>
+                </div>
+
                 <div className="flex gap-4 mt-6">
                   <button
                     type="submit"
@@ -604,6 +638,23 @@ export default function MyConferences() {
                     placeholder="Optional: List any additional resources needed"
                     className="w-full bg-[#271E37] text-white px-4 py-2 rounded-lg border border-[#7c3aed] focus:outline-none focus:border-[#a78bfa]"
                   />
+                </div>
+
+                <div>
+                  <label className="block text-gray-300 mb-2">Exclude User Types (they won't see this conference)</label>
+                  <div className="flex flex-wrap gap-3">
+                    {['student','staff','professor','ta','vendor','events_office','admin'].map(role => (
+                      <label key={role} className="inline-flex items-center gap-2 bg-[#1a1629] px-3 py-2 rounded-md border border-[#271E37]">
+                        <input
+                          type="checkbox"
+                          checked={(formData.excludedUserTypes || []).includes(role)}
+                          onChange={() => toggleExcludedRole(role)}
+                        />
+                        <span className="text-gray-300 text-sm">{role}</span>
+                      </label>
+                    ))}
+                  </div>
+                  <p className="text-gray-400 text-sm mt-1">Selected roles will not see this conference in the events listings.</p>
                 </div>
 
                 <div className="flex gap-4 mt-6">

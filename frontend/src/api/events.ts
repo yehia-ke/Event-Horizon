@@ -47,6 +47,7 @@ export interface BaseEvent {
   startTime: string
   endTime: string
   registrationDeadline: string
+  excludedUserTypes?: string[]
   createdAt: string
   updatedAt: string
 }
@@ -69,6 +70,7 @@ export interface Trip extends BaseEvent {
   price: number
   capacity: number
   participants: string[]
+  excludedUserTypes?: string[]
 }
 
 export interface Bazaar extends BaseEvent {

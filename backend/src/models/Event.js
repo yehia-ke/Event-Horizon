@@ -11,6 +11,8 @@ const eventSchema = new mongoose.Schema(
     startTime: { type: Date, required: true },
     endTime: { type: Date, required: true },
     registrationDeadline: { type: Date, required: true },
+    // Roles to exclude from seeing this event (e.g. ['student','vendor'])
+    excludedUserTypes: [{ type: String }],
     status: { type: String, enum: ['pending', 'approved', 'rejected', 'published'], default: 'pending' },
     editRequested: { type: Boolean, default: false }
   },

@@ -19,6 +19,8 @@ const createEventSchema = Joi.object({
   startTime: Joi.date().required(),
   endTime: Joi.date().required(),
   registrationDeadline: Joi.date().required(),
+  // Optional list of user roles that should NOT see this event
+  excludedUserTypes: Joi.array().items(Joi.string().valid('student','staff','professor','ta','events_office','admin','vendor')).optional(),
   
   // Workshop-specific fields
   fullAgenda: Joi.when('eventType', { is: 'workshop', then: Joi.string().required(), otherwise: Joi.forbidden() }),
@@ -98,7 +100,8 @@ export async function createEvent(req, res, next) {
       description,
       startTime: start,
       endTime: end,
-      registrationDeadline: deadline
+      registrationDeadline: deadline,
+      excludedUserTypes: value.excludedUserTypes || []
     };
 
     let newEvent;
@@ -268,7 +271,7 @@ export async function getAllEvents(req, res, next) {
     const filter = {};
     if (value.eventType) filter.eventType = value.eventType;
     if (value.ownerId) filter.ownerId = value.ownerId;
-    
+
     // If professorId is provided, find workshops where professor is owner OR participant
     if (value.professorId) {
       // Use $or to find events where professor is either owner or in professorParticipants array
@@ -280,8 +283,21 @@ export async function getAllEvents(req, res, next) {
       delete filter.ownerId;
     }
 
+    // Visibility filtering: hide events that explicitly exclude the requesting user's role
+    const userRole = req.user?.role;
+    let finalFilter = { ...filter };
+    if (userRole) {
+      const visibilityFilter = { $or: [ { excludedUserTypes: { $exists: false } }, { excludedUserTypes: { $nin: [userRole] } } ] };
+      // If there is already a top-level filter, combine using $and to preserve all constraints
+      if (Object.keys(filter).length > 0) {
+        finalFilter = { $and: [ filter, visibilityFilter ] };
+      } else {
+        finalFilter = visibilityFilter;
+      }
+    }
+
     // Populate owner data (User) for each event
-    const events = await Event.find(filter).populate('ownerId').lean();
+    const events = await Event.find(finalFilter).populate('ownerId').lean();
 
     res.json({ events });
   } catch (err) {
@@ -447,6 +463,8 @@ const createConferenceSchema = Joi.object({
   budget: Joi.number().min(0).required(),
   fundingSource: Joi.string().valid('external', 'GUC').required(),
   extraResources: Joi.string().allow('').optional(),
+  // Optional roles to exclude from seeing this conference
+  excludedUserTypes: Joi.array().items(Joi.string().valid('student','staff','professor','ta','events_office','admin','vendor')).optional(),
   registrationDeadline: Joi.date().iso().required(),
   capacity: Joi.number().min(1).required(),
   professorParticipants: Joi.array().items(Joi.string()).optional()
@@ -463,6 +481,7 @@ const updateConferenceSchema = Joi.object({
   budget: Joi.number().min(0).optional(),
   fundingSource: Joi.string().valid('external', 'GUC').optional(),
   extraResources: Joi.string().allow('').optional(),
+  excludedUserTypes: Joi.array().items(Joi.string().valid('student','staff','professor','ta','events_office','admin','vendor')).optional(),
   registrationDeadline: Joi.date().iso().optional(),
   capacity: Joi.number().min(1).optional(),
   professorParticipants: Joi.array().items(Joi.string()).optional()
