@@ -390,11 +390,14 @@ export async function getEventComments(req, res, next) {
   try {
     const { eventId } = req.params;
     if (!mongoose.Types.ObjectId.isValid(eventId)) return res.status(400).json({ message: 'Invalid event ID' });
-    const event = await Event.findById(eventId).populate('comments.userId', 'firstName lastName name email').lean();
+    // Ensure we populate user info and include _id so frontend can determine ownership
+    const event = await Event.findById(eventId).populate('comments.userId', '_id firstName lastName name email').lean();
     if (!event) return res.status(404).json({ message: 'Event not found' });
     const comments = (event.comments || []).map(c => ({
       _id: c._id,
       user: c.userId,
+      // include explicit userId (string/ObjectId) to make ownership checks straightforward on the client
+      userId: c.userId && (c.userId._id ? c.userId._id : c.userId),
       rating: c.rating,
       text: c.text,
       createdAt: c.createdAt,
@@ -431,15 +434,28 @@ export async function addCommentToEvent(req, res, next) {
       return res.status(403).json({ message: 'You are not allowed to comment on this event' });
     }
 
-    // If user already has a comment, update it
-    const existingIndex = (event.comments || []).findIndex(c => c.userId && c.userId.toString() === userId);
-    if (existingIndex !== -1) {
-      if (rating !== undefined) event.comments[existingIndex].rating = rating;
-      if (text !== undefined) event.comments[existingIndex].text = text;
-      event.comments[existingIndex].updatedAt = new Date();
+    // If a rating is being submitted, ensure this user hasn't already submitted a rating for this event.
+    // We still allow multiple textual comments per user, but only one numeric rating.
+    if (rating !== undefined && rating !== null) {
+      // Check if the user already has a rating entry
+      const existingIndex = (event.comments || []).findIndex(c => c.userId && String(c.userId) === String(userId) && c.rating !== undefined && c.rating !== null);
+      if (existingIndex !== -1) {
+        // Update the existing rating entry
+        event.comments[existingIndex].rating = rating
+        event.comments[existingIndex].updatedAt = new Date()
+        // If text is provided alongside the rating change, append a separate textual comment so we keep history
+        if (text && text.trim() !== '') {
+          event.comments.push({ userId, rating: undefined, text, createdAt: new Date() })
+        }
+      } else {
+        // No existing rating by this user; append new entry with rating (and optional text)
+        event.comments = event.comments || [];
+        event.comments.push({ userId, rating, text, createdAt: new Date() });
+      }
     } else {
+      // No numeric rating provided — append textual comment only
       event.comments = event.comments || [];
-      event.comments.push({ userId, rating, text, createdAt: new Date() });
+      event.comments.push({ userId, rating: undefined, text, createdAt: new Date() });
     }
 
     await event.save();
@@ -463,15 +479,21 @@ export async function deleteEventComment(req, res, next) {
 
     const comment = (event.comments || []).find(c => c._id && c._id.toString() === commentId);
     if (!comment) return res.status(404).json({ message: 'Comment not found' });
+    // Only admins are allowed to delete comments. Admin deletion removes only the textual
+    // portion of the comment (keeps the numeric rating) to preserve rating data.
+    const isAdmin = req.user && req.user.role === 'admin';
+    if (!isAdmin) return res.status(403).json({ message: 'Not authorized to delete this comment' });
 
-  // Allow deletion only by admins (server-enforced policy)
-  const isAdmin = req.user && req.user.role === 'admin';
-  if (!isAdmin) return res.status(403).json({ message: 'Not authorized to delete this comment' });
+    // Admin policy: remove only the textual part of the comment, keep the rating intact.
+    if (comment.text) {
+      comment.text = undefined;
+      comment.updatedAt = new Date();
+      await event.save();
+      return res.json({ success: true, message: 'Comment text removed; rating preserved' });
+    }
 
-    event.comments = (event.comments || []).filter(c => !(c._id && c._id.toString() === commentId));
-    await event.save();
-
-    res.json({ success: true, message: 'Comment deleted' });
+    // If there's no text to remove, respond with success (nothing to change).
+    return res.json({ success: true, message: 'No comment text to remove; rating preserved' });
   } catch (err) {
     next(err);
   }
