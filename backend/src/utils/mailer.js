@@ -104,3 +104,72 @@ export async function sendVerificationEmail(to, link) {
 export function isSmtpConfigured() {
   return Boolean(transporter)
 }
+
+/**
+ * Sends a notification email to all participants of a session.
+ * * @param {Array} participants - Array of participant objects (must contain .email)
+ * @param {'update'|'delete'} actionType - The type of action triggering the email
+ * @param {Object} sessionData - The session object (must contain sessionType and startDate)
+ */
+export async function sendSessionNotification(participants, actionType, sessionData) {
+  // 1. Safety Checks
+  if (!participants || participants.length === 0) {
+    return; // No one to email
+  }
+
+  // Extract valid emails only
+  const recipients = participants
+    .map(p => p.email)
+    .filter(email => email && typeof email === 'string');
+
+  if (recipients.length === 0) {
+    console.warn('[mailer] No valid email addresses found for participants');
+    return;
+  }
+
+  // 2. Format Data for the Email
+  // Ensure we handle date objects or date strings safely
+  const dateObj = new Date(sessionData.startDate);
+  const dateString = !isNaN(dateObj) ? dateObj.toLocaleString() : sessionData.startDate;
+  const typeName = sessionData.sessionType ? sessionData.sessionType.toUpperCase() : 'GYM';
+
+  // 3. Construct Subject and Body based on Action
+  let subject = '';
+  let text = '';
+
+  if (actionType === 'delete') {
+    subject = `IMPORTANT: ${typeName} Session Cancelled`;
+    text = `Hello,\n\nThis is a notification that the ${typeName} session scheduled for ${dateString} has been CANCELLED by the administration.\n\nWe apologize for the inconvenience.`;
+  } else {
+    // Default to update
+    subject = `UPDATE: ${typeName} Session Details Changed`;
+    text = `Hello,\n\nThe details for the ${typeName} session scheduled for ${dateString} have been updated (Time, Duration, or Capacity).\n\nPlease log in to your dashboard to view the changes.`;
+  }
+
+  // 4. Development / No-SMTP Fallback
+  if (!transporter) {
+    console.log('[mailer] SMTP not configured; logging session notification instead');
+    console.log(`[mailer] Action: ${actionType}`);
+    console.log(`[mailer] To (BCC): ${recipients.join(', ')}`);
+    console.log(`[mailer] Subject: ${subject}`);
+    return;
+  }
+
+  // 5. Send the Email
+  try {
+    const mailOptions = {
+      from: process.env.SMTP_FROM || smtpUser,
+      bcc: recipients, // Use BCC so students don't see each other's emails (Privacy)
+      subject,
+      text
+    };
+
+    console.log(`[mailer] sending session ${actionType} notification to ${recipients.length} users`);
+    const info = await transporter.sendMail(mailOptions);
+    console.log('[mailer] notification sent:', info.messageId || info.response);
+  } catch (err) {
+    console.error('[mailer] failed to send session notification:');
+    if (err && err.stack) console.error(err.stack);
+    else console.error(err);
+  }
+}
