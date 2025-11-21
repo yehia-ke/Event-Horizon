@@ -1,5 +1,6 @@
 import { Session } from '../models/Session.js';
 import { User } from '../models/User.js';
+import {sendSessionNotification} from '../utils/mailer.js';
 
 // Get all sessions (for Events Office)
 export async function getAllSessions(req, res, next) {
@@ -126,6 +127,9 @@ export async function updateSession(req, res, next) {
 
     await session.save();
 
+    const updateSession = await Session.findById(sessionId).populate('participants');
+    sendSessionNotification(updateSession.participants, 'update', updateSession);
+
     const updatedSession = await Session.findById(sessionId)
       .populate('participants', 'firstName lastName email gucId');
 
@@ -156,6 +160,8 @@ export async function deleteSession(req, res, next) {
         message: 'Cannot delete session with registered participants. Please remove all participants first.' 
       });
     }
+
+    sendSessionNotification(session.participants, 'delete', session);
 
     await Session.findByIdAndDelete(sessionId);
 
