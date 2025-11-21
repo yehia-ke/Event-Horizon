@@ -41,13 +41,14 @@ export const Workshop = Event.discriminator('workshop', new mongoose.Schema({
   fundingSource: { type: String, required: true },
   extraResources: { type: String },
   capacity: { type: Number, required: true },
+  price: { type: Number, required: false, default: 0 }, // Optional price - free if 0 or undefined
   participants: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
   professorParticipants: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true }]
 }));
 
 export const Trip = Event.discriminator('trip', new mongoose.Schema({
   location: { type: String, required: true }, // Required for trips
-  price: { type: Number, required: true },
+  price: { type: Number, required: false, default: 0 }, // Optional price - free if 0 or undefined
   capacity: { type: Number, required: true },
   participants: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }]
 }));

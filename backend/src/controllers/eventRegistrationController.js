@@ -33,6 +33,20 @@ export async function registerForEvent(req, res) {
       return res.status(404).json({ message: 'Event not found' });
     }
 
+    // CHECK IF EVENT REQUIRES PAYMENT (workshops and trips with price > 0)
+    const requiresPayment = (event.eventType === 'trip' || event.eventType === 'workshop') && 
+                           event.price !== undefined && 
+                           event.price > 0;
+    
+    if (requiresPayment) {
+      await session.abortTransaction();
+      return res.status(400).json({ 
+        message: `This ${event.eventType} requires payment. Please use the payment endpoint to register.`,
+        requiresPayment: true,
+        price: event.price
+      });
+    }
+
     // Check if event has capacity and is full
     if (event.capacity && event.participants && event.participants.length >= event.capacity) {
       await session.abortTransaction();

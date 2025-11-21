@@ -12,6 +12,7 @@ import mongoose from 'mongoose';
 import Joi from 'joi';
 import { Event, Workshop, Trip, Bazaar, Booth, Conference } from '../models/Event.js';
 import { User } from '../models/User.js';
+import { sendCommentDeletionWarning } from '../utils/mailer.js';
 
 // Joi schema for optional query parameters (eventType, ownerId, q, professorName)
 const getEventsSchema = Joi.object({
@@ -46,8 +47,9 @@ const createEventSchema = Joi.object({
   extraResources: Joi.when('eventType', { is: Joi.valid('workshop', 'conference'), then: Joi.string().allow('').optional(), otherwise: Joi.forbidden() }),
   capacity: Joi.when('eventType', { is: Joi.valid('workshop', 'trip'), then: Joi.number().required(), otherwise: Joi.forbidden() }),
   
-  // Trip-specific fields
-  price: Joi.when('eventType', { is: 'trip', then: Joi.number().required(), otherwise: Joi.forbidden() }),
+  // Trip and Workshop pricing - optional, can be 0 for free events
+  // Max $999,999.99 (Stripe limit)
+  price: Joi.when('eventType', { is: Joi.valid('trip', 'workshop'), then: Joi.number().min(0).max(999999.99).optional(), otherwise: Joi.forbidden() }),
   
   // Conference-specific fields
   websiteLink: Joi.when('eventType', { is: 'conference', then: Joi.string().uri().required(), otherwise: Joi.forbidden() }),
@@ -132,6 +134,7 @@ export async function createEvent(req, res, next) {
           fundingSource: typeSpecificData.fundingSource,
           extraResources: typeSpecificData.extraResources || '',
           capacity: typeSpecificData.capacity,
+          price: typeSpecificData.price || 0, // Optional price - defaults to 0 (free)
           participants: []
         });
         break;
@@ -469,12 +472,32 @@ export async function deleteEventComment(req, res, next) {
     const comment = (event.comments || []).find(c => c._id && c._id.toString() === commentId);
     if (!comment) return res.status(404).json({ message: 'Comment not found' });
 
-  // Allow deletion only by admins (server-enforced policy)
-  const isAdmin = req.user && req.user.role === 'admin';
-  if (!isAdmin) return res.status(403).json({ message: 'Not authorized to delete this comment' });
+    // Allow deletion only by admins (server-enforced policy)
+    const isAdmin = req.user && req.user.role === 'admin';
+    if (!isAdmin) return res.status(403).json({ message: 'Not authorized to delete this comment' });
 
+    // Get the user who posted the comment to send them a warning email
+    const commentUser = await User.findById(comment.userId);
+    
+    // Remove the comment
     event.comments = (event.comments || []).filter(c => !(c._id && c._id.toString() === commentId));
     await event.save();
+
+    // Send warning email to the user who posted the comment
+    if (commentUser && commentUser.email) {
+      try {
+        await sendCommentDeletionWarning(
+          commentUser.email, 
+          event.eventName || 'an event', 
+          'inappropriate content',
+          comment.text || 'No comment text available'
+        );
+        console.log(`[deleteEventComment] Warning email sent to ${commentUser.email}`);
+      } catch (emailErr) {
+        console.error('[deleteEventComment] Failed to send warning email:', emailErr);
+        // Don't fail the deletion if email fails
+      }
+    }
 
     res.json({ success: true, message: 'Comment deleted' });
   } catch (err) {
@@ -491,9 +514,8 @@ export async function approveWorkshop(req, res, next) {
       return res.status(404).json({ message: 'Event not found' });
     }
 
-    // Only admins can approve workshops
-    const isAdmin = req.user && req.user.role === 'admin';
-    if (!isAdmin) return res.status(403).json({ message: 'Not authorized to approve this workshop' });
+    // Authorization is handled by requireEventsOffice middleware
+    // No need for additional role check here
 
     event.status = 'approved';
     // Clear edit request when workshop is processed
@@ -720,6 +742,7 @@ export const createWorkshopEvent = async (req, res) => {
             extraResources,
             capacity,
             registrationDeadline,
+            price, // Optional price field
             ownerId // should be provided by frontend or from auth
         } = req.body;
 
@@ -738,6 +761,7 @@ export const createWorkshopEvent = async (req, res) => {
             fundingSource,
             extraResources,
             capacity,
+            price: price || 0, // Default to 0 (free) if not provided
             type: 'workshop'
         });
 

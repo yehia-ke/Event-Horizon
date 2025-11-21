@@ -8,6 +8,7 @@ import { ManageTrips } from '../ManageTrips/ManageTrips'
 import { useNavigate } from 'react-router-dom'
 import { updateWorkshop } from '../../api/workshops'
 import { addFavorite, removeFavorite, getFavorites } from '../../api/favorites'
+import PaymentModal from '../PaymentModal/PaymentModal'
 
 interface EventCardProps {
   event: Event
@@ -33,6 +34,12 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate, 
   const [reviewText, setReviewText] = useState('')
   const [reviewRating, setReviewRating] = useState<number | undefined>(undefined)
   const [submittingComment, setSubmittingComment] = useState(false)
+  const [showPaymentModal, setShowPaymentModal] = useState(false)
+  const [paymentRegistrationData, setPaymentRegistrationData] = useState<{
+    name: string;
+    email: string;
+    studentOrStaffId: string;
+  } | null>(null)
   const isUpcoming = new Date(event.startTime) > new Date()
 
   useEffect(() => {
@@ -217,12 +224,7 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate, 
     const wasRegistered = isRegistered
     
   try {
-      // 1. OPTIMISTIC UPDATE - Update parent state immediately
-      if (onParticipantsUpdate) {
-        onParticipantsUpdate(event._id, currentUserId, true)
-      }
-      
-      // 2. Resolve current user details and call API with full payload
+      // 1. Get current user details
       const currentUser = await getCurrentUser()
       const name = currentUser?.name ?? ((currentUser?.firstName || currentUser?.lastName) ? `${currentUser?.firstName ?? ''} ${currentUser?.lastName ?? ''}`.trim() : currentUser?.email ?? '')
       const email = currentUser?.email ?? ''
@@ -230,6 +232,26 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate, 
 
       if (!name || !email || !studentOrStaffId) {
         throw new Error('Your profile is missing required information (name, email, or GUC ID). Please update your profile before registering.')
+      }
+
+      // 2. Check if event requires payment (workshop or trip with price > 0)
+      const requiresPayment = (event.eventType === 'trip' || event.eventType === 'workshop') && 
+                             'price' in event && 
+                             event.price !== undefined && 
+                             event.price > 0
+
+      if (requiresPayment) {
+        // Show payment modal for paid events
+        setPaymentRegistrationData({ name, email, studentOrStaffId })
+        setShowPaymentModal(true)
+        setIsRegistering(false)
+        return
+      }
+
+      // 3. For free events (workshops/trips with price = 0 or no price), proceed with direct registration
+      // OPTIMISTIC UPDATE - Update parent state immediately
+      if (onParticipantsUpdate) {
+        onParticipantsUpdate(event._id, currentUserId, true)
       }
 
       await registerForEvent({
@@ -240,10 +262,10 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate, 
         eventType: event.eventType as 'workshop' | 'trip'
       })
       
-      // 3. SUCCESS - Show confirmation
+      // SUCCESS - Show confirmation
       setRegistrationSuccess(true)
       
-      // 4. BACKGROUND SYNC - Refresh data after delay if needed
+      // BACKGROUND SYNC - Refresh data after delay if needed
       setTimeout(() => {
         if (onEventUpdate) {
           onEventUpdate()
@@ -251,7 +273,7 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate, 
       }, 3000) // Refresh after 3 seconds to ensure consistency
       
     } catch (error) {
-      // 5. REVERT ON ERROR - Rollback optimistic update
+      // REVERT ON ERROR - Rollback optimistic update
       if (onParticipantsUpdate && !wasRegistered) {
         onParticipantsUpdate(event._id, currentUserId, false)
       }
@@ -259,6 +281,24 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate, 
     } finally {
       setIsRegistering(false)
     }
+  }
+
+  const handlePaymentSuccess = () => {
+    setShowPaymentModal(false)
+    setPaymentRegistrationData(null)
+    setRegistrationSuccess(true)
+    
+    // Update parent state
+    if (onParticipantsUpdate && currentUserId) {
+      onParticipantsUpdate(event._id, currentUserId, true)
+    }
+    
+    // Refresh after delay
+    setTimeout(() => {
+      if (onEventUpdate) {
+        onEventUpdate()
+      }
+    }, 1000)
   }
 
   const handleSubmitReview = async (e?: React.FormEvent) => {
@@ -839,6 +879,18 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate, 
               )}
               
               {/* Edit button for Trips - only for events_office */}
+              {isEventsOffice && event.eventType === 'trip' && (
+                <button
+                  onClick={handleEditTrip}
+                  className="text-blue-400 hover:text-blue-300 hover:bg-blue-900 hover:bg-opacity-30 transition-colors p-1 rounded-lg border border-blue-800 border-opacity-30"
+                  title="Edit Trip"
+                >
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                  </svg>
+                </button>
+              )}
+              
               {/* Archive button for Events Office, past events, not archived */}
               {showArchiveButton && (
                 <button
@@ -852,15 +904,6 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate, 
                   Archive
                 </button>
               )}
-                <button
-                  onClick={handleEditTrip}
-                  className="text-blue-400 hover:text-blue-300 hover:bg-blue-900 hover:bg-opacity-30 transition-colors p-1 rounded-lg border border-blue-800 border-opacity-30"
-                  title="Edit Trip"
-                >
-                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                  </svg>
-                </button>
               
               
               {/* Edit button for Bazaars - only for events_office */}
@@ -1024,6 +1067,22 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate, 
           }}
         />
       )}
+
+      {/* Payment Modal for Workshops and Trips with price > 0 */}
+      {showPaymentModal && paymentRegistrationData && (event.eventType === 'trip' || event.eventType === 'workshop') && 'price' in event && (
+        <PaymentModal
+          isOpen={showPaymentModal}
+          onClose={() => {
+            setShowPaymentModal(false)
+            setPaymentRegistrationData(null)
+          }}
+          eventId={event._id}
+          eventName={event.eventName}
+          amount={event.price || 0}
+          registrationData={paymentRegistrationData}
+          onPaymentSuccess={handlePaymentSuccess}
+        />
+      )}
     </div>
   )
 }
@@ -1052,6 +1111,7 @@ function EditWorkshopModal({ isOpen, workshop, onClose }: EditWorkshopModalProps
     fundingSource: workshopData.fundingSource || '',
     extraResources: workshopData.extraResources || '',
     capacity: workshopData.capacity?.toString() || '',
+    price: workshopData.price?.toString() || '0', // Optional price field
     professorParticipants: workshopData.professorParticipants || []
   })
   const [saving, setSaving] = useState(false)
@@ -1106,6 +1166,7 @@ function EditWorkshopModal({ isOpen, workshop, onClose }: EditWorkshopModalProps
       fundingSource: workshopData.fundingSource || '',
       extraResources: workshopData.extraResources || '',
       capacity: workshopData.capacity?.toString() || '',
+      price: workshopData.price?.toString() || '0',
       professorParticipants: workshopData.professorParticipants || []
     })
   }, [isOpen, workshop, workshopData])
@@ -1136,6 +1197,7 @@ function EditWorkshopModal({ isOpen, workshop, onClose }: EditWorkshopModalProps
         fundingSource: formData.fundingSource,
         extraResources: formData.extraResources,
         capacity: Number(formData.capacity),
+        price: formData.price ? Number(formData.price) : 0, // Include price in update
         professorParticipants: formData.professorParticipants.map((p: string | { _id: string }) => 
           typeof p === 'string' ? p : p._id
         )
@@ -1360,17 +1422,35 @@ function EditWorkshopModal({ isOpen, workshop, onClose }: EditWorkshopModalProps
               />
             </div>
 
-            <div>
-              <label className="block text-gray-300 mb-2">Capacity *</label>
-              <input
-                type="number"
-                name="capacity"
-                value={formData.capacity}
-                onChange={handleChange}
-                required
-                min="1"
-                className="w-full px-4 py-2 rounded-lg bg-[#271E37] border border-[#3b2a5e] text-white focus:outline-none focus:ring-2 focus:ring-[#a78bfa]"
-              />
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="block text-gray-300 mb-2">Capacity *</label>
+                <input
+                  type="number"
+                  name="capacity"
+                  value={formData.capacity}
+                  onChange={handleChange}
+                  required
+                  min="1"
+                  className="w-full px-4 py-2 rounded-lg bg-[#271E37] border border-[#3b2a5e] text-white focus:outline-none focus:ring-2 focus:ring-[#a78bfa]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-gray-300 mb-2">Price (USD)</label>
+                <input
+                  type="number"
+                  name="price"
+                  value={formData.price}
+                  onChange={handleChange}
+                  min="0"
+                  max="999999.99"
+                  step="0.01"
+                  className="w-full px-4 py-2 rounded-lg bg-[#271E37] border border-[#3b2a5e] text-white focus:outline-none focus:ring-2 focus:ring-[#a78bfa]"
+                  placeholder="0.00 (free)"
+                />
+                <p className="text-xs text-gray-400 mt-1">Max: $999,999.99</p>
+              </div>
             </div>
           </div>
 

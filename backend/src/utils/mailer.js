@@ -128,6 +128,87 @@ export function isSmtpConfigured() {
   return Boolean(transporter)
 }
 
+export async function sendCommentDeletionWarning(to, eventName, reason, commentText) {
+  const subject = 'Comment Deletion Warning - Event-Horizon'
+  const html = `
+    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
+      <div style="background-color: #fef2f2; border-left: 4px solid #dc2626; padding: 15px; margin-bottom: 20px;">
+        <h2 style="color: #dc2626; margin: 0;">⚠️ Comment Deletion Warning</h2>
+      </div>
+      
+      <p>Your comment on the event "<strong>${eventName}</strong>" has been removed by an administrator.</p>
+      
+      <div style="background-color: #f9fafb; border: 1px solid #e5e7eb; border-radius: 5px; padding: 15px; margin: 20px 0;">
+        <p style="margin: 0 0 10px 0; color: #666; font-size: 14px;"><strong>Your comment:</strong></p>
+        <p style="margin: 0; color: #374151; font-style: italic;">"${commentText}"</p>
+      </div>
+      
+      <p><strong>Reason:</strong> ${reason}</p>
+      
+      <div style="background-color: #fffbeb; border: 1px solid #fbbf24; border-radius: 5px; padding: 15px; margin: 20px 0;">
+        <h3 style="color: #92400e; margin-top: 0;">Community Guidelines Reminder</h3>
+        <ul style="color: #78350f; margin: 10px 0;">
+          <li>Keep comments respectful and constructive</li>
+          <li>Avoid offensive or inappropriate language</li>
+          <li>Stay on topic and relevant to the event</li>
+          <li>Do not spam or post misleading information</li>
+        </ul>
+      </div>
+      
+      <p style="color: #666; font-size: 14px;">
+        Please ensure your future comments comply with our community guidelines. 
+        Repeated violations may result in account restrictions.
+      </p>
+      
+      <p style="color: #666; font-size: 12px; margin-top: 30px;">
+        If you believe this was done in error, please contact support.
+      </p>
+    </div>
+  `
+  const text = `
+COMMENT DELETION WARNING
+
+Your comment on the event "${eventName}" has been removed by an administrator.
+
+Your comment: "${commentText}"
+
+Reason: ${reason}
+
+Please ensure your future comments comply with our community guidelines:
+- Keep comments respectful and constructive
+- Avoid offensive or inappropriate language
+- Stay on topic and relevant to the event
+- Do not spam or post misleading information
+
+Repeated violations may result in account restrictions.
+
+If you believe this was done in error, please contact support.
+  `
+
+  if (!transporter) {
+    console.log('[mailer] SMTP not configured; logging warning email instead')
+    console.log('[mailer] warning email for', to, 'event:', eventName, 'comment:', commentText)
+    return
+  }
+
+  try {
+    const mailOptions = {
+      from: process.env.SMTP_FROM || smtpUser,
+      to,
+      subject,
+      html,
+      text
+    }
+    console.log('[mailer] sending warning email', { to: mailOptions.to, from: mailOptions.from })
+    const info = await transporter.sendMail(mailOptions)
+    console.log('[mailer] sendMail result:', info && (info.messageId || info.response) ? (info.messageId || info.response) : info)
+  } catch (err) {
+    console.error('[mailer] smtp send failed:')
+    if (err && err.stack) console.error(err.stack)
+    else console.error(err)
+  }
+}
+
 /**
  * Sends a notification email to all participants of a session.
  * * @param {Array} participants - Array of participant objects (must contain .email)

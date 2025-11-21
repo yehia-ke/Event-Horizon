@@ -43,6 +43,7 @@ const WorkshopCreate = () => {
         fundingSource: 'internal',
         extraResources: '',
         capacity: '',
+        price: '', // Optional price field - workshop is free if 0 or empty
         registrationDeadline: '',
         professorParticipants: [] as string[],
     });
@@ -132,7 +133,8 @@ const WorkshopCreate = () => {
                 budget: Number(formData.requiredBudget),
                 fundingSource: formData.fundingSource,
                 extraResources: formData.extraResources,
-                capacity: Number(formData.capacity)
+                capacity: Number(formData.capacity),
+                price: formData.price ? Number(formData.price) : 0 // Default to 0 (free) if empty
             }
 
             const res = await api<{ message?: string; event?: unknown }>('/api/events', {
@@ -157,6 +159,7 @@ const WorkshopCreate = () => {
                 fundingSource: 'internal',
                 extraResources: '',
                 capacity: '',
+                price: '',
                 registrationDeadline: '',
                 professorParticipants: [],
             })
@@ -351,6 +354,23 @@ const WorkshopCreate = () => {
                                         placeholder="Enter capacity"
                                     />
                                 </label>
+                                <label className="block flex-1">
+                                    <span className="text-sm font-medium text-gray-300">Price (USD)</span>
+                                    <input
+                                        type="number"
+                                        name="price"
+                                        value={formData.price}
+                                        onChange={handleChange}
+                                        min="0"
+                                        max="999999.99"
+                                        step="0.01"
+                                        className="mt-1 block w-full rounded-lg p-3 bg-[#271E37] bg-opacity-60 border border-gray-600 text-white placeholder-gray-400 focus:border-[#a78bfa] focus:ring-1 focus:ring-[#a78bfa] focus:outline-none transition-colors"
+                                        placeholder="0.00 (free workshop)"
+                                    />
+                                    <p className="text-xs text-gray-400 mt-1">Leave as 0 for free workshop (Max: $999,999.99)</p>
+                                </label>
+                            </div>
+                            <div className="flex gap-4">
                                 <label className="block flex-1">
                                     <span className="text-sm font-medium text-gray-300">Registration Deadline *</span>
                                     <input

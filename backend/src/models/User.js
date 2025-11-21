@@ -30,7 +30,8 @@ export const Student = User.discriminator('student', new mongoose.Schema({
   lastName: { type: String, required: true },
   gucId: { type: String, required: true, index: true },
   registeredEvents: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Event' }],
-  favorites: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Event' }]
+  favorites: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Event' }],
+  wallet: { type: Number, default: 0, min: 0 }
 }, { toJSON: { virtuals: true } }).add({
   status: { type: String, enum: ['active', 'blocked'], default: 'active' }
 }));
@@ -42,7 +43,8 @@ export const Staff = User.discriminator('staff', new mongoose.Schema({
   lastName: { type: String, required: true },
   gucId: { type: String, required: true, index: true },
   registeredEvents: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Event' }],
-  favorites: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Event' }]
+  favorites: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Event' }],
+  wallet: { type: Number, default: 0, min: 0 }
 }, { toJSON: { virtuals: true } }).add({
   status: { type: String, enum: ['active', 'blocked'], default: 'active' }
 }));
@@ -54,7 +56,8 @@ export const Professor = User.discriminator('professor', new mongoose.Schema({
   registeredEvents: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Event' }],
   participatingWorkshops: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Event' }],
   participatingConferences: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Event' }],
-  favorites: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Event' }]
+  favorites: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Event' }],
+  wallet: { type: Number, default: 0, min: 0 }
 }, { toJSON: { virtuals: true } }).add({
   status: { type: String, enum: ['active', 'blocked'], default: 'active' }
 }));
@@ -64,7 +67,8 @@ export const TA = User.discriminator('ta', new mongoose.Schema({
   lastName: { type: String, required: true },
   gucId: { type: String, required: true, index: true },
   registeredEvents: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Event' }],
-  favorites: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Event' }]
+  favorites: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Event' }],
+  wallet: { type: Number, default: 0, min: 0 }
 }, { toJSON: { virtuals: true } }).add({
   status: { type: String, enum: ['active', 'blocked'], default: 'active' }
 }));

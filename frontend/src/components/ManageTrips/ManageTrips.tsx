@@ -54,7 +54,7 @@ export function ManageTrips({ isOpen, onClose, selectedTrip }: ManageTripsProps)
     const validationErrors: Record<string, string> = {};
     const name = (formData.eventName || '').toString().trim();
     const location = (formData.location || '').toString().trim();
-    const price = Number(formData.price ?? NaN);
+    const price = Number(formData.price ?? 0); // Default to 0 (free) if not provided
     const capacity = Number(formData.capacity ?? NaN);
     const start = formData.startTime ? new Date(formData.startTime) : null;
     const end = formData.endTime ? new Date(formData.endTime) : null;
@@ -65,7 +65,8 @@ export function ManageTrips({ isOpen, onClose, selectedTrip }: ManageTripsProps)
     if (!formData.startTime) validationErrors.startTime = 'Start time is required';
     if (!formData.endTime) validationErrors.endTime = 'End time is required';
     if (!formData.registrationDeadline) validationErrors.registrationDeadline = 'Registration deadline is required';
-    if (Number.isNaN(price)) validationErrors.price = 'Price is required and must be a number';
+    // Price is optional - can be 0 for free trips
+    if (Number.isNaN(price)) validationErrors.price = 'Price must be a valid number';
     else if (price < 0) validationErrors.price = 'Price cannot be negative';
     if (Number.isNaN(capacity)) validationErrors.capacity = 'Capacity is required and must be a number';
     else if (!Number.isInteger(capacity) || capacity <= 0) validationErrors.capacity = 'Capacity must be a positive integer';
@@ -146,8 +147,8 @@ export function ManageTrips({ isOpen, onClose, selectedTrip }: ManageTripsProps)
             className={`w-full bg-[#1a1629] border rounded-lg p-2 text-gray-200 ${errors.location ? 'border-red-500' : 'border-[#3b2f52]'}`}
           />
           {errors.location && <p className="text-xs text-red-400">{errors.location}</p>}
-          <label htmlFor="price" className="text-xs text-gray-400">Price</label>
-          <input id="price" type="number" placeholder="Price"
+          <label htmlFor="price" className="text-xs text-gray-400">Price (USD) - Max $999,999.99</label>
+          <input id="price" type="number" placeholder="Price" min="0" max="999999.99" step="0.01"
             value={formData.price ?? ""}
             onChange={(e) => { setFormData({ ...formData, price: e.target.value === '' ? undefined : Number(e.target.value) }); setErrors(prev => { const c = { ...prev }; delete c.price; return c; }); }}
             aria-invalid={!!errors.price}

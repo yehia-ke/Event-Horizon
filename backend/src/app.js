@@ -20,6 +20,7 @@ import eventRoutes from './routes/eventRoutes.js';
 import bazaarRoutes from './routes/bazaarRoutes.js';
 import vendorRoutes from './routes/vendorRoutes.js';
 import favoriteRoutes from './routes/favoriteRoutes.js';
+import paymentRoutes from './routes/payment.js';
 // ...existing code...
 
 const app = express();
@@ -48,6 +49,7 @@ app.use('/api/favorites', favoriteRoutes);
 
 app.use('/api/bazaars', bazaarRoutes);
 app.use("/api/vendors", vendorRoutes);
+app.use('/api/payments', paymentRoutes);
 app.use("/api/vendorapplications", vendorApplicationRoutes);
 
 // Not found
