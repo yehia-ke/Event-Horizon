@@ -75,7 +75,29 @@ if (smtpUser && smtpPass) {
 
 export async function sendVerificationEmail(to, link) {
   const subject = 'Verify your Event-Horizon account'
-  const text = `Please verify your account by visiting: ${link}`
+  const html = `
+    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
+      <h2 style="color: #a78bfa;">Welcome to Event-Horizon!</h2>
+      <p>Thank you for registering. Please verify your email address by clicking the button below:</p>
+      <div style="text-align: center; margin: 30px 0;">
+        <a href="${link}" 
+           style="background-color: #a78bfa; color: white; padding: 12px 30px; text-decoration: none; border-radius: 5px; display: inline-block;">
+          Verify Email Address
+        </a>
+      </div>
+      <p style="color: #666; font-size: 14px;">
+        Or copy and paste this link into your browser:<br/>
+        <a href="${link}" style="color: #a78bfa;">${link}</a>
+      </p>
+      <p style="color: #666; font-size: 14px;">
+        This link will expire in 24 hours.
+      </p>
+      <p style="color: #666; font-size: 12px; margin-top: 30px;">
+        If you didn't create an account, please ignore this email.
+      </p>
+    </div>
+  `
+  const text = `Welcome to Event-Horizon! Please verify your account by visiting: ${link}\n\nThis link will expire in 24 hours.`
 
   if (!transporter) {
     console.log('[mailer] SMTP not configured; logging verification link instead')
@@ -88,6 +110,7 @@ export async function sendVerificationEmail(to, link) {
       from: process.env.SMTP_FROM || smtpUser,
       to,
       subject,
+      html,
       text
     }
     console.log('[mailer] sending mail', { to: mailOptions.to, from: mailOptions.from })

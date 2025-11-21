@@ -3,6 +3,7 @@ import bcrypt from 'bcryptjs';
 import Joi from 'joi';
 import { User } from '../models/User.js';
 import { SignupRequest } from '../models/SignupRequest.js';
+import { sendVerificationEmail } from '../utils/mailer.js';
 
 const registerSchema = Joi.object({
   role: Joi.string().valid('student','staff','professor','ta','admin','events_office','vendor').required(),
@@ -106,6 +107,57 @@ export async function register(req, res, next) {
     }
 
     const user = await User.create(createData);
+    
+    // For students, use SignupRequest flow (like staff/professor/TA) for email verification
+    if (value.role === 'student') {
+      // Delete the user we just created (we'll create it after verification)
+      await User.deleteOne({ _id: user._id });
+      
+      // Create a SignupRequest with status 'approved' (students don't need admin approval)
+      const signupRequest = await SignupRequest.create({
+        role: value.role,
+        email: value.email,
+        passwordHash,
+        data: {
+          firstName: value.firstName,
+          lastName: value.lastName,
+          gucId: value.gucId
+        },
+        status: 'approved' // Auto-approved for students
+      });
+      
+      // Generate verification token that references the signup request
+      const verificationToken = jwt.sign(
+        { signupRequestId: signupRequest._id.toString(), t: 'approve' },
+        process.env.JWT_SECRET || 'dev',
+        { expiresIn: '24h' }
+      );
+      
+      // Create verification link
+      const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
+      const verificationLink = `${frontendUrl}/verify-email?token=${verificationToken}`;
+      
+      // Store verification info on the request
+      signupRequest.verificationToken = verificationToken;
+      signupRequest.verificationLink = verificationLink;
+      signupRequest.verificationSentAt = new Date();
+      await signupRequest.save();
+      
+      // Try to send verification email; if it fails, log it but don't crash
+      try {
+        await sendVerificationEmail(signupRequest.email, verificationLink);
+      } catch (err) {
+        console.error('Failed to send verification email for student:', err);
+        console.log('Verification link for', signupRequest.email, ':', verificationLink);
+      }
+      
+      return res.status(201).json({ 
+        message: 'Registration successful! Please check your email to verify your account.',
+        requiresVerification: true
+      });
+    }
+    
+    // For other roles, return token immediately
     const token = signToken(user);
     res.status(201).json({ token, user: publicUser(user) });
   } catch (err) { next(err); }
@@ -127,6 +179,13 @@ export async function login(req, res, next) {
 
     const passwordValid = await bcrypt.compare(value.password, user.passwordHash);
     if (!passwordValid) return res.status(401).json({ message: 'Invalid email or password' });
+
+    // Check if student's email is verified
+    if (user.role === 'student' && !user.emailVerified) {
+      return res.status(403).json({ 
+        message: 'Please verify your email before logging in. Check your inbox for the verification link.' 
+      });
+    }
 
     // Check if user is blocked (only for roles that have status field, admin cannot be blocked)
     if (['student', 'staff', 'professor', 'ta', 'vendor', 'events_office'].includes(user.role)) {

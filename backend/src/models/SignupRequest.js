@@ -1,7 +1,7 @@
 import mongoose from 'mongoose';
 
 const signupRequestSchema = new mongoose.Schema({
-  role: { type: String, enum: ['staff','professor','ta'], required: true },
+  role: { type: String, enum: ['staff','professor','ta','student'], required: true },
   email: { type: String, required: true, lowercase: true },
   passwordHash: { type: String, required: true },
   data: { type: mongoose.Schema.Types.Mixed }, // stores firstName/lastName/gucId/etc

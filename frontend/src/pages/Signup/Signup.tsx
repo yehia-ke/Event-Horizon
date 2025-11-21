@@ -98,7 +98,17 @@ function Signup() {
         payload.lastName = lastName
         payload.gucId = gucId
 
-        await registerWithoutLogin(payload)
+        const response = await registerWithoutLogin(payload) as { message?: string; requiresVerification?: boolean }
+        
+        // Handle student verification response
+        if (response && response.requiresVerification) {
+          navigate('/login', { 
+            state: { 
+              message: response.message || 'Registration successful! Please check your email to verify your account.'
+            } 
+          })
+          return
+        }
       }
       
       // Handle different response scenarios - but always redirect to login
