@@ -1,5 +1,6 @@
 import { useNavigate } from 'react-router-dom'
 import { logout } from '../../api/auth'
+import MyFavorites from '../../components/MyFavorites/MyFavorites'
 
 export default function StudentHome() {
   const navigate = useNavigate()
@@ -51,6 +52,9 @@ export default function StudentHome() {
             View Available Courts
           </button>
         </div>
+        
+        <MyFavorites />
+
   {/* Registration is handled on the Events page via individual event cards */}
       </div>
     </div>

@@ -1,5 +1,6 @@
 import { Session } from '../models/Session.js';
 import { User } from '../models/User.js';
+import {sendSessionNotification} from '../utils/mailer.js';
 
 // Get all sessions (for Events Office)
 export async function getAllSessions(req, res, next) {
@@ -94,12 +95,12 @@ export async function createSession(req, res, next) {
 export async function updateSession(req, res, next) {
   try {
     const { sessionId } = req.params;
-    const {
-      startDate,
-      duration,
-      sessionType,
-      maxParticipants
-    } = req.body;
+
+    // Only allow editing startDate and duration
+    const { startDate, duration } = req.body;
+    if ('sessionType' in req.body || 'maxParticipants' in req.body) {
+      return res.status(400).json({ message: 'Only date, time, and duration can be edited for a gym session.' });
+    }
 
     const session = await Session.findById(sessionId);
     if (!session) {
@@ -122,30 +123,12 @@ export async function updateSession(req, res, next) {
       session.duration = duration;
     }
 
-    if (sessionType) {
-      const validTypes = ['yoga', 'pilates', 'zumba', 'cross_circuit', 'aerobics', 'kickboxing'];
-      if (!validTypes.includes(sessionType)) {
-        return res.status(400).json({ message: 'Invalid session type' });
-      }
-      session.sessionType = sessionType;
-    }
 
-    if (maxParticipants) {
-      if (maxParticipants <= 0 || maxParticipants > 100) {
-        return res.status(400).json({ message: 'Max participants must be between 1 and 100' });
-      }
-      
-      // Check if new max is less than current participants
-      if (maxParticipants < session.participants.length) {
-        return res.status(400).json({ 
-          message: `Cannot reduce max participants below current participant count (${session.participants.length})` 
-        });
-      }
-      
-      session.maxParticipants = maxParticipants;
-    }
 
     await session.save();
+
+    const updateSession = await Session.findById(sessionId).populate('participants');
+    sendSessionNotification(updateSession.participants, 'update', updateSession);
 
     const updatedSession = await Session.findById(sessionId)
       .populate('participants', 'firstName lastName email gucId');
@@ -177,6 +160,8 @@ export async function deleteSession(req, res, next) {
         message: 'Cannot delete session with registered participants. Please remove all participants first.' 
       });
     }
+
+    sendSessionNotification(session.participants, 'delete', session);
 
     await Session.findByIdAndDelete(sessionId);
 

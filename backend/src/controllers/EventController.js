@@ -1,13 +1,30 @@
+// Archive an event (Events Office only)
+export async function archiveEvent(req, res, next) {
+  try {
+    const event = await Event.findByIdAndUpdate(req.params.id, { archived: true }, { new: true });
+    if (!event) return res.status(404).json({ message: 'Event not found' });
+    res.json({ success: true, event });
+  } catch (err) {
+    next(err);
+  }
+}
 import mongoose from 'mongoose';
 import Joi from 'joi';
 import { Event, Workshop, Trip, Bazaar, Booth, Conference } from '../models/Event.js';
 import { User } from '../models/User.js';
 
-// Joi schema for optional query parameters (eventType, ownerId)
+// Joi schema for optional query parameters (eventType, ownerId, q, professorName)
 const getEventsSchema = Joi.object({
   eventType: Joi.string().valid('workshop', 'trip', 'bazaar', 'booth', 'conference').optional(),
   ownerId: Joi.string().hex().length(24).optional(),
-  professorId: Joi.string().hex().length(24).optional()
+  professorId: Joi.string().hex().length(24).optional(),
+  q: Joi.string().trim().optional(),
+  professorName: Joi.string().trim().optional(),
+  location: Joi.string().trim().optional(),
+  startDate: Joi.date().iso().optional(),
+  endDate: Joi.date().iso().optional().min(Joi.ref('startDate')),
+  sortBy: Joi.string().valid('date:asc', 'date:desc').optional(),
+  archived: Joi.boolean().optional()
 });
 
 // Joi schema for event creation
@@ -265,25 +282,201 @@ export async function getAllEvents(req, res, next) {
     if (error) return res.status(400).json({ message: error.message });
 
     // Build query filter from optional params
-    const filter = {};
-    if (value.eventType) filter.eventType = value.eventType;
-    if (value.ownerId) filter.ownerId = value.ownerId;
-    
-    // If professorId is provided, find workshops where professor is owner OR participant
-    if (value.professorId) {
-      // Use $or to find events where professor is either owner or in professorParticipants array
-      filter.$or = [
-        { ownerId: value.professorId },
-        { professorParticipants: value.professorId }
+    const baseFilter = {};
+    if (value.archived !== undefined) {
+      baseFilter.archived = value.archived;
+    }
+    if (value.eventType) baseFilter.eventType = value.eventType;
+    if (value.ownerId) baseFilter.ownerId = value.ownerId;
+    if (value.location) {
+      baseFilter.location = { $regex: new RegExp(value.location.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i') };
+    }
+    // Exclude archived events unless explicitly requested
+    if (!('archived' in req.query)) {
+      // Show events where archived is false or missing
+      baseFilter.$or = [
+        { archived: false },
+        { archived: { $exists: false } }
       ];
-      // Remove ownerId from filter if it was set, as we're using $or now
-      delete filter.ownerId;
+    } else if (req.query.archived === 'true') {
+      baseFilter.archived = true;
+    }
+
+    const andClauses = [];
+
+    // Date range filter
+    if (value.startDate) {
+      andClauses.push({ startTime: { $gte: new Date(value.startDate) } });
+    }
+    if (value.endDate) {
+      // To include events that start on the end date, we look for events that start before the day after
+      const nextDay = new Date(value.endDate);
+      nextDay.setDate(nextDay.getDate() + 1);
+      andClauses.push({ startTime: { $lt: nextDay } });
+    }
+
+    // If professorId is provided, include events where professor is owner OR participant
+    if (value.professorId) {
+      andClauses.push({
+        $or: [
+          { ownerId: value.professorId },
+          { professorParticipants: value.professorId }
+        ]
+      });
+    }
+
+    // If q/professorName are provided, resolve matching professor ids by name
+    let professorIdsByName = [];
+    const nameQuery = (value.professorName || value.q || '').trim();
+    if (nameQuery) {
+      const regex = new RegExp(nameQuery.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+      const matchingProfs = await User.find({
+        role: 'professor',
+        $or: [
+          { firstName: { $regex: regex } },
+          { lastName: { $regex: regex } },
+          // Allow matching "first last" in a naive way by checking either name contains the query
+        ]
+      }).select('_id').lean();
+      professorIdsByName = matchingProfs.map(p => p._id);
+    }
+
+    // If q is provided, search by eventName OR professor involvement matched by name
+    if (value.q) {
+      // Exclude archived events unless explicitly requested
+      if (!('archived' in req.query)) {
+        baseFilter.$or = [
+          { archived: false },
+          { archived: { $exists: false } }
+        ];
+      } else if (req.query.archived === 'true') {
+        baseFilter.archived = true;
+      }
+    }
+
+    // If professorName specifically provided (stronger filter), require professor involvement
+    if (value.professorName && professorIdsByName.length > 0) {
+      andClauses.push({
+        $or: [
+          { ownerId: { $in: professorIdsByName } },
+          { professorParticipants: { $in: professorIdsByName } }
+        ]
+      });
+    } else if (value.professorName && professorIdsByName.length === 0) {
+      // If professorName was provided but no matches found, return empty result early
+      return res.json({ events: [] });
+    }
+
+    const filter = andClauses.length > 0 ? { ...baseFilter, $and: andClauses } : baseFilter;
+
+    // Determine sort order
+    let sortOrder = {};
+    if (value.sortBy) {
+      const [field, direction] = value.sortBy.split(':');
+      if (field === 'date') {
+        sortOrder = { startTime: direction === 'desc' ? -1 : 1 };
+      }
+    } else {
+      // Default sort: upcoming events first, then by start date
+      sortOrder = { startTime: 1 };
     }
 
     // Populate owner data (User) for each event
-    const events = await Event.find(filter).populate('ownerId').lean();
+    const events = await Event.find(filter).sort(sortOrder).populate('ownerId').lean();
 
     res.json({ events });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// --- Comments & Ratings API ---
+export async function getEventComments(req, res, next) {
+  try {
+    const { eventId } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(eventId)) return res.status(400).json({ message: 'Invalid event ID' });
+    const event = await Event.findById(eventId).populate('comments.userId', 'firstName lastName name email').lean();
+    if (!event) return res.status(404).json({ message: 'Event not found' });
+    const comments = (event.comments || []).map(c => ({
+      _id: c._id,
+      user: c.userId,
+      rating: c.rating,
+      text: c.text,
+      createdAt: c.createdAt,
+      updatedAt: c.updatedAt
+    }));
+    res.json({ comments });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function addCommentToEvent(req, res, next) {
+  try {
+    // Ensure userId is a string for reliable comparisons with ObjectId.toString()
+    const userId = String(req.user?.id);
+    const { eventId } = req.params;
+    const { rating, text } = req.body;
+
+    if (!mongoose.Types.ObjectId.isValid(eventId)) return res.status(400).json({ message: 'Invalid event ID' });
+    if (rating !== undefined && (typeof rating !== 'number' || rating < 1 || rating > 5)) {
+      return res.status(400).json({ message: 'Rating must be a number between 1 and 5' });
+    }
+
+    const event = await Event.findById(eventId);
+    if (!event) return res.status(404).json({ message: 'Event not found' });
+    // Only allow commenting if user is the event owner, a registered participant, a participating professor,
+    // or an admin/events office. We intentionally do NOT allow arbitrary public comments on published events.
+    const isOwner = event.ownerId && event.ownerId.toString() === userId;
+    const isParticipant = Array.isArray(event.participants) && event.participants.some(p => p.toString() === userId);
+    const isProfessorParticipant = Array.isArray(event.professorParticipants) && event.professorParticipants.some(p => p.toString() === userId);
+    const isAdminOrEventsOffice = req.user && (req.user.role === 'admin' || req.user.role === 'events_office' || req.user.role === 'eventsoffice');
+
+    if (!isOwner && !isParticipant && !isProfessorParticipant && !isAdminOrEventsOffice) {
+      return res.status(403).json({ message: 'You are not allowed to comment on this event' });
+    }
+
+    // If user already has a comment, update it
+    const existingIndex = (event.comments || []).findIndex(c => c.userId && c.userId.toString() === userId);
+    if (existingIndex !== -1) {
+      if (rating !== undefined) event.comments[existingIndex].rating = rating;
+      if (text !== undefined) event.comments[existingIndex].text = text;
+      event.comments[existingIndex].updatedAt = new Date();
+    } else {
+      event.comments = event.comments || [];
+      event.comments.push({ userId, rating, text, createdAt: new Date() });
+    }
+
+    await event.save();
+
+    // Return the updated comments (populate user info)
+    const populated = await Event.findById(eventId).populate('comments.userId', 'firstName lastName name email').lean();
+    res.json({ comments: populated.comments || [] });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function deleteEventComment(req, res, next) {
+  try {
+    // Ensure userId is a string for reliable comparisons with ObjectId.toString()
+    const userId = String(req.user?.id);
+    const { eventId, commentId } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(eventId) || !mongoose.Types.ObjectId.isValid(commentId)) return res.status(400).json({ message: 'Invalid id' });
+    const event = await Event.findById(eventId);
+    if (!event) return res.status(404).json({ message: 'Event not found' });
+
+    const comment = (event.comments || []).find(c => c._id && c._id.toString() === commentId);
+    if (!comment) return res.status(404).json({ message: 'Comment not found' });
+
+  // Allow deletion only by admins (server-enforced policy)
+  const isAdmin = req.user && req.user.role === 'admin';
+  if (!isAdmin) return res.status(403).json({ message: 'Not authorized to delete this comment' });
+
+    event.comments = (event.comments || []).filter(c => !(c._id && c._id.toString() === commentId));
+    await event.save();
+
+    res.json({ success: true, message: 'Comment deleted' });
   } catch (err) {
     next(err);
   }
@@ -292,21 +485,21 @@ export async function getAllEvents(req, res, next) {
 export async function approveWorkshop(req, res, next) {
   try {
     const { eventId } = req.params;
-    
+
     const event = await Event.findById(eventId);
     if (!event) {
       return res.status(404).json({ message: 'Event not found' });
     }
-    
-    if (event.eventType !== 'workshop') {
-      return res.status(400).json({ message: 'Only workshops can be approved' });
-    }
-    
+
+    // Only admins can approve workshops
+    const isAdmin = req.user && req.user.role === 'admin';
+    if (!isAdmin) return res.status(403).json({ message: 'Not authorized to approve this workshop' });
+
     event.status = 'approved';
     // Clear edit request when workshop is processed
     event.editRequested = false;
     await event.save();
-    
+
     res.json({ message: 'Workshop approved successfully', event });
   } catch (err) {
     next(err);

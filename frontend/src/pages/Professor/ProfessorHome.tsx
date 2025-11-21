@@ -1,5 +1,6 @@
 import { useNavigate } from 'react-router-dom';
 import { logout } from '../../api/auth';
+import MyFavorites from '../../components/MyFavorites/MyFavorites';
 
 export default function ProfessorHome() {
   const navigate = useNavigate();
@@ -55,6 +56,9 @@ export default function ProfessorHome() {
             </button>
           </div>
         </div>
+
+        <MyFavorites />
+        
       </div>
     </div>
   );

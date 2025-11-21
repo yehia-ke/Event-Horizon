@@ -1,6 +1,7 @@
 import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
 import Joi from 'joi';
+import crypto from 'crypto';
 import { User } from '../models/User.js';
 import { SignupRequest } from '../models/SignupRequest.js';
 import { sendVerificationEmail } from '../utils/mailer.js';
@@ -180,11 +181,9 @@ export async function login(req, res, next) {
     const passwordValid = await bcrypt.compare(value.password, user.passwordHash);
     if (!passwordValid) return res.status(401).json({ message: 'Invalid email or password' });
 
-    // Check if student's email is verified
-    if (user.role === 'student' && !user.emailVerified) {
-      return res.status(403).json({ 
-        message: 'Please verify your email before logging in. Check your inbox for the verification link.' 
-      });
+    // Check if email is verified
+    if (!user.emailVerified) {
+      return res.status(403).json({ message: 'Please verify your email before logging in.' });
     }
 
     // Check if user is blocked (only for roles that have status field, admin cannot be blocked)
@@ -208,60 +207,38 @@ export async function me(req, res) {
 
 export async function verifyEmail(req, res, next) {
   try {
-    const { token } = req.query
-    if (!token) return res.status(400).json({ message: 'Missing token' })
-    let payload
-    try { payload = jwt.verify(String(token), process.env.JWT_SECRET || 'dev') } catch (err) { return res.status(400).json({ message: 'Invalid or expired token' }) }
-    
-    // If token references a signupRequestId, finalize the signup flow: create
-    // the actual User document from the SignupRequest (only if approved).
-    if (payload && payload.signupRequestId) {
-      const signupReq = await SignupRequest.findById(String(payload.signupRequestId))
-      if (!signupReq) return res.status(404).json({ message: 'Signup request not found' })
-      
-      // Check if already completed
-      if (signupReq.status === 'completed') {
-        const existing = await User.findOne({ email: signupReq.email })
-        if (existing) {
-          return res.json({ ok: true, message: 'Account already verified and created successfully' })
-        }
-        // If completed but no user exists, something went wrong, allow re-creation
-      } else if (signupReq.status !== 'approved') {
-        return res.status(400).json({ message: 'Signup request not approved' })
-      }
-
-      // Create the final User document from the signup request data
-      const createData = {
-        role: signupReq.role,
-        email: signupReq.email,
-        passwordHash: signupReq.passwordHash,
-        ...signupReq.data
-      }
-      const existing = await User.findOne({ email: signupReq.email })
-      if (existing) return res.json({ ok: true, message: 'Account already verified and created successfully' })
-      
-      const user = await User.create(createData)
-      
-      // Mark the signup request as completed and set verification time
-      signupReq.status = 'completed'
-      signupReq.verifiedAt = new Date()
-      await signupReq.save()
-      
-      // Mark user's emailVerified true
-      user.emailVerified = true
-      await user.save()
-      return res.json({ ok: true, message: 'Account created successfully' })
+    const { token } = req.query;
+    if (!token) {
+      return res.status(400).json({ message: 'No verification token provided' });
     }
 
-    // Otherwise the token should reference an existing user id (standard verification)
-    const id = payload && (payload.id || payload._id)
-    if (!id) return res.status(400).json({ message: 'Invalid token payload' })
-    const user = await User.findById(String(id))
-    if (!user) return res.status(404).json({ message: 'User not found' })
-    user.emailVerified = true
-    await user.save()
-    res.json({ ok: true })
-  } catch (err) { next(err) }
+    // 1. Hash the incoming token
+    const hashedToken = crypto
+      .createHash('sha256')
+      .update(String(token))
+      .digest('hex');
+
+    // 2. Find user by hashed token and check if it's still valid
+    const user = await User.findOne({
+      emailVerificationToken: hashedToken,
+      emailVerificationTokenExpires: { $gt: Date.now() },
+    });
+
+    // 3. If token is invalid or expired
+    if (!user) {
+      return res.status(400).json({ message: 'Token is invalid or has expired.' });
+    }
+
+    // 4. If valid, update user to be verified
+    user.emailVerified = true;
+    user.emailVerificationToken = undefined;
+    user.emailVerificationTokenExpires = undefined;
+    await user.save();
+
+    res.json({ message: 'Email verified successfully! You can now log in.' });
+  } catch (err) {
+    next(err);
+  }
 }
 
 function signToken(user) {

@@ -1,20 +1,22 @@
 import { useState, useEffect } from 'react'
 import type { Event } from '../../api/events'
-import { registerForEvent, approveWorkshop, publishWorkshop, rejectWorkshop, makePendingWorkshop, unpublishWorkshop, requestWorkshopEdit, unrequestWorkshopEdit, deleteEvent } from '../../api/events'
+import { registerForEvent, approveWorkshop, publishWorkshop, rejectWorkshop, makePendingWorkshop, unpublishWorkshop, requestWorkshopEdit, unrequestWorkshopEdit, deleteEvent, getEventComments, postEventComment, deleteEventComment } from '../../api/events'
 import { getCurrentUser } from '../../api/user'
 import { getUserById, type User, getAllProfessors, type Professor } from '../../api/users'
 import { formatDate } from '../../utils/date'
 import { ManageTrips } from '../ManageTrips/ManageTrips'
 import { useNavigate } from 'react-router-dom'
 import { updateWorkshop } from '../../api/workshops'
+import { addFavorite, removeFavorite, getFavorites } from '../../api/favorites'
 
 interface EventCardProps {
   event: Event
   onParticipantsUpdate?: (eventId: string, userId: string, isRegistering: boolean) => void
   onEventUpdate?: () => void
+  onFavoriteToggle?: () => void
 }
 
-export default function EventCard({ event, onParticipantsUpdate, onEventUpdate }: EventCardProps) {
+export default function EventCard({ event, onParticipantsUpdate, onEventUpdate, onFavoriteToggle }: EventCardProps) {
   const navigate = useNavigate()
   const [organizer, setOrganizer] = useState<User | null>(null)
   const [professorParticipants, setProfessorParticipants] = useState<User[]>([])
@@ -23,6 +25,14 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate }
   const [registrationSuccess, setRegistrationSuccess] = useState(false)
   const [showEditTripModal, setShowEditTripModal] = useState(false)
   const [showEditWorkshopModal, setShowEditWorkshopModal] = useState(false)
+  const [isTogglingFavorite, setIsTogglingFavorite] = useState(false)
+  const [isFavorited, setIsFavorited] = useState(false)
+  const [comments, setComments] = useState<any[]>([])
+  const [avgRating, setAvgRating] = useState<number | null>(null)
+  const [showReviewForm, setShowReviewForm] = useState(false)
+  const [reviewText, setReviewText] = useState('')
+  const [reviewRating, setReviewRating] = useState<number | undefined>(undefined)
+  const [submittingComment, setSubmittingComment] = useState(false)
   const isUpcoming = new Date(event.startTime) > new Date()
 
   useEffect(() => {
@@ -56,6 +66,23 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate }
       }
     }
     fetchProfessorParticipants()
+    // fetch comments and compute average
+    const fetchComments = async () => {
+      try {
+        const data = await getEventComments(event._id)
+        setComments(data || [])
+        if (Array.isArray(data) && data.length > 0) {
+          const nums = data.map((c: any) => Number(c.rating) || 0).filter((n: number) => n > 0)
+          const avg = nums.length > 0 ? nums.reduce((a: number,b:number)=>a+b,0)/nums.length : null
+          setAvgRating(avg)
+        } else {
+          setAvgRating(null)
+        }
+      } catch (err) {
+        console.error('Could not load comments', err)
+      }
+    }
+    fetchComments()
   }, [event])
 
   // Get current user info from JWT in localStorage
@@ -114,6 +141,9 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate }
     (id) => typeof id === 'string' ? id === currentUserId : Boolean(id && (id as { _id?: string })._id === currentUserId)
   ))
 
+  // Permission: allow commenting only for owners, registered participants, participating professors or admins/events office
+  const isAdminOrEventsOffice = currentUserType === 'admin' || currentUserType === 'events_office' || currentUserType === 'eventsoffice'
+
   // Determine if edit has been requested (some events may have this flag)
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const editRequestedFlag = !!(event as any)?.editRequested
@@ -123,6 +153,58 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate }
     ? event.ownerId 
     : (event.ownerId as { _id?: string })?._id
   const isOwner = currentUserId && ownerIdString === currentUserId
+
+  // Now that isOwner is known, finalize allowedToComment
+  const allowedToComment = Boolean(isOwner || isRegistered || isProfessorParticipant || isAdminOrEventsOffice)
+
+  useEffect(() => {
+    const checkFavoriteStatus = async () => {
+      if (!currentUserId) return
+
+      try {
+        const response = await getFavorites()
+        const favoritesList = Array.isArray((response as any)?.favorites)
+          ? (response as any).favorites
+          : Array.isArray(response as any)
+          ? (response as any)
+          : []
+        if (favoritesList.some((fav: { _id: string }) => fav._id === event._id)) setIsFavorited(true)
+      } catch (error) {
+        console.error('Could not fetch user favorites.', error)
+      }
+    }
+
+    checkFavoriteStatus()
+  }, [currentUserId, event._id])
+
+  const handleToggleFavorite = async () => {
+    if (!currentUserId || isTogglingFavorite) return
+
+    setIsTogglingFavorite(true)
+    const wasFavorited = isFavorited
+
+    // Optimistic update
+    setIsFavorited(!wasFavorited)
+
+    try {
+      if (wasFavorited) {
+        await removeFavorite(event._id)
+      } else {
+        await addFavorite(event._id)
+      }
+      if (onFavoriteToggle) {
+        onFavoriteToggle()
+      }
+      if (onEventUpdate) onEventUpdate()
+    } catch (error) {
+      console.error('Failed to toggle favorite', error)
+      // Revert on error
+      setIsFavorited(wasFavorited)
+      alert('There was an issue updating your favorites. Please try again.')
+    } finally {
+      setIsTogglingFavorite(false)
+    }
+  }
 
   const handleRegister = async () => {
     if (!currentUserId || !canRegisterForEvent) return
@@ -176,6 +258,38 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate }
       setRegistrationError(error instanceof Error ? error.message : 'Failed to register for event')
     } finally {
       setIsRegistering(false)
+    }
+  }
+
+  const handleSubmitReview = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault()
+    if (!currentUserId) {
+      alert('Please log in to submit a review')
+      return
+    }
+    if (reviewRating === undefined && reviewText.trim() === '') {
+      alert('Please provide a rating or a comment')
+      return
+    }
+
+    setSubmittingComment(true)
+    try {
+      await postEventComment(event._id, { rating: reviewRating, text: reviewText.trim() || undefined })
+      // refresh comments
+      const data = await getEventComments(event._id)
+      setComments(data || [])
+      const nums = data.map((c: any) => Number(c.rating) || 0).filter((n: number) => n > 0)
+      const avg = nums.length > 0 ? nums.reduce((a: number,b:number)=>a+b,0)/nums.length : null
+      setAvgRating(avg)
+      setReviewText('')
+      setReviewRating(undefined)
+      setShowReviewForm(false)
+      if (onEventUpdate) onEventUpdate()
+    } catch (err) {
+      console.error('Failed to submit review', err)
+      alert('Failed to submit review. Please try again.')
+    } finally {
+      setSubmittingComment(false)
     }
   }
 
@@ -311,6 +425,22 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate }
     setShowEditWorkshopModal(true)
   }
 
+  // Archive button logic
+  const isPastEvent = new Date(event.startTime) <= new Date();
+  const isArchived = Boolean(event.archived);
+  const showArchiveButton = isEventsOffice && isPastEvent && !isArchived;
+
+  const handleArchiveEvent = async () => {
+    if (!window.confirm('Are you sure you want to archive this event?')) return;
+    try {
+      await import('../../api/events').then(api => api.archiveEvent(event._id));
+      if (onEventUpdate) onEventUpdate();
+      alert('Event archived successfully.');
+    } catch (err) {
+      alert('Failed to archive event.');
+    }
+  };
+
   return (
     <div className="bg-[#1a1629] bg-opacity-95 rounded-xl shadow-xl p-6 border border-[#271E37] mb-4 transform hover:scale-[1.02] transition-all duration-300 hover:shadow-2xl hover:shadow-purple-900/20">
       <div className="flex justify-between items-start mb-4">
@@ -349,14 +479,125 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate }
             )}
           </div>
         </div>
-        {!isUpcoming && (
-          <span className="px-3 py-1 text-xs font-medium bg-gray-700/50 text-gray-300 rounded-full border border-gray-600">
-            Past Event
-          </span>
-        )}
+        <div className="flex items-center gap-2">
+          {isUpcoming && canRegister && (
+            <button
+              onClick={handleToggleFavorite}
+              disabled={isTogglingFavorite}
+              className={`p-2 rounded-full transition-colors duration-200 ${
+                isTogglingFavorite
+                  ? 'text-gray-500 cursor-not-allowed'
+                  : isFavorited
+                  ? 'text-red-500 hover:bg-red-500/10'
+                  : 'text-gray-400 hover:text-red-500 hover:bg-red-500/10'
+              }`}
+              title={isFavorited ? 'Remove from Favorites' : 'Add to Favorites'}
+            >
+              <svg className="w-6 h-6" fill={isFavorited ? 'currentColor' : 'none'} stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4.318 6.318a4.5 4.5 0 016.364 0L12 7.66l1.318-1.342a4.5 4.5 0 116.364 6.364L12 20.682l-7.682-7.682a4.5 4.5 0 010-6.364z" />
+              </svg>
+            </button>
+          )}
+          {!isUpcoming && (
+            <span className="px-3 py-1 text-xs font-medium bg-gray-700/50 text-gray-300 rounded-full border border-gray-600">
+              Past Event
+            </span>
+          )}
+          {showArchiveButton && (
+            <button
+              onClick={handleArchiveEvent}
+              className="px-3 py-1 text-xs font-medium rounded bg-red-600 text-white ml-2 hover:bg-red-700 transition-colors"
+              title="Archive Event"
+            >
+              Archive
+            </button>
+          )}
+        </div>
       </div>
 
       <p className="text-gray-300 mb-4">{event.description}</p>
+
+      {/* Reviews / Ratings */}
+      <div className="mt-4 mb-4 border-t border-[#271E37] pt-4">
+        <div className="flex items-center justify-between mb-3">
+          <div className="flex items-center gap-3">
+            <div className="flex items-center gap-1 text-yellow-400">
+              {avgRating ? (
+                <>
+                  <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.286 3.957a1 1 0 00.95.69h4.162c.969 0 1.371 1.24.588 1.81l-3.37 2.45a1 1 0 00-.364 1.118l1.287 3.957c.3.921-.755 1.688-1.54 1.118L10 14.347l-3.37 2.45c-.785.57-1.84-.197-1.54-1.118l1.287-3.957a1 1 0 00-.364-1.118L2.644 9.384c-.783-.57-.38-1.81.588-1.81h4.162a1 1 0 00.95-.69l1.286-3.957z"/></svg>
+                  <span className="text-gray-200 font-medium">{avgRating.toFixed(1)}</span>
+                </>
+              ) : (
+                <span className="text-gray-400">No ratings yet</span>
+              )}
+            </div>
+            <div className="text-sm text-gray-400">{comments.length} review{comments.length !== 1 ? 's' : ''}</div>
+          </div>
+          {allowedToComment && currentUserId && (
+            <button onClick={() => setShowReviewForm(s => !s)} className="px-3 py-1 bg-[#271E37] text-[#a78bfa] rounded-lg border border-[#a78bfa] text-sm">
+              {showReviewForm ? 'Cancel' : 'Add Review'}
+            </button>
+          )}
+        </div>
+
+        {showReviewForm && allowedToComment && (
+          <form onSubmit={handleSubmitReview} className="mb-4">
+            <div className="flex items-center gap-2 mb-2">
+              <label className="text-gray-300 text-sm">Rating</label>
+              <select value={reviewRating ?? ''} onChange={e => setReviewRating(e.target.value ? Number(e.target.value) : undefined)} className="px-2 py-1 bg-[#1a1629] border border-[#271E37] rounded text-gray-200">
+                <option value="">Select</option>
+                <option value="1">1</option>
+                <option value="2">2</option>
+                <option value="3">3</option>
+                <option value="4">4</option>
+                <option value="5">5</option>
+              </select>
+            </div>
+            <textarea value={reviewText} onChange={e => setReviewText(e.target.value)} placeholder="Write a short review (optional)" className="w-full mb-2 px-3 py-2 rounded bg-[#17121f] border border-[#271E37] text-gray-200" />
+            <div className="flex items-center gap-2">
+              <button type="submit" disabled={submittingComment} className="px-4 py-2 bg-[#a78bfa] text-white rounded">
+                {submittingComment ? 'Submitting...' : 'Submit Review'}
+              </button>
+            </div>
+          </form>
+        )}
+
+        {/* List of comments */}
+        {comments.length > 0 && (
+          <div className="space-y-3">
+            {comments.map(c => (
+              <div key={c._id} className="bg-[#17121f] p-3 rounded border border-[#271E37]">
+                <div className="flex items-center justify-between">
+                  <div className="text-gray-200 font-medium">{c.user?.firstName || c.user?.name || c.user?.email || 'User'}</div>
+                  <div className="flex items-center gap-3">
+                    <div className="text-sm text-yellow-400">{c.rating ? `${c.rating} ★` : ''}</div>
+                    {(String(c.user?._id) === String(currentUserId) || canDelete) && (
+                      <button onClick={async () => {
+                        if (!confirm('Remove your review?')) return
+                        try {
+                          await deleteEventComment(event._id, c._id)
+                          const data = await getEventComments(event._id)
+                          setComments(data || [])
+                          const nums = data.map((cc: any) => Number(cc.rating) || 0).filter((n: number) => n > 0)
+                          const avg = nums.length > 0 ? nums.reduce((a: number,b:number)=>a+b,0)/nums.length : null
+                          setAvgRating(avg)
+                          if (onEventUpdate) onEventUpdate()
+                        } catch (err) {
+                          console.error('Failed to delete comment', err)
+                          alert('Failed to delete comment. Please try again.')
+                        }
+                      }} className="text-xs text-red-400 hover:text-red-300 px-2 py-1 rounded">
+                        Delete
+                      </button>
+                    )}
+                  </div>
+                </div>
+                {c.text && <div className="text-gray-300 mt-2">{c.text}</div>}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6 mt-4">
         <div className="bg-[#271E37]/50 p-3 rounded-lg">
@@ -598,7 +839,19 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate }
               )}
               
               {/* Edit button for Trips - only for events_office */}
-              {isEventsOffice && event.eventType === 'trip' && (
+              {/* Archive button for Events Office, past events, not archived */}
+              {showArchiveButton && (
+                <button
+                  onClick={handleArchiveEvent}
+                  className="text-red-400 hover:text-red-300 hover:bg-red-900 hover:bg-opacity-30 transition-colors p-1 rounded-lg border border-red-800 border-opacity-30"
+                  title="Archive Event"
+                >
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 12H4" />
+                  </svg>
+                  Archive
+                </button>
+              )}
                 <button
                   onClick={handleEditTrip}
                   className="text-blue-400 hover:text-blue-300 hover:bg-blue-900 hover:bg-opacity-30 transition-colors p-1 rounded-lg border border-blue-800 border-opacity-30"
@@ -608,7 +861,7 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate }
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
                   </svg>
                 </button>
-              )}
+              
               
               {/* Edit button for Bazaars - only for events_office */}
               {isEventsOffice && event.eventType === 'bazaar' && (
