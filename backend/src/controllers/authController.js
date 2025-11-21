@@ -12,6 +12,8 @@ const registerSchema = Joi.object({
   adminName: Joi.string().min(1).max(120).optional(),
   eventName: Joi.string().min(1).max(120).optional(),
   companyName: Joi.string().min(1).max(120).optional(),
+  contactPhone: Joi.string().min(1).max(20).optional(),
+  businessDescription: Joi.string().min(1).max(500).optional(),
   email: Joi.string().email().required(),
   password: Joi.string().min(6).required()
 });
@@ -92,6 +94,16 @@ export async function register(req, res, next) {
     if (value.adminName) createData.adminName = value.adminName;
     if (value.eventName) createData.eventName = value.eventName;
     if (value.companyName) createData.companyName = value.companyName;
+    if (value.contactPhone) createData.contactPhone = value.contactPhone;
+    if (value.businessDescription) createData.businessDescription = value.businessDescription;
+    
+    // For vendors, add file uploads if available
+    if (value.role === 'vendor') {
+      const taxCardPath = req.files?.taxCard?.[0]?.path;
+      const logoPath = req.files?.logo?.[0]?.path;
+      if (taxCardPath) createData.taxCard = taxCardPath;
+      if (logoPath) createData.logo = logoPath;
+    }
 
     const user = await User.create(createData);
     const token = signToken(user);

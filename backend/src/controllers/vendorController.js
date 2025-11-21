@@ -116,7 +116,7 @@ export const applyToBazaar = async (req, res) => {
       contactPerson: vendor.firstName && vendor.lastName ? `${vendor.firstName} ${vendor.lastName}` : '',
       contactEmail: vendor.email || '',
       contactPhone: vendor.contactPhone || '',
-      businessDescription: vendor.businessDescription || '',
+      businessDescription: vendor.businessDescription || ''
     };
 
     // Add event-specific fields

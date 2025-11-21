@@ -9,7 +9,10 @@ export async function api<T = unknown>(path: string, options: ReqOptions = {}): 
     'Accept': 'application/json',
   }
 
-  if (!(options && options.headers)) headers['Content-Type'] = 'application/json'
+  // Only set Content-Type to JSON if not FormData
+  if (!(options && options.headers) && !(options.body instanceof FormData)) {
+    headers['Content-Type'] = 'application/json'
+  }
 
   if (token) headers['Authorization'] = `Bearer ${token}`
 
@@ -21,8 +24,11 @@ export async function api<T = unknown>(path: string, options: ReqOptions = {}): 
     },
   }
 
-  if (options.body && typeof options.body !== 'string') {
+  // Don't stringify FormData - send it as-is
+  if (options.body && typeof options.body !== 'string' && !(options.body instanceof FormData)) {
     init.body = JSON.stringify(options.body)
+  } else if (options.body) {
+    init.body = options.body as BodyInit
   }
 
   const res = await fetch(`${API_BASE}${path}`, init)

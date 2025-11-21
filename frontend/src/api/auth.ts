@@ -11,12 +11,20 @@ export async function register(data: Record<string, unknown>) {
   return res
 }
 
-export async function registerWithoutLogin(data: Record<string, unknown>) {
-  const res = await api('/api/auth/register', {
+export async function registerWithoutLogin(data: Record<string, unknown> | FormData) {
+  const options: RequestInit = {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(data),
-  }) as { token?: string; message?: string; [key: string]: unknown }
+  }
+
+  // If data is FormData, don't set Content-Type (browser will set it with boundary)
+  if (data instanceof FormData) {
+    options.body = data
+  } else {
+    options.headers = { 'Content-Type': 'application/json' }
+    options.body = JSON.stringify(data)
+  }
+
+  const res = await api('/api/auth/register', options) as { token?: string; message?: string; [key: string]: unknown }
 
   // Don't set the token - user needs to login manually
   return res

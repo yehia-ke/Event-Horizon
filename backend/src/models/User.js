@@ -78,7 +78,9 @@ export const Vendor = User.discriminator('vendor', new mongoose.Schema({
   firstName: { type: String, required: true },
   lastName: { type: String, required: true },
   contactPhone: { type: String },
-  businessDescription: { type: String }
+  businessDescription: { type: String },
+  taxCard: { type: String }, // File path to uploaded tax card
+  logo: { type: String } // File path to uploaded company logo
 }, { toJSON: { virtuals: true } }).add({
   status: { type: String, enum: ['active', 'blocked'], default: 'active' }
 }));
