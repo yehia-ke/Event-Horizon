@@ -31,6 +31,7 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate, 
   const [comments, setComments] = useState<any[]>([])
   const [avgRating, setAvgRating] = useState<number | null>(null)
   const [showReviewForm, setShowReviewForm] = useState(false)
+  const [showRatingForm, setShowRatingForm] = useState(false)
   const [reviewText, setReviewText] = useState('')
   const [reviewRating, setReviewRating] = useState<number | undefined>(undefined)
   const [submittingComment, setSubmittingComment] = useState(false)
@@ -40,7 +41,23 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate, 
     email: string;
     studentOrStaffId: string;
   } | null>(null)
+  const [submittingRating, setSubmittingRating] = useState(false)
+  const [hasUserRated, setHasUserRated] = useState(false)
   const isUpcoming = new Date(event.startTime) > new Date()
+
+  // Helper to render star icons for ratings (rounded)
+  const renderStars = (value?: number | null, size = 'w-4 h-4') => {
+    const n = value ? Math.round(value) : 0
+    return (
+      <span className="flex items-center gap-0.5" aria-hidden>
+        {Array.from({ length: 5 }).map((_, i) => (
+          <svg key={i} className={`${size} text-yellow-400`} viewBox="0 0 20 20" fill={i < n ? 'currentColor' : 'none'} stroke="currentColor" xmlns="http://www.w3.org/2000/svg">
+            <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.286 3.957a1 1 0 00.95.69h4.162c.969 0 1.371 1.24.588 1.81l-3.37 2.45a1 1 0 00-.364 1.118l1.287 3.957c.3.921-.755 1.688-1.54 1.118L10 14.347l-3.37 2.45c-.785.57-1.84-.197-1.54-1.118l1.287-3.957a1 1 0 00-.364-1.118L2.644 9.384c-.783-.57-.38-1.81.588-1.81h4.162a1 1 0 00.95-.69l1.286-3.957z" />
+          </svg>
+        ))}
+      </span>
+    )
+  }
 
   useEffect(() => {
     const fetchOrganizer = async () => {
@@ -82,8 +99,16 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate, 
           const nums = data.map((c: any) => Number(c.rating) || 0).filter((n: number) => n > 0)
           const avg = nums.length > 0 ? nums.reduce((a: number,b:number)=>a+b,0)/nums.length : null
           setAvgRating(avg)
+          // Detect if current user already submitted a numeric rating
+          if (currentUserId) {
+            const already = (data || []).some((c: any) => c.rating && ((c.userId && String(c.userId) === String(currentUserId)) || (c.user && (c.user._id ? String(c.user._id) === String(currentUserId) : false))))
+            setHasUserRated(Boolean(already))
+          } else {
+            setHasUserRated(false)
+          }
         } else {
           setAvgRating(null)
+          setHasUserRated(false)
         }
       } catch (err) {
         console.error('Could not load comments', err)
@@ -113,6 +138,7 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate, 
 
   const isEventsOffice = currentUserType === 'events_office' || currentUserType === 'eventsoffice'
   const canDelete = currentUserType === 'admin' || currentUserType === 'events_office' || currentUserType === 'eventsoffice'
+  const isAdmin = currentUserType === 'admin'
 
   // Allowed user types who can register for events (lowercase to match JWT)
   const allowedUserTypes = ['student', 'staff', 'ta', 'professor']
@@ -300,34 +326,66 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate, 
       }
     }, 1000)
   }
-
-  const handleSubmitReview = async (e?: React.FormEvent) => {
-    if (e) e.preventDefault()
-    if (!currentUserId) {
-      alert('Please log in to submit a review')
-      return
-    }
-    if (reviewRating === undefined && reviewText.trim() === '') {
-      alert('Please provide a rating or a comment')
-      return
-    }
-
-    setSubmittingComment(true)
+  
+  // Helper to refresh comments and recompute average rating
+  const refreshCommentsAndAvg = async () => {
     try {
-      await postEventComment(event._id, { rating: reviewRating, text: reviewText.trim() || undefined })
-      // refresh comments
       const data = await getEventComments(event._id)
       setComments(data || [])
-      const nums = data.map((c: any) => Number(c.rating) || 0).filter((n: number) => n > 0)
+      const nums = (data || []).map((c: any) => Number(c.rating) || 0).filter((n: number) => n > 0)
       const avg = nums.length > 0 ? nums.reduce((a: number,b:number)=>a+b,0)/nums.length : null
       setAvgRating(avg)
-      setReviewText('')
+      if (currentUserId) {
+        const already = (data || []).some((c: any) => c.rating && ((c.userId && String(c.userId) === String(currentUserId)) || (c.user && (c.user._id ? String(c.user._id) === String(currentUserId) : false))))
+        setHasUserRated(Boolean(already))
+      } else {
+        setHasUserRated(false)
+      }
+    } catch (err) {
+      console.error('Failed to refresh comments', err)
+    }
+  }
+
+  const handleSubmitRatingOnly = async () => {
+    if (!currentUserId) { alert('Please log in to submit a rating'); return }
+    if (reviewRating === undefined) { alert('Please select a rating'); return }
+    setSubmittingRating(true)
+    try {
+      // Send rating to server; server will update existing rating if present
+      await postEventComment(event._id, { rating: reviewRating })
+      await refreshCommentsAndAvg()
       setReviewRating(undefined)
-      setShowReviewForm(false)
+      // mark that user has rated (prevent further ratings)
+      setHasUserRated(true)
       if (onEventUpdate) onEventUpdate()
     } catch (err) {
-      console.error('Failed to submit review', err)
-      alert('Failed to submit review. Please try again.')
+      console.error('Failed to submit rating', err)
+      // If backend rejects because user already rated, surface that specifically
+      const anyErr = err as any
+      const msg = anyErr && anyErr.response && anyErr.response.data && anyErr.response.data.message ? anyErr.response.data.message : (err instanceof Error ? err.message : String(err))
+      if (typeof msg === 'string' && msg.toLowerCase().includes('already')) {
+        alert('You have already submitted a rating for this event.')
+        setHasUserRated(true)
+      } else {
+        alert('Failed to submit rating. Please try again.')
+      }
+    } finally {
+      setSubmittingRating(false)
+    }
+  }
+
+  const handleSubmitCommentOnly = async () => {
+    if (!currentUserId) { alert('Please log in to submit a comment'); return }
+    if (reviewText.trim() === '') { alert('Please write a comment'); return }
+    setSubmittingComment(true)
+    try {
+      await postEventComment(event._id, { text: reviewText.trim() })
+      await refreshCommentsAndAvg()
+      setReviewText('')
+      if (onEventUpdate) onEventUpdate()
+    } catch (err) {
+      console.error('Failed to submit comment', err)
+      alert('Failed to submit comment. Please try again.')
     } finally {
       setSubmittingComment(false)
     }
@@ -560,30 +618,53 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate, 
       {/* Reviews / Ratings */}
       <div className="mt-4 mb-4 border-t border-[#271E37] pt-4">
         <div className="flex items-center justify-between mb-3">
-          <div className="flex items-center gap-3">
+            <div className="flex items-center gap-3">
             <div className="flex items-center gap-1 text-yellow-400">
               {avgRating ? (
                 <>
-                  <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.286 3.957a1 1 0 00.95.69h4.162c.969 0 1.371 1.24.588 1.81l-3.37 2.45a1 1 0 00-.364 1.118l1.287 3.957c.3.921-.755 1.688-1.54 1.118L10 14.347l-3.37 2.45c-.785.57-1.84-.197-1.54-1.118l1.287-3.957a1 1 0 00-.364-1.118L2.644 9.384c-.783-.57-.38-1.81.588-1.81h4.162a1 1 0 00.95-.69l1.286-3.957z"/></svg>
-                  <span className="text-gray-200 font-medium">{avgRating.toFixed(1)}</span>
+                  {renderStars(avgRating, 'w-4 h-4')}
                 </>
               ) : (
                 <span className="text-gray-400">No ratings yet</span>
               )}
             </div>
-            <div className="text-sm text-gray-400">{comments.length} review{comments.length !== 1 ? 's' : ''}</div>
+            <div className="text-sm text-gray-400">{comments.length} comment{comments.length !== 1 ? 's' : ''}</div>
           </div>
+          {/* Rating is submitted via the comment form; users open "Add Comment & Rate" to rate or comment */}
+
           {allowedToComment && currentUserId && (
-            <button onClick={() => setShowReviewForm(s => !s)} className="px-3 py-1 bg-[#271E37] text-[#a78bfa] rounded-lg border border-[#a78bfa] text-sm">
-              {showReviewForm ? 'Cancel' : 'Add Review'}
-            </button>
+            <div className="flex items-center gap-2">
+                <button
+                  onClick={() => {
+                    const next = !showRatingForm
+                    if (next) {
+                      // prefill the rating select with user's existing rating if present
+                      const userEntry = comments.find((c: any) => c.rating && ((c.userId && String(c.userId) === String(currentUserId)) || (c.user && (c.user._id ? String(c.user._id) === String(currentUserId) : false))))
+                      if (userEntry) setReviewRating(Number(userEntry.rating))
+                    } else {
+                      setReviewRating(undefined)
+                    }
+                    setShowRatingForm(next)
+                  }}
+                  className={`px-3 py-1 bg-[#a78bfa] text-white rounded-lg text-sm ${showRatingForm ? 'bg-opacity-90' : ''}`}
+                  title={showRatingForm ? 'Cancel' : (hasUserRated ? 'Change your rating' : 'Rate this event')}
+                >
+                  {showRatingForm ? 'Cancel' : (hasUserRated ? 'Change Rating' : 'Rate')}
+                </button>
+                {hasUserRated && (
+                  <div className="text-sm text-gray-300">(You have rated this event)</div>
+                )}
+              <button onClick={() => setShowReviewForm(s => !s)} className="px-3 py-1 bg-[#271E37] text-[#a78bfa] rounded-lg border border-[#a78bfa] text-sm">
+                {showReviewForm ? 'Cancel' : 'Comment'}
+              </button>
+            </div>
           )}
         </div>
 
-        {showReviewForm && allowedToComment && (
-          <form onSubmit={handleSubmitReview} className="mb-4">
+        {showRatingForm && allowedToComment && (
+          <div className="mb-4">
             <div className="flex items-center gap-2 mb-2">
-              <label className="text-gray-300 text-sm">Rating</label>
+              <label className="text-gray-300 text-sm">Rate</label>
               <select value={reviewRating ?? ''} onChange={e => setReviewRating(e.target.value ? Number(e.target.value) : undefined)} className="px-2 py-1 bg-[#1a1629] border border-[#271E37] rounded text-gray-200">
                 <option value="">Select</option>
                 <option value="1">1</option>
@@ -592,14 +673,23 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate, 
                 <option value="4">4</option>
                 <option value="5">5</option>
               </select>
-            </div>
-            <textarea value={reviewText} onChange={e => setReviewText(e.target.value)} placeholder="Write a short review (optional)" className="w-full mb-2 px-3 py-2 rounded bg-[#17121f] border border-[#271E37] text-gray-200" />
-            <div className="flex items-center gap-2">
-              <button type="submit" disabled={submittingComment} className="px-4 py-2 bg-[#a78bfa] text-white rounded">
-                {submittingComment ? 'Submitting...' : 'Submit Review'}
+              <button type="button" disabled={submittingRating || reviewRating === undefined} onClick={handleSubmitRatingOnly} className="px-4 py-2 bg-[#a78bfa] text-white rounded disabled:opacity-60">
+                {submittingRating ? 'Submitting...' : 'Submit Rating'}
               </button>
             </div>
-          </form>
+          </div>
+        )}
+
+        {showReviewForm && allowedToComment && (
+          <div className="mb-4">
+            <textarea value={reviewText} onChange={e => setReviewText(e.target.value)} placeholder="Write a short comment" className="w-full mb-3 px-3 py-2 rounded bg-[#17121f] border border-[#271E37] text-gray-200" />
+
+            <div className="flex items-center gap-2">
+              <button type="button" disabled={submittingComment || reviewText.trim() === ''} onClick={handleSubmitCommentOnly} className="px-4 py-2 bg-[#22c55e] text-white rounded disabled:opacity-60">
+                {submittingComment ? 'Submitting...' : 'Submit Comment'}
+              </button>
+            </div>
+          </div>
         )}
 
         {/* List of comments */}
@@ -610,10 +700,10 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate, 
                 <div className="flex items-center justify-between">
                   <div className="text-gray-200 font-medium">{c.user?.firstName || c.user?.name || c.user?.email || 'User'}</div>
                   <div className="flex items-center gap-3">
-                    <div className="text-sm text-yellow-400">{c.rating ? `${c.rating} ★` : ''}</div>
-                    {(String(c.user?._id) === String(currentUserId) || canDelete) && (
+                    <div className="text-sm text-yellow-400">{c.rating ? renderStars(c.rating, 'w-4 h-4') : null}</div>
+                    {isAdmin && (
                       <button onClick={async () => {
-                        if (!confirm('Remove your review?')) return
+                        if (!confirm('Remove comment text? This will preserve the numeric rating.')) return
                         try {
                           await deleteEventComment(event._id, c._id)
                           const data = await getEventComments(event._id)
@@ -624,7 +714,7 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate, 
                           if (onEventUpdate) onEventUpdate()
                         } catch (err) {
                           console.error('Failed to delete comment', err)
-                          alert('Failed to delete comment. Please try again.')
+                          alert('Failed to remove comment text. Please try again.')
                         }
                       }} className="text-xs text-red-400 hover:text-red-300 px-2 py-1 rounded">
                         Delete
