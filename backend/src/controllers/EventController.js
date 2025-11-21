@@ -487,42 +487,35 @@ export async function deleteEventComment(req, res, next) {
 
     const comment = (event.comments || []).find(c => c._id && c._id.toString() === commentId);
     if (!comment) return res.status(404).json({ message: 'Comment not found' });
-    // Only admins are allowed to delete comments. Admin deletion removes only the textual
-    // portion of the comment (keeps the numeric rating) to preserve rating data.
+    // Only admins are allowed to delete comments
     const isAdmin = req.user && req.user.role === 'admin';
     if (!isAdmin) return res.status(403).json({ message: 'Not authorized to delete this comment' });
 
     // Get the user who posted the comment to send them a warning email
     const commentUser = await User.findById(comment.userId);
+    const deletedCommentText = comment.text || 'No comment text available';
     
-    // Admin policy: remove only the textual part of the comment, keep the rating intact.
-    if (comment.text) {
-      const deletedCommentText = comment.text; // Store before deletion for warning email
-      comment.text = undefined;
-      comment.updatedAt = new Date();
-      await event.save();
-      
-      // Send warning email to the user who posted the comment
-      if (commentUser && commentUser.email) {
-        try {
-          await sendCommentDeletionWarning(
-            commentUser.email, 
-            event.eventName || 'an event', 
-            'inappropriate content',
-            deletedCommentText || 'No comment text available'
-          );
-          console.log(`[deleteEventComment] Warning email sent to ${commentUser.email}`);
-        } catch (emailErr) {
-          console.error('[deleteEventComment] Failed to send warning email:', emailErr);
-          // Don't fail the deletion if email fails
-        }
+    // Remove the entire comment from the array
+    event.comments = (event.comments || []).filter(c => !(c._id && c._id.toString() === commentId));
+    await event.save();
+    
+    // Send warning email to the user who posted the comment
+    if (commentUser && commentUser.email) {
+      try {
+        await sendCommentDeletionWarning(
+          commentUser.email, 
+          event.eventName || 'an event', 
+          'inappropriate content',
+          deletedCommentText
+        );
+        console.log(`[deleteEventComment] Warning email sent to ${commentUser.email}`);
+      } catch (emailErr) {
+        console.error('[deleteEventComment] Failed to send warning email:', emailErr);
+        // Don't fail the deletion if email fails
       }
-      
-      return res.json({ success: true, message: 'Comment text removed; rating preserved' });
     }
 
-    // If there's no text to remove, respond with success (nothing to change).
-    return res.json({ success: true, message: 'No comment text to remove; rating preserved' });
+    return res.json({ success: true, message: 'Comment deleted successfully' });
   } catch (err) {
     next(err);
   }
