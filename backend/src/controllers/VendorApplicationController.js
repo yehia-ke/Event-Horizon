@@ -39,14 +39,34 @@ export async function createVendorRequest(req, res, next) {
       return res.status(400).json({ message: 'Event must be bazaar or booth type' });
     }
 
+    // For booth events: allow new applications even if others are pending,
+    // but block if any application has already been accepted for this event.
+    if (eventType === 'booth') {
+      const accepted = await VendorApplicationRequest.findOne({ eventId, status: 'accepted' });
+      if (accepted) {
+        return res.status(400).json({ message: 'This booth has already been reserved by another vendor' });
+      }
+    }
+
     // Create vendor request
-    const vendorRequest = new VendorApplicationRequest({
+    const vendorRequestData = {
       eventId,
       eventType,
       boothSize,
       specialRequirements,
       attendees
-    });
+    };
+
+    // Attach vendorId automatically if the request is authenticated
+    if (req.user && req.user.id) {
+      vendorRequestData.vendorId = req.user.id;
+      // Optionally populate vendor contact fields from `req.user` if available
+      if (req.user.companyName) vendorRequestData.companyName = req.user.companyName;
+      if (req.user.email) vendorRequestData.contactEmail = req.user.email;
+      if (req.user.contactPhone) vendorRequestData.contactPhone = req.user.contactPhone;
+    }
+
+    const vendorRequest = new VendorApplicationRequest(vendorRequestData);
 
     await vendorRequest.save();
 

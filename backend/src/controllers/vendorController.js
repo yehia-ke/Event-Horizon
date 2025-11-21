@@ -52,17 +52,18 @@ export const applyToBazaar = async (req, res) => {
       }
 
       // Check for existing booth at the same location
-      const existingBoothAtLocation = await VendorApplicationRequest.findOne({
+      // Only block creation if this vendor already has an ACCEPTED application for the same location.
+      // Pending applications should not prevent creating a new application.
+      const existingAccepted = await VendorApplicationRequest.findOne({
         vendorId: req.user.id,
         eventType: 'booth',
         location: location,
-        status: { $in: ['pending', 'accepted'] }
+        status: 'accepted'
       });
 
-      if (existingBoothAtLocation) {
-        const statusLabel = existingBoothAtLocation.status === 'pending' ? 'pending application' : 'accepted application';
+      if (existingAccepted) {
         return res.status(400).json({ 
-          message: `You already have a ${statusLabel} for booth location ${location}` 
+          message: `You already have an accepted application for booth location ${location}` 
         });
       }
 

@@ -25,7 +25,7 @@ import CourtSchedule from '../pages/CourtSchedules/CourtSchedule'
 import CreateBazaar from '../pages/Bazaar/CreateBazaar'
 import EditBazaar from '../pages/EditBazaar/editBazaar';
 import VendorApplyPage from "../pages/Vendorapply/VendorApply";
-import ViewApplicants from "../pages/EventsOffice/ViewApplicants";
+import Polls from '../pages/EventsOffice/Polls'
 
 
 
@@ -57,7 +57,8 @@ const AppRoutes: React.FC = () => {
       {/* Events Office Protected Routes */}
       <Route path="/events-office/bazaars/new" element={<ProtectedRoute allowedRoles={['events_office']}><CreateBazaar /></ProtectedRoute>} />
       <Route path="/events-office/bazaars/edit/:id" element={<ProtectedRoute allowedRoles={['events_office']}><EditBazaar /></ProtectedRoute>} />
-      <Route path="/events-office/applicants" element={<ProtectedRoute allowedRoles={['events_office']}><ViewApplicants /></ProtectedRoute>} />
+      
+      <Route path="/events-office/polls" element={<ProtectedRoute allowedRoles={['events_office']}><Polls /></ProtectedRoute>} />
 
 
 
