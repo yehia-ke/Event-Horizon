@@ -1,6 +1,8 @@
-import { Bazaar, Booth } from '../models/Event.js';
+import { Event, Bazaar, Booth } from '../models/Event.js';
 import { VendorApplicationRequest } from '../models/VendorApplicationRequest.js';
 import { User } from '../models/User.js';
+import { sendReceiptEmail, sendQrCodesEmail } from '../utils/mailer.js';
+import crypto from 'crypto';
 
 // 📦 1️⃣ View upcoming bazaars
 export const viewUpcomingBazaars = async (req, res) => {
@@ -242,3 +244,252 @@ export const updateApplicationStatus = async (req, res) => {
     res.status(500).json({ message: err.message });
   }
 };
+
+// ✅ 7️⃣ Upload attendee IDs for an application
+export const uploadAttendeeIDs = async (req, res) => {
+  try {
+    const { applicationId } = req.params;
+    const { attendeeIndex } = req.body; // Index of attendee (0-4)
+    
+    console.log('🔍 Upload ID request:', { 
+      applicationId, 
+      attendeeIndex, 
+      userId: req.user.id,
+      userRole: req.user.role 
+    });
+    
+    // Find the application
+    const application = await VendorApplicationRequest.findById(applicationId);
+    
+    if (!application) {
+      console.log('❌ Application not found');
+      return res.status(404).json({ message: "Application not found" });
+    }
+
+    console.log('📋 Application found:', { 
+      _id: application._id,
+      vendorId: application.vendorId, 
+      vendorIdType: typeof application.vendorId,
+      userId: req.user.id,
+      userIdType: typeof req.user.id,
+      match: application.vendorId?.toString() === req.user.id?.toString()
+    });
+
+    // Verify ownership - handle both populated and non-populated vendorId
+    // Convert both to strings for comparison
+    const applicationVendorId = application.vendorId ? application.vendorId.toString() : null;
+    const userId = req.user.id ? req.user.id.toString() : null;
+    
+    if (!applicationVendorId) {
+      console.log('⚠️ Application has no vendorId - allowing upload for any authenticated vendor');
+      // If there's no vendorId, set it to the current user for future reference
+      application.vendorId = req.user.id;
+    } else if (applicationVendorId !== userId) {
+      console.log('❌ Vendor ID mismatch:', { applicationVendorId, userId });
+      return res.status(403).json({ message: "Not authorized to update this application" });
+    }
+
+    // Check if file was uploaded
+    if (!req.file) {
+      return res.status(400).json({ message: "No file uploaded" });
+    }
+
+    // Validate attendee index
+    if (attendeeIndex === undefined || attendeeIndex < 0 || attendeeIndex >= application.attendees.length) {
+      return res.status(400).json({ message: "Invalid attendee index" });
+    }
+
+    // Update the attendee's ID document
+    application.attendees[attendeeIndex].idDocument = {
+      filename: req.file.filename,
+      originalName: req.file.originalname,
+      path: req.file.path,
+      uploadedAt: new Date()
+    };
+
+    await application.save();
+
+    res.json({ 
+      message: "ID uploaded successfully", 
+      application,
+      uploadedFile: {
+        filename: req.file.filename,
+        originalName: req.file.originalname
+      }
+    });
+  } catch (err) {
+    console.error("💥 Error uploading attendee ID:", err);
+    res.status(500).json({ message: err.message });
+  }
+};
+
+// ✅ 8️⃣ Get attendee ID document
+export const getAttendeeID = async (req, res) => {
+  try {
+    const { applicationId, attendeeIndex } = req.params;
+    
+    const application = await VendorApplicationRequest.findById(applicationId);
+    
+    if (!application) {
+      return res.status(404).json({ message: "Application not found" });
+    }
+
+    // Verify ownership or admin/events office access
+    const isOwner = application.vendorId.toString() === req.user.id;
+    const isAdmin = req.user.role === 'admin' || req.user.role === 'events_office';
+    
+    if (!isOwner && !isAdmin) {
+      return res.status(403).json({ message: "Not authorized to view this document" });
+    }
+
+    const attendee = application.attendees[attendeeIndex];
+    
+    if (!attendee || !attendee.idDocument || !attendee.idDocument.path) {
+      return res.status(404).json({ message: "ID document not found for this attendee" });
+    }
+
+    // Send file
+    res.sendFile(attendee.idDocument.path);
+  } catch (err) {
+    console.error("💥 Error retrieving attendee ID:", err);
+    res.status(500).json({ message: err.message });
+  }
+};
+
+// ✅ 10️⃣ Vendor cancels their application (only if not paid)
+export const cancelApplication = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const application = await VendorApplicationRequest.findById(id).populate('eventId').populate('vendorId');
+    if (!application) return res.status(404).json({ message: 'Application not found' });
+
+    // ownership check
+    if (!application.vendorId || application.vendorId._id.toString() !== req.user.id.toString()) {
+      return res.status(403).json({ message: 'Not authorized to cancel this application' });
+    }
+
+    // cannot cancel if already paid
+    if (application.paymentStatus === 'paid') {
+      return res.status(400).json({ message: 'Cannot cancel an application that has been paid' });
+    }
+
+    // Remove vendor from event participants if they were added
+    try {
+      const event = application.eventId;
+      const vendorId = application.vendorId._id;
+      if (event) {
+        if (event.eventType === 'bazaar' && Array.isArray(event.companies)) {
+          event.companies = event.companies.filter(c => c.vendorParticipants.toString() !== vendorId.toString());
+        } else if (event.eventType === 'booth' && Array.isArray(event.vendorParticipants)) {
+          event.vendorParticipants = event.vendorParticipants.filter(v => v.toString() !== vendorId.toString());
+        }
+        await event.save();
+      }
+    } catch (e) {
+      console.error('[cancel] failed to remove vendor from event participants:', e);
+    }
+
+    application.status = 'cancelled';
+    application.responseMessage = req.body?.responseMessage || 'Cancelled by vendor';
+    application.reviewedAt = new Date();
+    await application.save();
+
+    res.json({ message: 'Application cancelled', application });
+  } catch (err) {
+    console.error('💥 Error in cancelApplication:', err);
+    res.status(500).json({ message: err.message });
+  }
+}
+
+// ✅ 9️⃣ Vendor pays participation fee (mock gateway)
+export const payApplicationFee = async (req, res) => {
+  try {
+    const { id } = req.params; // application id
+    const { paymentMethod, paymentDetails } = req.body || {};
+
+    const application = await VendorApplicationRequest.findById(id).populate('vendorId');
+    if (!application) return res.status(404).json({ message: 'Application not found' });
+
+    // Verify ownership
+    if (!application.vendorId || application.vendorId._id.toString() !== req.user.id.toString()) {
+      return res.status(403).json({ message: 'Not authorized to pay for this application' });
+    }
+
+    // If already paid -> allow resend of receipt
+    if (application.paymentStatus === 'paid') {
+      try {
+        const vendorEmail = application.vendorId?.email || application.contactEmail;
+        if (vendorEmail && application.paymentReceipt) {
+          await sendReceiptEmail(vendorEmail, application.paymentReceipt);
+        }
+      } catch (err) {
+        console.error('[payment] failed to re-send receipt email:', err);
+      }
+      return res.json({ message: 'Payment already recorded; receipt re-sent if email available', application });
+    }
+
+    // If fee not calculated yet (older requests), compute it now and set deadline/status
+    if ((!application.feeAmount || !application.paymentDeadline) && application.status === 'accepted') {
+      try {
+        // compute fee similar to acceptance logic
+        const event = await Event.findById(application.eventId);
+        let fee = 0;
+        if (event && event.eventType === 'booth') {
+          const weeks = application.durationWeeks || 1;
+          const size = application.requestedSize || '2x2';
+          const sizeMultiplier = size === '4x4' ? 2 : 1;
+          fee = 100 * weeks * sizeMultiplier;
+        } else {
+          const size = application.boothSize || '2x2';
+          fee = size === '4x4' ? 350 : 200;
+        }
+
+        application.feeAmount = fee;
+        application.paymentDeadline = application.paymentDeadline || new Date(Date.now() + 3 * 24 * 60 * 60 * 1000);
+        application.paymentStatus = 'pending';
+        await application.save();
+      } catch (e) {
+        console.error('[payment] fee backfill failed:', e);
+      }
+    }
+
+    if (!application.feeAmount || application.paymentStatus !== 'pending') {
+      console.log('[payment] cannot proceed: feeAmount=', application.feeAmount, 'paymentStatus=', application.paymentStatus, 'applicationStatus=', application.status);
+      return res.status(400).json({ message: 'No pending payment for this application' });
+    }
+
+    // Mock payment processing: accept any paymentDetails and mark paid
+    const transactionId = crypto.randomBytes(8).toString('hex');
+    const paidAt = new Date();
+
+    application.paymentReceipt = {
+      amount: application.feeAmount,
+      method: paymentMethod || 'mock',
+      transactionId,
+      paidAt
+    };
+    application.paymentStatus = 'paid';
+    await application.save();
+
+    // Send receipt email to vendor
+    try {
+      const vendorEmail = application.vendorId?.email || application.contactEmail;
+      if (vendorEmail) {
+        await sendReceiptEmail(vendorEmail, application.paymentReceipt);
+        try {
+          await sendQrCodesEmail(vendorEmail, application);
+        } catch (e) {
+          console.error('[payment] failed to send QR codes email after payment:', e);
+        }
+      }
+    } catch (err) {
+      console.error('[payment] failed to send receipt email:', err);
+    }
+
+    res.json({ message: 'Payment recorded', application });
+  } catch (err) {
+    console.error('💥 Error in payApplicationFee:', err);
+    res.status(500).json({ message: err.message });
+  }
+};
+

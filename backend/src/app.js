@@ -1,6 +1,8 @@
 import express from 'express';
 import morgan from 'morgan';
 import cors from 'cors';
+import path from 'path';
+import { fileURLToPath } from 'url';
 
 import authRoutes from './routes/auth.js';
 import courtRoutes from './routes/court.js';
@@ -13,17 +15,22 @@ import conferenceRoutes from './routes/conference.js';
 import eventRoutes from './routes/eventRoutes.js';
 import bazaarRoutes from './routes/bazaarRoutes.js';
 import vendorRoutes from './routes/vendorRoutes.js';
+import stripeWebhookRoutes from './routes/stripeWebhook.js';
 
-
-
-
-
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 
 const app = express();
+
+// Stripe webhook needs raw body - mount BEFORE express.json()
+app.use('/api/stripe', stripeWebhookRoutes);
 
 app.use(morgan('dev'));
 app.use(cors());
 app.use(express.json());
+
+// Serve static files from uploads directory
+app.use('/uploads', express.static(path.join(__dirname, '../uploads')));
 
 app.get('/api/health', (req, res) => res.json({ ok: true }));
 

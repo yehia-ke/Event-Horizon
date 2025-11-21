@@ -4,13 +4,23 @@ import {
   applyToBazaar,
   viewMyApplications,
   viewAcceptedApplications,
+  uploadAttendeeIDs,
+  getAttendeeID,
+  payApplicationFee,
+  cancelApplication,
 } from "../controllers/vendorController.js";
 
 import {
   updateVendorRequestStatus,
 } from "../controllers/VendorApplicationController.js";
 
+import {
+  createPaymentSession,
+  verifyPayment,
+} from "../controllers/stripeController.js";
+
 import { authenticateToken } from "../middleware/auth.js";
+import { upload } from "../middleware/upload.js";
 
 const router = express.Router();
 
@@ -19,6 +29,20 @@ router.get("/bazaars", authenticateToken, viewUpcomingBazaars);
 router.post("/apply", authenticateToken, applyToBazaar);
 router.get("/applications", authenticateToken, viewMyApplications);
 router.get("/accepted", authenticateToken, viewAcceptedApplications);
+
+// Attendee ID upload routes
+router.post("/applications/:applicationId/attendee-id", authenticateToken, upload.single('idDocument'), uploadAttendeeIDs);
+router.get("/applications/:applicationId/attendee-id/:attendeeIndex", authenticateToken, getAttendeeID);
+
+// Payment route for vendors to record payment
+router.post('/applications/:id/pay', authenticateToken, payApplicationFee);
+
+// Stripe payment routes
+router.post('/applications/:id/create-payment-session', authenticateToken, createPaymentSession);
+router.get('/payment/verify/:sessionId', authenticateToken, verifyPayment);
+
+// Vendor cancel their application (only allowed if not paid)
+router.post('/applications/:id/cancel', authenticateToken, cancelApplication);
 
 // Admin or Events Office routes
 router.patch("/applications/:id/status", authenticateToken, updateVendorRequestStatus);

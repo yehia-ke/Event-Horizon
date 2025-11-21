@@ -1,7 +1,6 @@
 // src/pages/Vendor/VendorApplyPage.tsx
 import { useParams, useNavigate } from "react-router-dom";
 import { useState } from "react";
-import { api } from "../../api/client";
 
 export default function VendorApplyPage() {
   const { bazaarId } = useParams(); // The event (bazaar) ID from the URL
@@ -11,13 +10,13 @@ export default function VendorApplyPage() {
   const [specialRequirements, setSpecialRequirements] = useState("");
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
-  const [attendees, setAttendees] = useState([
-    { name: "", email: "" }
+  const [attendees, setAttendees] = useState<Array<{ name: string; email: string; idDocument?: File | null }>>([
+    { name: "", email: "", idDocument: null }
   ]);
 
   const addAttendee = () => {
     if (attendees.length < 5) {
-      setAttendees([...attendees, { name: "", email: "" }]);
+      setAttendees([...attendees, { name: "", email: "", idDocument: null }]);
     }
   };
 
@@ -30,6 +29,12 @@ export default function VendorApplyPage() {
   const updateAttendee = (index: number, field: "name" | "email", value: string) => {
     const updatedAttendees = [...attendees];
     updatedAttendees[index][field] = value;
+    setAttendees(updatedAttendees);
+  };
+
+  const handleFileChange = (index: number, file: File | null) => {
+    const updatedAttendees = [...attendees];
+    updatedAttendees[index].idDocument = file;
     setAttendees(updatedAttendees);
   };
 
@@ -51,21 +56,54 @@ export default function VendorApplyPage() {
       return;
     }
 
-    // Construct request body
+    // Construct request body (without ID documents)
     const body = {
       eventId: bazaarId,
       eventType: "bazaar",
       boothSize,
       specialRequirements,
       requestMessage: message,
-      attendees,
+      attendees: attendees.map(att => ({ name: att.name, email: att.email })),
     };
 
-    await api('/api/vendors/apply', {
+    const response = await fetch('http://localhost:4000/api/vendors/apply', {
       method: "POST",
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`
+      },
       body: JSON.stringify(body),
     });
+
+    if (!response.ok) {
+      const error = await response.json();
+      throw new Error(error.message || 'Failed to submit application');
+    }
+
+    const applicationData = await response.json();
+    const applicationId = applicationData._id;
+
+    // Upload ID documents for each attendee who has one
+    for (let i = 0; i < attendees.length; i++) {
+      const attendee = attendees[i];
+      if (attendee.idDocument) {
+        const formData = new FormData();
+        formData.append('idDocument', attendee.idDocument);
+        formData.append('attendeeIndex', i.toString());
+
+        const uploadResponse = await fetch(`http://localhost:4000/api/vendors/applications/${applicationId}/attendee-id`, {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${token}`
+          },
+          body: formData,
+        });
+
+        if (!uploadResponse.ok) {
+          console.error(`Failed to upload ID for attendee ${i + 1}`);
+        }
+      }
+    }
 
     setMessage("✅ Application submitted successfully!");
     setTimeout(() => navigate("/vendor"), 1500);
@@ -126,6 +164,7 @@ export default function VendorApplyPage() {
           {/* Attendees Section */}
           <div>
             <label className="block mb-2">Attendees * (Max 5 people)</label>
+            <p className="text-xs text-gray-400 mb-3">Provide name, email, and optionally upload ID documents for each attendee.</p>
             {attendees.map((attendee, index) => (
               <div key={index} className="mb-4 p-4 bg-[#2a2440] rounded-lg border border-[#3b2a5e]">
                 <div className="flex justify-between items-center mb-2">
@@ -140,23 +179,38 @@ export default function VendorApplyPage() {
                     </button>
                   )}
                 </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  <input
-                    type="text"
-                    placeholder="Full Name"
-                    value={attendee.name}
-                    onChange={(e) => updateAttendee(index, "name", e.target.value)}
-                    required
-                    className="w-full p-2 rounded bg-[#1a1629] border border-[#3b2a5e]"
-                  />
-                  <input
-                    type="email"
-                    placeholder="Email Address"
-                    value={attendee.email}
-                    onChange={(e) => updateAttendee(index, "email", e.target.value)}
-                    required
-                    className="w-full p-2 rounded bg-[#1a1629] border border-[#3b2a5e]"
-                  />
+                <div className="space-y-3">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <input
+                      type="text"
+                      placeholder="Full Name"
+                      value={attendee.name}
+                      onChange={(e) => updateAttendee(index, "name", e.target.value)}
+                      required
+                      className="w-full p-2 rounded bg-[#1a1629] border border-[#3b2a5e]"
+                    />
+                    <input
+                      type="email"
+                      placeholder="Email Address"
+                      value={attendee.email}
+                      onChange={(e) => updateAttendee(index, "email", e.target.value)}
+                      required
+                      className="w-full p-2 rounded bg-[#1a1629] border border-[#3b2a5e]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block mb-1 text-xs text-gray-400">ID Document (optional)</label>
+                    <input
+                      type="file"
+                      accept=".jpg,.jpeg,.png,.pdf"
+                      onChange={(e) => handleFileChange(index, e.target.files?.[0] || null)}
+                      className="w-full text-sm text-gray-400 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-[#a78bfa] file:text-white hover:file:bg-[#8b5cf6] file:cursor-pointer"
+                    />
+                    <p className="text-xs text-gray-500 mt-1">Accepted formats: JPG, PNG, PDF (Max 5MB)</p>
+                    {attendee.idDocument && (
+                      <p className="text-xs text-green-400 mt-1">✓ {attendee.idDocument.name}</p>
+                    )}
+                  </div>
                 </div>
               </div>
             ))}
