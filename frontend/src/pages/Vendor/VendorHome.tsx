@@ -52,10 +52,7 @@ export default function VendorHome() {
   const [eventTypeFilter, setEventTypeFilter] = useState<'all' | 'bazaar' | 'booth'>('all');
   const [statusFilter, setStatusFilter] = useState<'all' | 'pending' | 'accepted' | 'rejected' | 'cancelled'>('all');
   const [selectedAppForIDUpload, setSelectedAppForIDUpload] = useState<VendorApplication | null>(null);
-  const [selectedAppForPayment, setSelectedAppForPayment] = useState<VendorApplication | null>(null);
   const [paying, setPaying] = useState(false);
-  const [paymentMessage, setPaymentMessage] = useState<string>('');
-  const [paymentMethod, setPaymentMethod] = useState<string>('card');
   const [uploadingID, setUploadingID] = useState<boolean>(false);
   const [uploadMessage, setUploadMessage] = useState<string>('');
 
@@ -68,11 +65,31 @@ export default function VendorHome() {
     const sessionId = params.get('session_id');
     
     if (paymentStatus === 'success' && sessionId) {
-      // Payment successful - show message and reload
-      alert('✅ Payment successful! Receipt and QR codes have been sent to your email.');
-      // Clear URL params
-      window.history.replaceState({}, '', '/vendor');
-      loadApplications();
+      // Payment successful - verify with backend
+      const verifyPayment = async () => {
+        try {
+          const token = localStorage.getItem('token');
+          const res = await fetch(`http://localhost:4000/api/vendors/payment/verify/${sessionId}`, {
+            headers: { 'Authorization': `Bearer ${token}` }
+          });
+          const data = await res.json();
+          
+          if (data.paid) {
+            alert('✅ Payment successful! Receipt and QR codes have been sent to your email.');
+          } else {
+            alert('⏳ Payment is being processed. Check your email shortly for receipt and QR codes.');
+          }
+        } catch (err) {
+          console.error('Payment verification error:', err);
+          alert('✅ Payment completed! Check your email for receipt and QR codes.');
+        }
+        
+        // Clear URL params
+        window.history.replaceState({}, '', '/vendor');
+        loadApplications();
+      };
+      
+      verifyPayment();
     } else if (paymentStatus === 'cancelled') {
       alert('Payment was cancelled. You can try again from your applications.');
       window.history.replaceState({}, '', '/vendor');
@@ -156,11 +173,11 @@ export default function VendorHome() {
 
   const handlePayNow = async (applicationId: string) => {
     setPaying(true);
-    setPaymentMessage('');
     try {
       const token = localStorage.getItem('token');
       if (!token) {
-        setPaymentMessage('❌ Please log in first');
+        alert('❌ Please log in first');
+        setPaying(false);
         return;
       }
 
@@ -188,8 +205,8 @@ export default function VendorHome() {
       }
     } catch (err) {
       console.error('Payment error', err);
-      if (err instanceof Error) setPaymentMessage(`❌ ${err.message}`);
-      else setPaymentMessage('❌ Payment failed');
+      const errorMsg = err instanceof Error ? err.message : 'Payment failed';
+      alert(`❌ ${errorMsg}`);
       setPaying(false);
     }
   };
@@ -400,17 +417,24 @@ export default function VendorHome() {
                         {/* Payment button: show fee if available */}
                         {app.status === 'accepted' && (
                           <div>
-                            <button
-                              onClick={() => setSelectedAppForPayment(app)}
-                              className="bg-[#16a34a] hover:bg-[#15803d] text-white px-4 py-2 rounded-lg transition-colors duration-200 text-sm font-medium"
-                            >
-                              � {app.paymentStatus === 'paid' ? 'View Receipt' : 'Pay Participation Fee'}
-                            </button>
+                            {app.paymentStatus === 'paid' ? (
+                              <div className="bg-[#16a34a] text-white px-4 py-2 rounded-lg text-sm font-medium">
+                                ✅ Payment Completed
+                              </div>
+                            ) : (
+                              <button
+                                onClick={() => handlePayNow(app._id)}
+                                disabled={paying}
+                                className="bg-[#16a34a] hover:bg-[#15803d] text-white px-4 py-2 rounded-lg transition-colors duration-200 text-sm font-medium disabled:opacity-50"
+                              >
+                                💳 {paying ? 'Processing...' : 'Pay Participation Fee'}
+                              </button>
+                            )}
                             {app.paymentStatus === 'pending' && app.feeAmount && (
-                              <p className="text-xs text-gray-400 mt-1">Fee: {app.feeAmount} • Due: {app.paymentDeadline ? new Date(app.paymentDeadline).toLocaleDateString() : '3 days'}</p>
+                              <p className="text-xs text-gray-400 mt-1">Fee: ${app.feeAmount} • Due: {app.paymentDeadline ? new Date(app.paymentDeadline).toLocaleDateString() : '3 days'}</p>
                             )}
                             {app.paymentStatus === 'paid' && app.paymentReceipt && (
-                              <p className="text-xs text-gray-400 mt-1">Paid: {app.paymentReceipt.amount} • Tx: {app.paymentReceipt.transactionId}</p>
+                              <p className="text-xs text-gray-400 mt-1">Paid: ${app.paymentReceipt.amount} • Tx: {app.paymentReceipt.transactionId}</p>
                             )}
                           </div>
                         )}
@@ -584,49 +608,6 @@ export default function VendorHome() {
                 className="bg-gray-600 hover:bg-gray-700 text-white px-6 py-2 rounded-lg transition-colors duration-200 font-medium"
               >
                 Close
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Payment Modal */}
-      {selectedAppForPayment && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4 overflow-auto">
-          <div className="relative w-full max-w-md mx-auto bg-[#1a1629] border border-[#3b2a5e] rounded-xl p-6 shadow-xl">
-            <button
-              onClick={() => {
-                setSelectedAppForPayment(null);
-                setPaymentMessage('');
-              }}
-              className="absolute top-4 right-4 text-white text-2xl font-bold hover:text-gray-300 transition"
-            >
-              ×
-            </button>
-
-            <h2 className="text-2xl font-bold text-[#a78bfa] mb-3">Pay Participation Fee</h2>
-            <p className="text-gray-300 mb-4">Event: <strong>{selectedAppForPayment.bazaarName}</strong></p>
-            <p className="text-gray-400 mb-2">Fee: <strong>{selectedAppForPayment.feeAmount ?? 'TBD'}</strong></p>
-            <p className="text-gray-400 mb-4">Deadline: <strong>{selectedAppForPayment.paymentDeadline ? new Date(selectedAppForPayment.paymentDeadline).toLocaleString() : '3 days from acceptance'}</strong></p>
-
-            {paymentMessage && (
-              <div className={`mb-4 p-3 rounded-lg text-center font-medium ${paymentMessage.includes('✅') ? 'bg-green-500/20 text-green-400 border border-green-500/30' : 'bg-red-500/20 text-red-400 border border-red-500/30'}`}>
-                {paymentMessage}
-              </div>
-            )}
-
-            <div className="mb-4">
-              <label className="block text-sm text-gray-300 mb-2">Payment Method</label>
-              <select value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value)} className="bg-[#2a2440] border border-[#3b2a5e] text-white rounded-lg px-3 py-2 w-full">
-                <option value="card">Card (mock)</option>
-                <option value="bank">Bank Transfer (mock)</option>
-              </select>
-            </div>
-
-            <div className="flex justify-end gap-3">
-              <button onClick={() => { setSelectedAppForPayment(null); setPaymentMessage(''); }} className="bg-gray-600 hover:bg-gray-700 text-white px-4 py-2 rounded-lg">Cancel</button>
-              <button onClick={() => handlePayNow(selectedAppForPayment._id)} disabled={paying} className="bg-[#16a34a] hover:bg-[#15803d] text-white px-4 py-2 rounded-lg">
-                {paying ? 'Processing...' : selectedAppForPayment.paymentStatus === 'paid' ? 'Re-send Receipt' : 'Pay Now'}
               </button>
             </div>
           </div>
