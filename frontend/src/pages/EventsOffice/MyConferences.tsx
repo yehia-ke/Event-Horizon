@@ -9,6 +9,7 @@ import {
   type CreateConferenceData,
   type UpdateConferenceData
 } from '../../api/conferences'
+import { getAllUsers, type User } from '../../api/users'
 
 export default function MyConferences() {
   const navigate = useNavigate()
@@ -29,9 +30,13 @@ export default function MyConferences() {
     fundingSource: 'GUC',
     extraResources: '',
     excludedUserTypes: [],
+    allowedUserIds: [],
     registrationDeadline: '',
     capacity: 0
   })
+  const [users, setUsers] = useState<User[]>([])
+  const [usersLoading, setUsersLoading] = useState(false)
+  const [userSearch, setUserSearch] = useState('')
 
   useEffect(() => {
     fetchConferences()
@@ -109,6 +114,27 @@ export default function MyConferences() {
     }
   }
 
+  // Load users for allowedUserIds selector when creating/editing
+  useEffect(() => {
+    let mounted = true
+    async function loadUsers() {
+      setUsersLoading(true)
+      try {
+        const res: any = await getAllUsers()
+        if (!mounted) return
+        if (res && typeof res === 'object' && 'users' in res) setUsers(Array.isArray(res.users) ? res.users : [])
+        else setUsers([])
+      } catch (err) {
+        console.error('Failed to load users for conferences picker', err)
+        setUsers([])
+      } finally {
+        setUsersLoading(false)
+      }
+    }
+    if (showCreateModal || showEditModal) loadUsers()
+    return () => { mounted = false }
+  }, [showCreateModal, showEditModal])
+
   async function handleUpdateConference(e: React.FormEvent) {
     e.preventDefault()
     if (!editingConference) return
@@ -126,7 +152,7 @@ export default function MyConferences() {
     }
 
     try {
-      const updateData: UpdateConferenceData = {}
+        const updateData: UpdateConferenceData = {}
       
       // Only include changed fields
       if (formData.eventName !== editingConference.eventName) updateData.eventName = formData.eventName
@@ -141,6 +167,9 @@ export default function MyConferences() {
       // handle excludedUserTypes changes
       if (JSON.stringify(formData.excludedUserTypes || []) !== JSON.stringify(editingConference.excludedUserTypes || [])) {
         updateData.excludedUserTypes = formData.excludedUserTypes || []
+      }
+      if (JSON.stringify((formData as any).allowedUserIds || []) !== JSON.stringify((editingConference as any).allowedUserIds || [])) {
+        (updateData as any).allowedUserIds = (formData as any).allowedUserIds || []
       }
       if (formData.registrationDeadline !== editingConference.registrationDeadline) updateData.registrationDeadline = formData.registrationDeadline
       if (formData.capacity !== editingConference.capacity) updateData.capacity = formData.capacity
@@ -463,6 +492,38 @@ export default function MyConferences() {
                     ))}
                   </div>
                   <p className="text-gray-400 text-sm mt-1">Selected roles will not see this conference in the events listings.</p>
+                </div>
+
+                <div>
+                  <label className="block text-gray-300 mb-2">Restrict To Specific Users (whitelist)</label>
+                  <input
+                    type="text"
+                    placeholder="Search users by email or name"
+                    value={userSearch}
+                    onChange={(e) => setUserSearch(e.target.value)}
+                    className="w-full bg-[#1a1629] border border-[#3b2f52] rounded-lg p-2 text-gray-200 mb-2"
+                  />
+                  <div className="max-h-40 overflow-y-auto border border-[#3b2f52] rounded-md p-2 bg-[#121018]">
+                    {usersLoading ? (
+                      <p className="text-gray-400">Loading users...</p>
+                    ) : (
+                      (users.filter(u => {
+                        const q = userSearch.trim().toLowerCase();
+                        if (!q) return true;
+                        return (u.email || '').toLowerCase().includes(q) || (u.name || '').toLowerCase().includes(q);
+                      }).slice(0, 200)).map(u => (
+                        <label key={u._id} className="flex items-center gap-2 p-1 hover:bg-[#1a1629] rounded">
+                          <input type="checkbox" checked={((formData as any).allowedUserIds || []).includes(u._id)} onChange={() => {
+                            const arr = (formData as any).allowedUserIds || [];
+                            const exists = arr.includes(u._id);
+                            setFormData(prev => ({ ...(prev as any), allowedUserIds: exists ? arr.filter((id: string) => id !== u._id) : [...arr, u._id] }))
+                          }} />
+                          <span className="text-gray-300 text-sm">{u.email} {u.name ? `(${u.name})` : ''}</span>
+                        </label>
+                      ))
+                    )}
+                  </div>
+                  <p className="text-gray-400 text-sm mt-1">If you select users here, only those users (plus admins/events_office and the owner) will see this conference.</p>
                 </div>
 
                 <div className="flex gap-4 mt-6">

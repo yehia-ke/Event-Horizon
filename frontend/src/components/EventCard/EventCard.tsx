@@ -1,3 +1,4 @@
+import { getBazaarQRCode } from '../../api/events'
 import { useState, useEffect } from 'react'
 import type { Event } from '../../api/events'
 import { registerForEvent, approveWorkshop, publishWorkshop, rejectWorkshop, makePendingWorkshop, unpublishWorkshop, requestWorkshopEdit, unrequestWorkshopEdit, deleteEvent } from '../../api/events'
@@ -20,6 +21,10 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate }
   const [professorParticipants, setProfessorParticipants] = useState<User[]>([])
   const [isRegistering, setIsRegistering] = useState(false)
   const [registrationError, setRegistrationError] = useState<string | null>(null)
+    const [qrModalOpen, setQrModalOpen] = useState(false)
+    const [qrLoading, setQrLoading] = useState(false)
+    const [qrDataUrl, setQrDataUrl] = useState<string | null>(null)
+    const [qrError, setQrError] = useState<string | null>(null)
   const [registrationSuccess, setRegistrationSuccess] = useState(false)
   const [showEditTripModal, setShowEditTripModal] = useState(false)
   const [showEditWorkshopModal, setShowEditWorkshopModal] = useState(false)
@@ -622,6 +627,31 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate }
                   </svg>
                 </button>
               )}
+                {isEventsOffice && event.eventType === 'bazaar' && (
+                  <button
+                    onClick={async () => {
+                      setQrModalOpen(true)
+                      setQrLoading(true)
+                      setQrError(null)
+                      setQrDataUrl(null)
+                      try {
+                        const res = await getBazaarQRCode(event._id)
+                        setQrDataUrl(res.qrDataUrl)
+                      } catch (err) {
+                        console.error('Failed to load QR', err)
+                        setQrError('Failed to generate QR code')
+                      } finally {
+                        setQrLoading(false)
+                      }
+                    }}
+                    className="text-green-400 hover:text-green-300 hover:bg-green-900 hover:bg-opacity-30 transition-colors p-1 rounded-lg border border-green-800 border-opacity-30"
+                    title="Generate QR Code"
+                  >
+                    <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z" />
+                    </svg>
+                  </button>
+                )}
               
               {/* Edit button for Workshops - only for professors who own them */}
               {isOwner && event.eventType === 'workshop' && currentUserType === 'professor' && (
@@ -736,6 +766,27 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate }
         </div>
       )}
       
+      {qrModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center">
+          <div className="absolute inset-0 bg-black opacity-50" onClick={() => setQrModalOpen(false)}></div>
+          <div className="relative bg-[#1a1629] rounded-xl p-6 max-w-md w-full border border-[#271E37]">
+            <div className="flex justify-between items-center mb-4">
+              <h3 className="text-lg font-semibold text-[#a78bfa]">Bazaar QR Code</h3>
+              <button onClick={() => setQrModalOpen(false)} className="text-gray-300">Close</button>
+            </div>
+            <div className="min-h-[200px] flex items-center justify-center">
+              {qrLoading && <p className="text-gray-300">Generating QR code...</p>}
+              {qrError && <p className="text-red-400">{qrError}</p>}
+              {qrDataUrl && (
+                <div className="text-center">
+                  <img src={qrDataUrl} alt="Bazaar QR" className="mx-auto mb-3" />
+                  <a href={qrDataUrl} download={`bazaar-${event._id}-qr.png`} className="inline-block bg-[#7c3aed] text-white px-4 py-2 rounded">Download PNG</a>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
       {isEventsOffice && event.eventType === 'workshop' && editRequestedFlag && (
         <div className="mt-3 flex justify-end">
           <button 

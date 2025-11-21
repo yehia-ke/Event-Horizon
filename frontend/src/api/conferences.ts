@@ -23,6 +23,7 @@ export interface Conference {
   fundingSource: 'external' | 'GUC'
   extraResources?: string
   excludedUserTypes?: string[]
+  allowedUserIds?: string[]
   capacity: number
   participants: string[]
   createdAt: string
@@ -40,6 +41,7 @@ export interface CreateConferenceData {
   fundingSource: 'external' | 'GUC'
   extraResources?: string
   excludedUserTypes?: string[]
+  allowedUserIds?: string[]
   registrationDeadline: string
   capacity: number
 }
@@ -55,6 +57,7 @@ export interface UpdateConferenceData {
   fundingSource?: 'external' | 'GUC'
   extraResources?: string
   excludedUserTypes?: string[]
+  allowedUserIds?: string[]
   registrationDeadline?: string
   capacity?: number
 }

@@ -48,6 +48,7 @@ export interface BaseEvent {
   endTime: string
   registrationDeadline: string
   excludedUserTypes?: string[]
+  allowedUserIds?: string[]
   createdAt: string
   updatedAt: string
 }
@@ -172,4 +173,14 @@ export async function registerForEvent(registrationData: {
 
 export async function getUserRegistrations() {
   return api('/api/events/my-registrations', { method: 'GET' })
+}
+
+export async function getBazaarQRCode(bazaarId: string): Promise<{ qrDataUrl: string; targetUrl?: string }> {
+  try {
+    const response = await api<{ success: boolean; qrDataUrl: string; targetUrl?: string }>(`/api/bazaars/${bazaarId}/qr`, { method: 'POST' })
+    return { qrDataUrl: response.qrDataUrl, targetUrl: response.targetUrl }
+  } catch (error) {
+    console.error('Error fetching bazaar QR code:', error)
+    throw error
+  }
 }
