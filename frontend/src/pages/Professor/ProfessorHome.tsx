@@ -27,6 +27,12 @@ export default function ProfessorHome() {
               View Events
             </button>
             <button
+              onClick={() => navigate('/profile')}
+              className="bg-[#10b981] hover:bg-[#059669] text-white px-4 py-2 rounded-lg transition-colors duration-200 font-medium"
+            >
+              Profile
+            </button>
+            <button
               onClick={handleLogout}
               className="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg transition-colors duration-200 font-medium"
             >

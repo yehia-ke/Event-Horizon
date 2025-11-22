@@ -205,6 +205,50 @@ export async function me(req, res) {
   res.json({ user: user && publicUser(user) });
 }
 
+export async function updateProfile(req, res, next) {
+  try {
+    const userId = req.user.id;
+    const allowedUpdates = ['firstName', 'lastName', 'gucId', 'department'];
+    const updates = {};
+
+    // Only allow updating specific fields
+    for (const key of allowedUpdates) {
+      if (req.body[key] !== undefined) {
+        updates[key] = req.body[key];
+      }
+    }
+
+    if (Object.keys(updates).length === 0) {
+      return res.status(400).json({ message: 'No valid fields to update' });
+    }
+
+    // Check for duplicate GUC ID if updating it
+    if (updates.gucId) {
+      const existingUser = await User.findOne({ 
+        gucId: updates.gucId,
+        _id: { $ne: userId }
+      });
+      if (existingUser) {
+        return res.status(409).json({ message: 'GUC ID already in use' });
+      }
+    }
+
+    const user = await User.findByIdAndUpdate(
+      userId,
+      { $set: updates },
+      { new: true, runValidators: true }
+    ).lean();
+
+    if (!user) {
+      return res.status(404).json({ message: 'User not found' });
+    }
+
+    res.json({ user: publicUser(user), message: 'Profile updated successfully' });
+  } catch (err) {
+    next(err);
+  }
+}
+
 export async function verifyEmail(req, res, next) {
   try {
     const { token } = req.query;
@@ -252,9 +296,13 @@ function publicUser(u) {
   if (u.firstName) base.firstName = u.firstName;
   if (u.lastName) base.lastName = u.lastName;
   if (u.gucId) base.gucId = u.gucId;
+  if (u.studentOrStaffId) base.studentOrStaffId = u.studentOrStaffId;
+  if (u.department) base.department = u.department;
   if (u.status) base.status = u.status;
   if (u.adminName) base.adminName = u.adminName;
   if (u.eventName) base.eventName = u.eventName;
   if (u.companyName) base.companyName = u.companyName;
+  if (u.wallet !== undefined) base.wallet = u.wallet;
+  if (u.createdAt) base.createdAt = u.createdAt;
   return base;
 }
