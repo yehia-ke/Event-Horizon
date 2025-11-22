@@ -1,5 +1,8 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom'
+import GymCalendar from '../../components/GymCalendar/GymCalendar';
+import { isoDateLocal } from '../../utils/date';
+import { getAllSessions } from '../../api/sessions';
 
 interface Session {
   _id: string;
@@ -12,7 +15,9 @@ interface Session {
 
 const GymSchedule: React.FC = () => {
   const [sessions, setSessions] = useState<Session[]>([]);
-  const [month, setMonth] = useState('2025-10');
+  const [selectedDate, setSelectedDate] = useState<string>('');
+  const [showModal, setShowModal] = useState(false);
+  const [month, setMonth] = useState(() => new Date().toISOString().slice(0,7));
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const navigate = useNavigate()
@@ -25,19 +30,13 @@ const GymSchedule: React.FC = () => {
     setLoading(true);
     setError(null);
     try {
-      const response = await fetch(`/api/sessions?month=${target}`);
-      if (!response.ok) {
-        const text = await response.text().catch(() => null)
-        throw new Error(text || 'Failed to fetch sessions')
-      }
-      const data: unknown = await response.json();
-      // backend returns an array of sessions; some clients may return { sessions: [] }
-      let sessionsData: Session[] = []
+      const data: any = await getAllSessions();
+      // backend returns an array of sessions; some deployments may return { sessions: [] }
+      let sessionsData: Session[] = [];
       if (Array.isArray(data)) {
-        sessionsData = data as Session[]
+        sessionsData = data as Session[];
       } else if (data && typeof data === 'object' && 'sessions' in data) {
-        const d = data as { sessions?: unknown }
-        if (Array.isArray(d.sessions)) sessionsData = d.sessions as Session[]
+        if (Array.isArray((data as any).sessions)) sessionsData = (data as any).sessions as Session[];
       }
       // Filter sessions client-side by the selected month (backend currently returns all sessions)
       try {
@@ -76,6 +75,20 @@ const GymSchedule: React.FC = () => {
       >
         Back to dashboard
       </button>
+
+      {/* Calendar */}
+      <div className="mt-4">
+        <GymCalendar
+          sessions={sessions}
+          selectedDate={selectedDate}
+          onSelectDate={(d) => {
+            setSelectedDate(d);
+            // Open a modal with sessions for this date if any
+            const hasAny = sessions.some(s => isoDateLocal(new Date(s.startDate)) === d);
+            if (hasAny) setShowModal(true);
+          }}
+        />
+      </div>
       {/* Month selector */}
       <div className="mb-4">
         <label className="mr-2 font-medium">Select month:</label>
@@ -87,7 +100,7 @@ const GymSchedule: React.FC = () => {
         />
       </div>
 
-      {/* Session table */}
+      {/* Session table for the selected month */}
       {loading && (
         <div className="mb-4 text-center text-gray-300">Loading sessions…</div>
       )}
@@ -128,6 +141,54 @@ const GymSchedule: React.FC = () => {
           ))}
         </tbody>
       </table>
+
+      {/* Session Details Modal */}
+      {showModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center">
+          <div className="absolute inset-0 bg-black bg-opacity-60" onClick={() => setShowModal(false)} />
+          <div className="relative z-10 w-full max-w-2xl mx-4 bg-[#1a1629] border border-[#271E37] rounded-xl shadow-xl p-5">
+            <div className="flex items-center justify-between mb-3">
+              <h2 className="text-xl font-semibold text-[#a78bfa]">Sessions on {selectedDate}</h2>
+              <button onClick={() => setShowModal(false)} className="px-3 py-1 rounded bg-[#271E37] text-white">Close</button>
+            </div>
+            <div className="space-y-3 max-h-[60vh] overflow-auto pr-1">
+              {sessions.filter(s => isoDateLocal(new Date(s.startDate)) === selectedDate).map(s => (
+                <div key={s._id} className="bg-[#0f0c18] border border-[#271E37] rounded-lg p-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                    <div>
+                      <div className="text-xs text-gray-400">Session Type</div>
+                      <div className="text-[#a78bfa] font-medium capitalize">{s.sessionType}</div>
+                    </div>
+                    <div>
+                      <div className="text-xs text-gray-400">Date & Time</div>
+                      <div className="text-gray-200">{new Date(s.startDate).toLocaleString()}</div>
+                    </div>
+                    <div>
+                      <div className="text-xs text-gray-400">Duration (h)</div>
+                      <div className="text-gray-200">{s.duration}</div>
+                    </div>
+                    <div>
+                      <div className="text-xs text-gray-400">Max Participants</div>
+                      <div className="text-gray-200">{s.maxParticipants}</div>
+                    </div>
+                  </div>
+                </div>
+              ))}
+              {sessions.filter(s => isoDateLocal(new Date(s.startDate)) === selectedDate).length === 0 && (
+                <div className="text-gray-300">No sessions for this day.</div>
+              )}
+            </div>
+            <div className="mt-4 flex justify-end">
+              <button
+                onClick={() => { setShowModal(false); navigate(`/gym-schedule/day/${selectedDate}`) }}
+                className="px-4 py-2 rounded bg-[#7c3aed] hover:bg-[#6d28d9] text-white"
+              >
+                Open Day View
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

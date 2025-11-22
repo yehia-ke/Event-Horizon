@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import CourtService from "../../api/court";
 import type { CourtType } from "../../api/court";
 import { useNavigate } from 'react-router-dom'
+import CourtCalendar from "../../components/CourtCalendar/CourtCalendar";
+import { formatDateUTC, isoDateLocal } from '../../utils/date';
 
 export default function CourtSchedule() {
   const [courts, setCourts] = useState<CourtType[]>([]);
@@ -18,10 +20,48 @@ export default function CourtSchedule() {
       .catch(() => setCourts([]));
   }, []);
 
+  // Refresh courts when page/tab regains focus (helps after navigating back from day view)
+  useEffect(() => {
+    function onFocus() {
+      CourtService.getAllCourts()
+        .then(setCourts)
+        .catch(() => {/* ignore */});
+    }
+    window.addEventListener('focus', onFocus);
+    return () => window.removeEventListener('focus', onFocus);
+  }, []);
+
+  // Listen for reservation changes with full updated court slots and refresh availableCourts if filters active
+  useEffect(() => {
+    function handler(e: any) {
+      try {
+        const { court } = e?.detail || {};
+        if (!court || !court._id) return;
+        setCourts(prev => prev.map(c => c._id === court._id ? { ...c, availableSlots: court.availableSlots || [] } : c));
+        // If user has selected a date (either by calendar or form) keep Available Courts list in sync
+        if (date) {
+          CourtService.getAvailableCourts({ courtType: type || undefined, date, time: time || undefined })
+            .then(setAvailableCourts)
+            .catch(() => {/* ignore */});
+        }
+      } catch (err) {
+        // ignore
+      }
+    }
+    window.addEventListener('courtReservationChanged', handler as EventListener);
+    return () => window.removeEventListener('courtReservationChanged', handler as EventListener);
+  }, [date, type, time]);
+
   // Fetch available courts
   function fetchAvailableCourts(e: React.FormEvent) {
     e.preventDefault();
-    CourtService.getAvailableCourts({ courtType: type, date, time: time || undefined })
+    searchAvailableCourts();
+  }
+
+  // Generic search helper used by form submit or calendar selection
+  function searchAvailableCourts(dateOverride?: string) {
+    const targetDate = dateOverride ?? date;
+    CourtService.getAvailableCourts({ courtType: type, date: targetDate, time: time || undefined })
       .then(setAvailableCourts)
       .catch(() => setAvailableCourts([]));
   }
@@ -37,40 +77,38 @@ export default function CourtSchedule() {
               Back to dashboard
             </button>
         
-        {/* All Courts Section */}
+        {/* All Courts Section (simplified: only court names) */}
         <div className="bg-[#1a1629] bg-opacity-95 rounded-xl shadow-xl p-6 border border-[#271E37] mb-8">
           <h2 className="text-2xl font-semibold text-[#a78bfa] mb-4">All Courts</h2>
-          <ul className="text-gray-300">
-            {courts.length === 0 && <li>No courts found.</li>}
-            {courts.map((court) => (
-          <li key={court._id} className="mb-4">
-            <div className="font-bold text-[#a78bfa] capitalize">
-              {court.courtType} Court
+          {courts.length === 0 ? (
+            <p className="text-gray-300">No courts found.</p>
+          ) : (
+            <div className="flex flex-wrap gap-3">
+              {courts.map((court) => (
+                <span
+                  key={court._id}
+                  className="px-4 py-2 bg-[#271E37] rounded-lg text-[#a78bfa] font-semibold capitalize border border-[#a78bfa]"
+                >
+                  {court.courtType} Court
+                </span>
+              ))}
             </div>
-            <div className="text-gray-300 text-sm">
-              Available Slots:
-              {court.availableSlots && court.availableSlots.length > 0 ? (
-                <ul className="ml-4 list-disc">
-                  {court.availableSlots.map((slot, idx) => (
-                    <li key={idx}>
-                      {new Date(slot).toLocaleString(undefined, {
-                        weekday: "short",
-                        hour: "2-digit",
-                        minute: "2-digit",
-                        day: "numeric",
-                        month: "short"
-                      })}
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <span> None</span>
-              )}
-            </div>
-          </li>
-        ))}
-          </ul>
+          )}
         </div>
+
+        {/* Calendar Section */}
+        <CourtCalendar courts={courts} selectedDate={date} onSelectDate={(d) => {
+          setDate(d);
+          // Always refresh Available Courts for selected date (with current filters)
+          CourtService.getAvailableCourts({ courtType: type || undefined, date: d, time: time || undefined })
+            .then(setAvailableCourts)
+            .catch(() => setAvailableCourts([]));
+          // Navigate to day view if there is at least one slot for this date
+          const hasSlots = courts.some(c => (c.availableSlots||[]).some(s => d === isoDateLocal(s)));
+          if (hasSlots) {
+            navigate(`/courts/day/${d}`);
+          }
+        }} />
 
         {/* Available Courts Section */}
         <div className="bg-[#1a1629] bg-opacity-95 rounded-xl shadow-xl p-6 border border-[#271E37]">
@@ -119,18 +157,7 @@ export default function CourtSchedule() {
                   <ul className="ml-4 mt-1 list-disc text-sm text-gray-400">
                     {court.availableSlots.map((slot: any, index: number) => {
                       if (typeof slot === "string") {
-                        // slot is a simple datetime string
-                        return (
-                          <li key={index}>
-                            {new Date(slot).toLocaleString(undefined, {
-                              hour: "2-digit",
-                              minute: "2-digit",
-                              weekday: "short",
-                              day: "numeric",
-                              month: "short",
-                            })}
-                          </li>
-                        );
+                        return <li key={index}>{formatDateUTC(slot)}</li>;
                       } else {
                         // slot is an object { startTime, endTime }
                         return (
