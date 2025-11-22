@@ -555,7 +555,7 @@ export async function approveWorkshop(req, res, next) {
   try {
     const { eventId } = req.params;
 
-    const event = await Event.findById(eventId);
+    const event = await Event.findById(eventId).populate('ownerId');
     if (!event) {
       return res.status(404).json({ message: 'Event not found' });
     }
@@ -568,6 +568,28 @@ export async function approveWorkshop(req, res, next) {
     event.editRequested = false;
     await event.save();
 
+    // Send notification to the professor who created the workshop
+    try {
+      const professor = event.ownerId;
+      const professorName = professor.firstName && professor.lastName 
+        ? `${professor.firstName} ${professor.lastName}` 
+        : professor.email;
+      
+      const { createNotification } = await import('./NotificationController.js');
+      await createNotification(
+        professor._id,
+        'workshop_approved',
+        'Workshop Approved! 🎉',
+        `Your workshop "${event.eventName}" has been approved by the Events Office! It can now be published.`,
+        event._id,
+        'Event'
+      );
+      console.log(`✅ Approval notification sent to professor: ${professorName}`);
+    } catch (notificationError) {
+      console.error('❌ Failed to send approval notification:', notificationError);
+      // Don't fail the request if notification fails
+    }
+
     res.json({ message: 'Workshop approved successfully', event });
   } catch (err) {
     next(err);
@@ -578,7 +600,7 @@ export async function publishWorkshop(req, res, next) {
   try {
     const { eventId } = req.params;
     
-    const event = await Event.findById(eventId);
+    const event = await Event.findById(eventId).populate('ownerId');
     if (!event) {
       return res.status(404).json({ message: 'Event not found' });
     }
@@ -594,6 +616,28 @@ export async function publishWorkshop(req, res, next) {
     event.status = 'published';
     await event.save();
     
+    // Send notification to the professor who created the workshop
+    try {
+      const professor = event.ownerId;
+      const professorName = professor.firstName && professor.lastName 
+        ? `${professor.firstName} ${professor.lastName}` 
+        : professor.email;
+      
+      const { createNotification } = await import('./NotificationController.js');
+      await createNotification(
+        professor._id,
+        'workshop_published',
+        'Workshop Published! 🎊',
+        `Your workshop "${event.eventName}" is now live and open for registrations!`,
+        event._id,
+        'Event'
+      );
+      console.log(`✅ Published notification sent to professor: ${professorName}`);
+    } catch (notificationError) {
+      console.error('❌ Failed to send published notification:', notificationError);
+      // Don't fail the request if notification fails
+    }
+    
     res.json({ message: 'Workshop published successfully', event });
   } catch (err) {
     next(err);
@@ -604,7 +648,7 @@ export async function rejectWorkshop(req, res, next) {
   try {
     const { eventId } = req.params;
     
-    const event = await Event.findById(eventId);
+    const event = await Event.findById(eventId).populate('ownerId');
     if (!event) {
       return res.status(404).json({ message: 'Event not found' });
     }
@@ -621,6 +665,28 @@ export async function rejectWorkshop(req, res, next) {
     // Clear edit request when workshop is processed
     event.editRequested = false;
     await event.save();
+    
+    // Send notification to the professor who created the workshop
+    try {
+      const professor = event.ownerId;
+      const professorName = professor.firstName && professor.lastName 
+        ? `${professor.firstName} ${professor.lastName}` 
+        : professor.email;
+      
+      const { createNotification } = await import('./NotificationController.js');
+      await createNotification(
+        professor._id,
+        'workshop_rejected',
+        'Workshop Rejected',
+        `Your workshop "${event.eventName}" has been rejected by the Events Office. Please review and resubmit if needed.`,
+        event._id,
+        'Event'
+      );
+      console.log(`✅ Rejection notification sent to professor: ${professorName}`);
+    } catch (notificationError) {
+      console.error('❌ Failed to send rejection notification:', notificationError);
+      // Don't fail the request if notification fails
+    }
     
     res.json({ message: 'Workshop rejected successfully', event });
   } catch (err) {
