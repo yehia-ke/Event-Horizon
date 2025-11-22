@@ -2,6 +2,41 @@ import mongoose from 'mongoose';
 import Joi from 'joi';
 import { Event, Workshop, Trip, Bazaar, Booth, Conference } from '../models/Event.js';
 import { User } from '../models/User.js';
+import { Notification } from '../models/Notification.js';
+
+// Helper function to create notifications for new events
+async function createNewEventNotifications(event) {
+  try {
+    // Find all users who should receive notifications
+    // Students, Staff, TA, Professor, and Events Office
+    const targetRoles = ['student', 'staff', 'ta', 'professor', 'events_office'];
+    const users = await User.find({ role: { $in: targetRoles } }).select('_id');
+    
+    // Create notification message
+    const message = `New ${event.eventType} added: "${event.eventName}" starting on ${new Date(event.startTime).toLocaleDateString()}`;
+    
+    // Create notifications for all users
+    const notifications = users.map(user => ({
+      user: user._id,
+      event: event._id,
+      eventName: event.eventName,
+      eventType: event.eventType,
+      eventStartTime: event.startTime,
+      message,
+      type: 'new_event_created',
+      isRead: false
+    }));
+    
+    // Bulk insert notifications
+    if (notifications.length > 0) {
+      await Notification.insertMany(notifications);
+      console.log(`Created ${notifications.length} notifications for new event: ${event.eventName}`);
+    }
+  } catch (error) {
+    console.error('Error creating new event notifications:', error);
+    // Don't throw error - notifications are not critical for event creation
+  }
+}
 
 // Joi schema for optional query parameters (eventType, ownerId)
 const getEventsSchema = Joi.object({
@@ -163,6 +198,9 @@ export async function createEvent(req, res, next) {
 
     // Save the event
     await newEvent.save();
+
+    // Create notifications for all eligible users about the new event
+    await createNewEventNotifications(newEvent);
 
     // If it's a workshop, update participating professors' participatingWorkshops array
     if (eventType === 'workshop' && typeSpecificData.professorParticipants) {
@@ -327,6 +365,9 @@ export async function publishWorkshop(req, res, next) {
     
     event.status = 'published';
     await event.save();
+    
+    // Create notifications for all eligible users about the newly published workshop
+    await createNewEventNotifications(event);
     
     res.json({ message: 'Workshop published successfully', event });
   } catch (err) {

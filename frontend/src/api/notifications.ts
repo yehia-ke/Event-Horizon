@@ -21,7 +21,7 @@ export interface Notification {
   eventType?: string
   eventStartTime?: string
   message: string
-  type: 'event_reminder_1day' | 'event_reminder_1hour' | 'vendor_request_pending' | 'vendor_request_approved' | 'vendor_request_rejected' | 'loyalty_program_pending' | 'loyalty_program_approved' | 'loyalty_program_rejected' | 'new_loyalty_partner'
+  type: 'event_reminder_1day' | 'event_reminder_1hour' | 'vendor_request_pending' | 'vendor_request_approved' | 'vendor_request_rejected' | 'loyalty_program_pending' | 'loyalty_program_approved' | 'loyalty_program_rejected' | 'new_loyalty_partner' | 'new_event_created'
   isRead: boolean
   createdAt: string
 }

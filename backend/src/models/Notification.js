@@ -20,7 +20,8 @@ const notificationSchema = new mongoose.Schema({
       'loyalty_program_pending',
       'loyalty_program_approved',
       'loyalty_program_rejected',
-      'new_loyalty_partner'
+      'new_loyalty_partner',
+      'new_event_created'
     ], 
     required: true 
   },

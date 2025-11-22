@@ -257,6 +257,10 @@ export default function NotificationCenter() {
                               <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-orange-900 text-orange-200">
                                 1 Hour Reminder
                               </span>
+                            ) : notification.type === 'new_event_created' ? (
+                              <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-green-900 text-green-200">
+                                🎉 New Event
+                              </span>
                             ) : notification.type === 'vendor_request_pending' ? (
                               <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-yellow-900 text-yellow-200">
                                 🏪 Vendor Booth Request
