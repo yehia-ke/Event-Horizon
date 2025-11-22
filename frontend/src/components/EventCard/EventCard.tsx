@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import type { Event } from '../../api/events'
-import { registerForEvent, approveWorkshop, publishWorkshop, rejectWorkshop, makePendingWorkshop, unpublishWorkshop, requestWorkshopEdit, unrequestWorkshopEdit, deleteEvent, getEventComments, postEventComment, deleteEventComment } from '../../api/events'
+import { registerForEvent, approveWorkshop, publishWorkshop, rejectWorkshop, makePendingWorkshop, unpublishWorkshop, requestWorkshopEdit, unrequestWorkshopEdit, deleteEvent, getEventComments, postEventComment, deleteEventComment, getUserRegistrations, cancelRegistration } from '../../api/events'
 import { getCurrentUser } from '../../api/user'
 import { getUserById, type User, getAllProfessors, type Professor } from '../../api/users'
 import { formatDate } from '../../utils/date'
@@ -43,6 +43,9 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate, 
   } | null>(null)
   const [submittingRating, setSubmittingRating] = useState(false)
   const [hasUserRated, setHasUserRated] = useState(false)
+  const [userRegistrationId, setUserRegistrationId] = useState<string | null>(null)
+  const [isCancelling, setIsCancelling] = useState(false)
+  const [localIsRegistered, setLocalIsRegistered] = useState<boolean | null>(null)
   const isUpcoming = new Date(event.startTime) > new Date()
 
   // Helper to render star icons for ratings (rounded)
@@ -163,9 +166,11 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate, 
   // Some event types may not have participants
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const participants: Array<string | { _id?: string }> = Array.isArray((event as unknown as any)?.participants) ? (event as unknown as any).participants : []
-  const isRegistered = Boolean(currentUserId && participants.some(
+  const baseIsRegistered = Boolean(currentUserId && participants.some(
     (id) => typeof id === 'string' ? id === currentUserId : Boolean(id && (id as { _id?: string })._id === currentUserId)
   ))
+  // Use local state if it's been set, otherwise use the calculated value
+  const isRegistered = localIsRegistered !== null ? localIsRegistered : baseIsRegistered
 
   // Check if professor is already participating in the workshop
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -209,6 +214,44 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate, 
 
     checkFavoriteStatus()
   }, [currentUserId, event._id])
+
+  // Fetch user's registration ID for this event to enable cancellation
+  useEffect(() => {
+    const fetchUserRegistration = async () => {
+      if (!currentUserId || !isRegistered) {
+        setUserRegistrationId(null)
+        return
+      }
+      
+      try {
+        const registrations = await getUserRegistrations() as Array<{
+          _id: string
+          eventName: string
+          eventType: string
+        }>
+        
+        const registration = registrations.find(
+          r => r.eventName === event.eventName && r.eventType === event.eventType
+        )
+        
+        if (registration) {
+          setUserRegistrationId(registration._id)
+        }
+      } catch (error) {
+        console.error('Failed to fetch user registration:', error)
+      }
+    }
+    
+    fetchUserRegistration()
+  }, [event.eventName, event.eventType, currentUserId, isRegistered])
+
+  // Sync local registration state with event prop changes
+  useEffect(() => {
+    // Only update if we haven't set a local override
+    if (localIsRegistered === null) {
+      setLocalIsRegistered(baseIsRegistered)
+    }
+  }, [baseIsRegistered, localIsRegistered])
 
   const handleToggleFavorite = async () => {
     if (!currentUserId || isTogglingFavorite) return
@@ -280,6 +323,9 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate, 
         onParticipantsUpdate(event._id, currentUserId, true)
       }
 
+      // Update local registration state immediately
+      setLocalIsRegistered(true)
+
       await registerForEvent({
         name,
         email,
@@ -295,6 +341,10 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate, 
       setTimeout(() => {
         if (onEventUpdate) {
           onEventUpdate()
+          // Reset local state after refresh to trust backend data
+          setTimeout(() => {
+            setLocalIsRegistered(null)
+          }, 500)
         }
       }, 3000) // Refresh after 3 seconds to ensure consistency
       
@@ -303,6 +353,8 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate, 
       if (onParticipantsUpdate && !wasRegistered) {
         onParticipantsUpdate(event._id, currentUserId, false)
       }
+      // Revert local registration state
+      setLocalIsRegistered(false)
       setRegistrationError(error instanceof Error ? error.message : 'Failed to register for event')
     } finally {
       setIsRegistering(false)
@@ -314,6 +366,9 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate, 
     setPaymentRegistrationData(null)
     setRegistrationSuccess(true)
     
+    // Update local registration state immediately
+    setLocalIsRegistered(true)
+    
     // Update parent state
     if (onParticipantsUpdate && currentUserId) {
       onParticipantsUpdate(event._id, currentUserId, true)
@@ -323,10 +378,92 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate, 
     setTimeout(() => {
       if (onEventUpdate) {
         onEventUpdate()
+        // Reset local state after refresh to trust backend data
+        setTimeout(() => {
+          setLocalIsRegistered(null)
+        }, 500)
       }
     }, 1000)
   }
-  
+
+  const handleUnregister = async () => {
+    if (!userRegistrationId || isCancelling) return
+
+    // Check if event is at least 14 days away
+    if (!event.startTime) {
+      alert('Cannot cancel - event date is not available.')
+      return
+    }
+    
+    const eventDate = new Date(event.startTime)
+    if (isNaN(eventDate.getTime())) {
+      alert('Cannot cancel - event date is invalid.')
+      return
+    }
+    
+    const now = new Date()
+    const timeDiff = eventDate.getTime() - now.getTime()
+    const daysDiff = Math.ceil(timeDiff / (1000 * 60 * 60 * 24))
+
+    if (daysDiff < 14) {
+      alert(`Cannot cancel - event is only ${daysDiff} days away. You can only cancel registrations at least 14 days before the event.`)
+      return
+    }
+
+    const hasPrice = (event.eventType === 'trip' && 'price' in event && typeof event.price === 'number' && event.price > 0) ||
+                     (event.eventType === 'workshop' && 'price' in event && typeof event.price === 'number' && event.price > 0)
+
+    const confirmed = window.confirm(
+      `Are you sure you want to cancel your registration for "${event.eventName}"?\n\n` +
+      `This event is ${daysDiff} days away.\n\n` +
+      (hasPrice ? `Your payment will be refunded to your wallet.` : '')
+    )
+
+    if (!confirmed) return
+
+    setIsCancelling(true)
+    setRegistrationError(null)
+
+    try {
+      const response = await cancelRegistration(userRegistrationId) as {
+        success: boolean
+        message: string
+        refunded: boolean
+        refundAmount: number
+      }
+
+      // Update local registration state immediately
+      setLocalIsRegistered(false)
+      setUserRegistrationId(null)
+
+      // Update UI optimistically
+      if (onParticipantsUpdate && currentUserId) {
+        onParticipantsUpdate(event._id, currentUserId, false)
+      }
+
+      alert(response.message)
+
+      // Refresh the page data and reset local state after refresh
+      if (onEventUpdate) {
+        onEventUpdate()
+        // Reset local state after a short delay to let the parent update
+        setTimeout(() => {
+          setLocalIsRegistered(null)
+        }, 500)
+      }
+    } catch (error: unknown) {
+      if (error && typeof error === 'object' && 'message' in error) {
+        setRegistrationError((error as { message: string }).message)
+        alert((error as { message: string }).message)
+      } else {
+        setRegistrationError('Failed to cancel registration')
+        alert('Failed to cancel registration. Please try again.')
+      }
+    } finally {
+      setIsCancelling(false)
+    }
+  }
+
   // Helper to refresh comments and recompute average rating
   const refreshCommentsAndAvg = async () => {
     try {
@@ -927,12 +1064,17 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate, 
                   Registered Successfully
                 </div>
                       ) : isRegistered ? (
-                        <div className="px-4 py-2 bg-green-600 text-white rounded-lg flex items-center gap-2">
+                        <button
+                          onClick={handleUnregister}
+                          disabled={isCancelling}
+                          className="px-4 py-2 bg-green-600 hover:bg-red-600 text-white rounded-lg flex items-center gap-2 transition-colors duration-200 cursor-pointer"
+                          title="Click to unregister (if event is 14+ days away)"
+                        >
                           <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                           </svg>
-                          Registered
-                        </div>
+                          {isCancelling ? 'Cancelling...' : 'Registered (Click to Cancel)'}
+                        </button>
               ) : isProfessorParticipant ? (
                 <div className="px-4 py-2 bg-blue-600 text-white rounded-lg flex items-center gap-2">
                   <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor">

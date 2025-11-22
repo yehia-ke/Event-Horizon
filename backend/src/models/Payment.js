@@ -11,6 +11,7 @@ const paymentSchema = new mongoose.Schema({
   stripeChargeId: { type: String }, // For completed Stripe payments
   currency: { type: String, default: 'usd' },
   refundReason: { type: String },
+  refundedAt: { type: Date }, // When the payment was refunded
   metadata: { type: mongoose.Schema.Types.Mixed } // For any additional data
 }, { timestamps: true });
 

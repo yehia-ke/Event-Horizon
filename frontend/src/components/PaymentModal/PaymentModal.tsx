@@ -171,6 +171,7 @@ function PaymentForm({
             <label>Card Details</label>
             <CardElement
               options={{
+                hidePostalCode: true,
                 style: {
                   base: {
                     fontSize: '16px',

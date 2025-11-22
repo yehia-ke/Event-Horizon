@@ -6,7 +6,8 @@ import {
   getAllRegistrations,
   getEventRegistrations,
   deleteRegistration,
-  debugUserEventState
+  debugUserEventState,
+  cancelRegistration
 } from '../controllers/eventRegistrationController.js';
 import { authenticateToken, requireAdmin, requireAdminOrEventsOffice, requireEventsOffice, requireProfessorOrEventsOffice } from '../middleware/auth.js';
 import { 
@@ -33,6 +34,7 @@ const router = express.Router();
 router.post('/register', authenticateToken, registerForEvent);
 router.get('/my-registrations', authenticateToken, getMyEventRegistrations);
 router.get('/my-registered-events', authenticateToken, getMyRegisteredEvents);
+router.delete('/registrations/:registrationId/cancel', authenticateToken, cancelRegistration);
 router.get('/debug-state', authenticateToken, debugUserEventState);
 router.get('/', getAllEvents);
 

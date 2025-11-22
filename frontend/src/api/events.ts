@@ -202,6 +202,12 @@ export async function getUserRegistrations() {
   return api('/api/events/my-registrations', { method: 'GET' })
 }
 
+export async function cancelRegistration(registrationId: string) {
+  return api(`/api/events/registrations/${registrationId}/cancel`, {
+    method: 'DELETE'
+  })
+}
+
 export async function getEventComments(eventId: string) {
   try {
     const response = await api<{ comments: any[] }>(`/api/events/${eventId}/comments`)

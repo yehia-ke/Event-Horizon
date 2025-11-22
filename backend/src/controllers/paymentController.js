@@ -3,6 +3,7 @@ import { Payment } from '../models/Payment.js';
 import { Event } from '../models/Event.js';
 import { User } from '../models/User.js';
 import { EventRegistration } from '../models/EventRegistration.js';
+import { sendPaymentReceipt } from '../utils/mailer.js';
 import mongoose from 'mongoose';
 
 // Initialize Stripe with your secret key
@@ -196,6 +197,24 @@ export async function confirmStripePayment(req, res) {
 
     await session.commitTransaction();
 
+    // Send payment receipt email
+    try {
+      const userName = `${user.firstName} ${user.lastName}`.trim() || user.name || 'User';
+      await sendPaymentReceipt(user.email, {
+        userName,
+        eventName: event.eventName,
+        eventType: event.eventType,
+        amount: payment.amount * 100, // Convert to cents for the email formatter
+        paymentMethod: 'stripe',
+        transactionId: payment.stripeChargeId || payment.stripePaymentIntentId,
+        paymentDate: payment.paidAt || new Date()
+      });
+      console.log('[Payment] Receipt email sent to', user.email);
+    } catch (emailError) {
+      console.error('[Payment] Failed to send receipt email:', emailError);
+      // Don't fail the transaction if email fails
+    }
+
     res.json({
       success: true,
       message: 'Payment completed and registration successful',
@@ -323,6 +342,24 @@ export async function payWithWallet(req, res) {
     await user.save({ session });
 
     await session.commitTransaction();
+
+    // Send payment receipt email
+    try {
+      const userName = `${user.firstName} ${user.lastName}`.trim() || user.name || 'User';
+      await sendPaymentReceipt(user.email, {
+        userName,
+        eventName: event.eventName,
+        eventType: event.eventType,
+        amount: payment.amount * 100, // Convert to cents for the email formatter
+        paymentMethod: 'wallet',
+        transactionId: payment._id.toString(),
+        paymentDate: payment.paidAt || new Date()
+      });
+      console.log('[Payment] Receipt email sent to', user.email);
+    } catch (emailError) {
+      console.error('[Payment] Failed to send receipt email:', emailError);
+      // Don't fail the transaction if email fails
+    }
 
     res.json({
       success: true,

@@ -277,3 +277,139 @@ export async function sendSessionNotification(participants, actionType, sessionD
     else console.error(err);
   }
 }
+
+export async function sendPaymentReceipt(to, receiptData) {
+  const {
+    userName,
+    eventName,
+    eventType,
+    amount,
+    paymentMethod, // 'stripe' or 'wallet'
+    transactionId,
+    paymentDate
+  } = receiptData;
+
+  const formattedAmount = (amount / 100).toFixed(2); // Convert cents to dollars
+  const formattedDate = new Date(paymentDate).toLocaleString('en-US', {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit'
+  });
+
+  const subject = `Payment Receipt - ${eventName}`;
+  const html = `
+    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; background-color: #f9fafb;">
+      <div style="background-color: #fff; border-radius: 8px; padding: 30px; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
+        <div style="text-align: center; border-bottom: 2px solid #10b981; padding-bottom: 20px; margin-bottom: 30px;">
+          <h1 style="color: #10b981; margin: 0; font-size: 28px;">✓ Payment Successful</h1>
+          <p style="color: #6b7280; margin: 10px 0 0 0;">Event-Horizon Receipt</p>
+        </div>
+        
+        <div style="margin-bottom: 30px;">
+          <p style="color: #374151; margin: 0 0 10px 0;">Dear <strong>${userName}</strong>,</p>
+          <p style="color: #6b7280; margin: 0; line-height: 1.6;">
+            Thank you for your payment! Your registration for <strong>${eventName}</strong> has been confirmed.
+          </p>
+        </div>
+
+        <div style="background-color: #f3f4f6; border-radius: 6px; padding: 20px; margin-bottom: 30px;">
+          <h2 style="color: #374151; margin: 0 0 20px 0; font-size: 18px;">Payment Details</h2>
+          
+          <table style="width: 100%; border-collapse: collapse;">
+            <tr>
+              <td style="padding: 10px 0; color: #6b7280; border-bottom: 1px solid #e5e7eb;">Event Name:</td>
+              <td style="padding: 10px 0; color: #111827; font-weight: 600; text-align: right; border-bottom: 1px solid #e5e7eb;">${eventName}</td>
+            </tr>
+            <tr>
+              <td style="padding: 10px 0; color: #6b7280; border-bottom: 1px solid #e5e7eb;">Event Type:</td>
+              <td style="padding: 10px 0; color: #111827; text-align: right; border-bottom: 1px solid #e5e7eb; text-transform: capitalize;">${eventType}</td>
+            </tr>
+            <tr>
+              <td style="padding: 10px 0; color: #6b7280; border-bottom: 1px solid #e5e7eb;">Amount Paid:</td>
+              <td style="padding: 10px 0; color: #10b981; font-weight: 700; font-size: 18px; text-align: right; border-bottom: 1px solid #e5e7eb;">$${formattedAmount}</td>
+            </tr>
+            <tr>
+              <td style="padding: 10px 0; color: #6b7280; border-bottom: 1px solid #e5e7eb;">Payment Method:</td>
+              <td style="padding: 10px 0; color: #111827; text-align: right; border-bottom: 1px solid #e5e7eb; text-transform: capitalize;">${paymentMethod === 'stripe' ? 'Credit/Debit Card' : 'Wallet'}</td>
+            </tr>
+            <tr>
+              <td style="padding: 10px 0; color: #6b7280; border-bottom: 1px solid #e5e7eb;">Transaction ID:</td>
+              <td style="padding: 10px 0; color: #111827; font-family: monospace; font-size: 12px; text-align: right; border-bottom: 1px solid #e5e7eb;">${transactionId}</td>
+            </tr>
+            <tr>
+              <td style="padding: 10px 0; color: #6b7280;">Date & Time:</td>
+              <td style="padding: 10px 0; color: #111827; text-align: right;">${formattedDate}</td>
+            </tr>
+          </table>
+        </div>
+
+        <div style="background-color: #eff6ff; border-left: 4px solid #3b82f6; padding: 15px; margin-bottom: 20px;">
+          <p style="color: #1e40af; margin: 0; font-size: 14px;">
+            <strong>📧 Keep this email for your records.</strong> This receipt serves as proof of payment and registration.
+          </p>
+        </div>
+
+        <div style="text-align: center; padding-top: 20px; border-top: 1px solid #e5e7eb;">
+          <p style="color: #6b7280; font-size: 14px; margin: 0;">
+            Questions? Contact us at <a href="mailto:support@event-horizon.com" style="color: #10b981; text-decoration: none;">support@event-horizon.com</a>
+          </p>
+        </div>
+      </div>
+      
+      <div style="text-align: center; padding-top: 20px;">
+        <p style="color: #9ca3af; font-size: 12px; margin: 0;">
+          Event-Horizon © ${new Date().getFullYear()} | All rights reserved
+        </p>
+      </div>
+    </div>
+  `;
+
+  const text = `
+Payment Receipt - Event-Horizon
+
+Dear ${userName},
+
+Thank you for your payment! Your registration for ${eventName} has been confirmed.
+
+PAYMENT DETAILS:
+----------------
+Event Name: ${eventName}
+Event Type: ${eventType}
+Amount Paid: $${formattedAmount}
+Payment Method: ${paymentMethod === 'stripe' ? 'Credit/Debit Card' : 'Wallet'}
+Transaction ID: ${transactionId}
+Date & Time: ${formattedDate}
+
+Please keep this email for your records. This receipt serves as proof of payment and registration.
+
+Questions? Contact us at support@event-horizon.com
+
+Event-Horizon © ${new Date().getFullYear()}
+  `;
+
+  if (!transporter) {
+    console.log('[mailer] SMTP not configured; logging payment receipt instead');
+    console.log('[mailer] Payment receipt for', to);
+    console.log('[mailer] Amount:', formattedAmount, '| Method:', paymentMethod, '| Transaction ID:', transactionId);
+    return;
+  }
+
+  try {
+    const mailOptions = {
+      from: process.env.SMTP_FROM || smtpUser,
+      to,
+      subject,
+      html,
+      text
+    };
+    console.log('[mailer] sending payment receipt to', to);
+    const info = await transporter.sendMail(mailOptions);
+    console.log('[mailer] payment receipt sent:', info.messageId || info.response);
+  } catch (err) {
+    console.error('[mailer] failed to send payment receipt:');
+    if (err && err.stack) console.error(err.stack);
+    else console.error(err);
+  }
+}

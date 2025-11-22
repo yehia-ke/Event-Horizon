@@ -344,17 +344,23 @@ export async function getAllEvents(req, res, next) {
       professorIdsByName = matchingProfs.map(p => p._id);
     }
 
-    // If q is provided, search by eventName OR professor involvement matched by name
+    // If q is provided, search by eventName OR description OR professor involvement matched by name
     if (value.q) {
-      // Exclude archived events unless explicitly requested
-      if (!('archived' in req.query)) {
-        baseFilter.$or = [
-          { archived: false },
-          { archived: { $exists: false } }
-        ];
-      } else if (req.query.archived === 'true') {
-        baseFilter.archived = true;
+      const searchRegex = new RegExp(value.q.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+      const searchConditions = [
+        { eventName: { $regex: searchRegex } },
+        { description: { $regex: searchRegex } }
+      ];
+      
+      // Also search by professor if we found matching professors
+      if (professorIdsByName.length > 0) {
+        searchConditions.push(
+          { ownerId: { $in: professorIdsByName } },
+          { professorParticipants: { $in: professorIdsByName } }
+        );
       }
+      
+      andClauses.push({ $or: searchConditions });
     }
 
     // If professorName specifically provided (stronger filter), require professor involvement
