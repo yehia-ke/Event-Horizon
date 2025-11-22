@@ -13,6 +13,7 @@ import ProfessorHome from '../pages/Professor/ProfessorHome'
 import TAHome from '../pages/TA/TAHome'
 import EventsOfficeHome from '../pages/EventsOffice/EventsOfficeHome'
 import SessionManagement from '../pages/EventsOffice/SessionManagement'
+import Documents from '../pages/EventsOffice/Documents'
 import VendorBazaarsList from '../pages/Vendor/VendorBazaarsList'
 import VendorRequests from '../pages/VendorRequests/VendorRequests'
 import MyConferences from '../pages/EventsOffice/MyConferences'
@@ -78,6 +79,7 @@ const AppRoutes: React.FC = () => {
       <Route path="/events-office/vendor-requests" element={<ProtectedRoute allowedRoles={['events_office']}><VendorRequests /></ProtectedRoute>} />
       <Route path="/events-office/sessions" element={<ProtectedRoute allowedRoles={['events_office']}><SessionManagement /></ProtectedRoute>} />
       <Route path="/events-office" element={<ProtectedRoute allowedRoles={['events_office']}><EventsOfficeHome /></ProtectedRoute>} />
+      <Route path="/events-office/documents" element={<ProtectedRoute allowedRoles={['events_office','admin']}><Documents /></ProtectedRoute>} />
       <Route path="/my-conferences" element={<ProtectedRoute allowedRoles={['events_office']}><MyConferences /></ProtectedRoute>} />
       <Route
         path="/events"

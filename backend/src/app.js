@@ -14,6 +14,7 @@ import eventRoutes from './routes/eventRoutes.js';
 import bazaarRoutes from './routes/bazaarRoutes.js';
 import vendorRoutes from './routes/vendorRoutes.js';
 import pollsRoutes from './routes/polls.js';
+import documentsRoutes from './routes/documents.js';
 
 
 
@@ -42,6 +43,7 @@ app.use('/api/bazaars', bazaarRoutes);
 app.use("/api/vendors", vendorRoutes);
 app.use("/api/vendorapplications", vendorApplicationRoutes);
 app.use('/api/polls', pollsRoutes);
+app.use('/api/documents', documentsRoutes);
 
 // Not found
 app.use((req, res, next) => {

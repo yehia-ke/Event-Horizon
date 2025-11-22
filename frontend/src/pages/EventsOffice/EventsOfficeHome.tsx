@@ -54,6 +54,12 @@ export default function EventsOfficeHome() {
               My Conferences
             </button>
             <button
+              onClick={() => navigate('/events-office/documents')}
+              className="bg-[#7c3aed] hover:bg-[#6d28d9] text-white px-4 py-2 rounded-lg transition-colors duration-200 font-medium"
+            >
+              Documents
+            </button>
+            <button
               onClick={handleLogout}
               className="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg transition-colors duration-200 font-medium"
             >
