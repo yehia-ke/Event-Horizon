@@ -48,6 +48,9 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate, 
   const [localIsRegistered, setLocalIsRegistered] = useState<boolean | null>(null)
   const [isSendingCertificates, setIsSendingCertificates] = useState(false)
   const [certificateMessage, setCertificateMessage] = useState<string | null>(null)
+  const [showParticipantsList, setShowParticipantsList] = useState(false)
+  const [workshopParticipants, setWorkshopParticipants] = useState<User[]>([])
+  const [loadingParticipants, setLoadingParticipants] = useState(false)
   const isUpcoming = new Date(event.startTime) > new Date()
 
   // Helper to render star icons for ratings (rounded)
@@ -640,6 +643,33 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate, 
     }
   }
 
+  const handleToggleParticipantsList = async () => {
+    if (!showParticipantsList) {
+      // Load participants when opening
+      if (event.eventType === 'workshop' && 'participants' in event && event.participants) {
+        setLoadingParticipants(true)
+        try {
+          const participantDetails = await Promise.all(
+            event.participants.map(async (participantId) => {
+              try {
+                return await getUserById(participantId)
+              } catch (error) {
+                console.error(`Failed to fetch participant ${participantId}:`, error)
+                return null
+              }
+            })
+          )
+          setWorkshopParticipants(participantDetails.filter((p): p is User => p !== null))
+        } catch (error) {
+          console.error('Error loading participants:', error)
+        } finally {
+          setLoadingParticipants(false)
+        }
+      }
+    }
+    setShowParticipantsList(!showParticipantsList)
+  }
+
   const handleDeleteEvent = async () => {
     if (!confirm(`Are you sure you want to delete the event "${event.eventName}"? This action cannot be undone.`)) return
     try {
@@ -962,6 +992,70 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate, 
                   </div>
                 ))}
               </div>
+            </div>
+          )}
+          
+          {/* Participants List - Only for Professor who owns the workshop */}
+          {isOwner && currentUserType === 'professor' && 'participants' in event && (
+            <div className="bg-[#271E37]/30 p-4 rounded-lg mt-4">
+              <div className="flex items-center justify-between mb-3">
+                <div>
+                  <p className="text-gray-400 text-xs uppercase tracking-wider mb-1">Workshop Participants</p>
+                  <p className="text-gray-200 text-sm">
+                    {event.participants?.length || 0} / {event.capacity} spots filled
+                    {event.capacity - (event.participants?.length || 0) > 0 && (
+                      <span className="text-green-400 ml-2">
+                        ({event.capacity - (event.participants?.length || 0)} spots remaining)
+                      </span>
+                    )}
+                  </p>
+                </div>
+                <button
+                  onClick={handleToggleParticipantsList}
+                  className="text-[#a78bfa] hover:text-[#8b5cf6] transition-colors text-sm font-medium flex items-center gap-1"
+                >
+                  {showParticipantsList ? 'Hide' : 'View'} List
+                  <svg 
+                    className={`w-4 h-4 transition-transform ${showParticipantsList ? 'rotate-180' : ''}`}
+                    fill="none" 
+                    stroke="currentColor" 
+                    viewBox="0 0 24 24"
+                  >
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                  </svg>
+                </button>
+              </div>
+              
+              {showParticipantsList && (
+                <div className="mt-3 border-t border-[#271E37] pt-3">
+                  {loadingParticipants ? (
+                    <div className="text-center text-gray-400 py-4">
+                      <div className="inline-block animate-spin rounded-full h-6 w-6 border-b-2 border-[#a78bfa]"></div>
+                      <p className="mt-2 text-sm">Loading participants...</p>
+                    </div>
+                  ) : workshopParticipants.length > 0 ? (
+                    <div className="space-y-2 max-h-60 overflow-y-auto">
+                      {workshopParticipants.map((participant, index) => (
+                        <div key={participant._id} className="flex items-center gap-3 text-gray-200 bg-[#1a1425] p-2 rounded">
+                          <span className="text-gray-400 text-xs w-6">{index + 1}.</span>
+                          <svg className="w-4 h-4 text-[#a78bfa] flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                          </svg>
+                          <div className="flex-1">
+                            <p className="font-medium">{getDisplayName(participant)}</p>
+                            <p className="text-xs text-gray-400">{participant.email}</p>
+                            {participant.role && (
+                              <span className="text-xs text-[#a78bfa] capitalize">{participant.role}</span>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-gray-400 text-sm text-center py-4">No participants registered yet</p>
+                  )}
+                </div>
+              )}
             </div>
           )}
         </div>

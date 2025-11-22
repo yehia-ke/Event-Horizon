@@ -13,6 +13,7 @@ import Joi from 'joi';
 import { Event, Workshop, Trip, Bazaar, Booth, Conference } from '../models/Event.js';
 import { User } from '../models/User.js';
 import { sendCommentDeletionWarning, sendCertificateEmail } from '../utils/mailer.js';
+import { createNotificationForEventsOffice } from './NotificationController.js';
 
 // Joi schema for optional query parameters (eventType, ownerId, q, professorName)
 const getEventsSchema = Joi.object({
@@ -190,6 +191,29 @@ export async function createEvent(req, res, next) {
         { _id: { $in: typeSpecificData.professorParticipants }, role: 'professor' },
         { $addToSet: { participatingWorkshops: newEvent._id } }
       );
+      
+      // Create notification for Events Office when professor submits a workshop
+      if (req.user.role === 'professor') {
+        try {
+          // Fetch professor's full details for the notification
+          const professor = await User.findById(req.user.id);
+          const professorName = professor.firstName && professor.lastName 
+            ? `${professor.firstName} ${professor.lastName}` 
+            : professor.email;
+          
+          await createNotificationForEventsOffice(
+            'workshop_submitted',
+            'New Workshop Submission',
+            `Professor ${professorName} has submitted a new workshop: "${eventName}" for review.`,
+            newEvent._id,
+            'Event'
+          );
+          console.log('✅ Notification created for Events Office');
+        } catch (notificationError) {
+          console.error('❌ Failed to create notification:', notificationError);
+          // Don't fail the request if notification creation fails
+        }
+      }
     }
 
     // Populate owner data before sending response
