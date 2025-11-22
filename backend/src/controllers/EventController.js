@@ -12,7 +12,7 @@ import mongoose from 'mongoose';
 import Joi from 'joi';
 import { Event, Workshop, Trip, Bazaar, Booth, Conference } from '../models/Event.js';
 import { User } from '../models/User.js';
-import { sendCommentDeletionWarning } from '../utils/mailer.js';
+import { sendCommentDeletionWarning, sendCertificateEmail } from '../utils/mailer.js';
 
 // Joi schema for optional query parameters (eventType, ownerId, q, professorName)
 const getEventsSchema = Joi.object({
@@ -1138,6 +1138,103 @@ export async function editTrip(req, res, next) {
 
     const updatedTrip = await Trip.findByIdAndUpdate(req.params.id, req.body, { new: true });
     res.json({ trip: updatedTrip });
+
+  } catch (err) {
+    next(err);
+  }
+}
+
+// Send certificates to all workshop participants
+export async function sendWorkshopCertificates(req, res, next) {
+  try {
+    const { workshopId } = req.params;
+    
+    if (!mongoose.Types.ObjectId.isValid(workshopId)) {
+      return res.status(400).json({ message: 'Invalid workshop ID' });
+    }
+
+    // Find the workshop
+    const workshop = await Event.findById(workshopId).populate('participants').populate('professorParticipants');
+    
+    if (!workshop) {
+      return res.status(404).json({ message: 'Workshop not found' });
+    }
+
+    if (workshop.eventType !== 'workshop') {
+      return res.status(400).json({ message: 'Certificates can only be sent for workshops' });
+    }
+
+    // Check if certificates have already been sent
+    if (workshop.certificatesSent) {
+      return res.status(400).json({ message: 'Certificates have already been sent for this workshop' });
+    }
+
+    // Check if workshop has ended
+    const now = new Date();
+    if (new Date(workshop.endTime) > now) {
+      return res.status(400).json({ message: 'Cannot send certificates - workshop has not ended yet' });
+    }
+
+    const workshopDetails = {
+      workshopName: workshop.eventName,
+      startTime: workshop.startTime,
+      endTime: workshop.endTime,
+      location: workshop.location
+    };
+
+    const emailsSent = [];
+    const emailsFailed = [];
+
+    // Send certificates to regular participants (students, staff, TAs)
+    if (workshop.participants && workshop.participants.length > 0) {
+      for (const participant of workshop.participants) {
+        try {
+          const userDetails = {
+            firstName: participant.firstName,
+            lastName: participant.lastName,
+            name: participant.name
+          };
+          
+          await sendCertificateEmail(participant.email, userDetails, workshopDetails);
+          emailsSent.push(participant.email);
+        } catch (err) {
+          console.error(`Failed to send certificate to ${participant.email}:`, err);
+          emailsFailed.push(participant.email);
+        }
+      }
+    }
+
+    // Send certificates to professor participants
+    if (workshop.professorParticipants && workshop.professorParticipants.length > 0) {
+      for (const professor of workshop.professorParticipants) {
+        try {
+          const userDetails = {
+            firstName: professor.firstName,
+            lastName: professor.lastName,
+            name: professor.name
+          };
+          
+          await sendCertificateEmail(professor.email, userDetails, workshopDetails);
+          emailsSent.push(professor.email);
+        } catch (err) {
+          console.error(`Failed to send certificate to ${professor.email}:`, err);
+          emailsFailed.push(professor.email);
+        }
+      }
+    }
+
+    // Mark certificates as sent
+    workshop.certificatesSent = true;
+    await workshop.save();
+
+    res.json({
+      success: true,
+      message: `Certificates sent to ${emailsSent.length} participant(s)`,
+      successCount: emailsSent.length,
+      failureCount: emailsFailed.length,
+      totalParticipants: emailsSent.length + emailsFailed.length,
+      failures: emailsFailed
+    });
 
   } catch (err) {
     next(err);

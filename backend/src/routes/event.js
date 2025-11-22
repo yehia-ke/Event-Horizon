@@ -1,6 +1,6 @@
 
 import express from 'express';
-import { getAllEvents, createEvent, approveWorkshop, publishWorkshop, rejectWorkshop, deleteEvent, makePendingWorkshop, unpublishWorkshop, requestWorkshopEdit,  registerForEvent, unregisterForEvent, updateWorkshopEvent, createWorkshopEvent, editTrip, getEventComments, addCommentToEvent, deleteEventComment } from '../controllers/EventController.js';
+import { getAllEvents, createEvent, approveWorkshop, publishWorkshop, rejectWorkshop, deleteEvent, makePendingWorkshop, unpublishWorkshop, requestWorkshopEdit,  registerForEvent, unregisterForEvent, updateWorkshopEvent, createWorkshopEvent, editTrip, getEventComments, addCommentToEvent, deleteEventComment, sendWorkshopCertificates } from '../controllers/EventController.js';
 import { authenticateToken, requireAdmin, requireEventsOffice, requireAdminOrEventsOffice } from '../middleware/auth.js';
 import { isEventsOffice } from '../middleware/isEventsOffice.js';
 
@@ -22,6 +22,10 @@ router.post('/:eventId/unpublish', authenticateToken, requireEventsOffice, unpub
 router.post('/:eventId/request-edit', authenticateToken, requireEventsOffice, requestWorkshopEdit);
 router.post('/:eventId/register', authenticateToken, registerForEvent);
 router.post('/:eventId/unregister', authenticateToken, unregisterForEvent);
+
+// Send certificates for completed workshops
+router.post('/:workshopId/send-certificates', authenticateToken, requireEventsOffice, sendWorkshopCertificates);
+
 // Comments & ratings
 router.get('/:eventId/comments', getEventComments);
 router.post('/:eventId/comments', authenticateToken, addCommentToEvent);

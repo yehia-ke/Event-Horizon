@@ -43,7 +43,8 @@ export const Workshop = Event.discriminator('workshop', new mongoose.Schema({
   capacity: { type: Number, required: true },
   price: { type: Number, required: false, default: 0 }, // Optional price - free if 0 or undefined
   participants: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
-  professorParticipants: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true }]
+  professorParticipants: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true }],
+  certificatesSent: { type: Boolean, default: false } // Track if certificates have been sent
 }));
 
 export const Trip = Event.discriminator('trip', new mongoose.Schema({

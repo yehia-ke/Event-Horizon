@@ -75,6 +75,7 @@ export interface Workshop extends BaseEvent {
   capacity: number
   participants: string[]
   professorParticipants: string[]
+  certificatesSent?: boolean
 }
 
 export interface Trip extends BaseEvent {
@@ -238,6 +239,19 @@ export async function deleteEventComment(eventId: string, commentId: string) {
     return response
   } catch (error) {
     console.error('Error deleting comment:', error)
+    throw error
+  }
+}
+
+export async function sendWorkshopCertificates(workshopId: string) {
+  try {
+    const response = await api(`/api/events/${workshopId}/send-certificates`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' }
+    })
+    return response
+  } catch (error) {
+    console.error('Error sending certificates:', error)
     throw error
   }
 }

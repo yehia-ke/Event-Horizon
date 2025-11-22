@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import type { Event } from '../../api/events'
-import { registerForEvent, approveWorkshop, publishWorkshop, rejectWorkshop, makePendingWorkshop, unpublishWorkshop, requestWorkshopEdit, unrequestWorkshopEdit, deleteEvent, getEventComments, postEventComment, deleteEventComment, getUserRegistrations, cancelRegistration } from '../../api/events'
+import { registerForEvent, approveWorkshop, publishWorkshop, rejectWorkshop, makePendingWorkshop, unpublishWorkshop, requestWorkshopEdit, unrequestWorkshopEdit, deleteEvent, getEventComments, postEventComment, deleteEventComment, getUserRegistrations, cancelRegistration, sendWorkshopCertificates } from '../../api/events'
 import { getCurrentUser } from '../../api/user'
 import { getUserById, type User, getAllProfessors, type Professor } from '../../api/users'
 import { formatDate } from '../../utils/date'
@@ -46,6 +46,8 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate, 
   const [userRegistrationId, setUserRegistrationId] = useState<string | null>(null)
   const [isCancelling, setIsCancelling] = useState(false)
   const [localIsRegistered, setLocalIsRegistered] = useState<boolean | null>(null)
+  const [isSendingCertificates, setIsSendingCertificates] = useState(false)
+  const [certificateMessage, setCertificateMessage] = useState<string | null>(null)
   const isUpcoming = new Date(event.startTime) > new Date()
 
   // Helper to render star icons for ratings (rounded)
@@ -605,6 +607,36 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate, 
     } catch (error) {
       const msg = error instanceof Error ? error.message : String(error)
       alert(`Failed to cancel edit request: ${msg}`)
+    }
+  }
+
+  const handleSendCertificates = async () => {
+    if (!confirm(`Send certificates to all participants of "${event.eventName}"?`)) return
+    
+    setIsSendingCertificates(true)
+    setCertificateMessage(null)
+    
+    try {
+      const response = await sendWorkshopCertificates(event._id) as { successCount: number; failureCount: number; totalParticipants: number }
+      const { successCount, failureCount, totalParticipants } = response
+      
+      if (failureCount === 0) {
+        setCertificateMessage(`✅ Successfully sent ${successCount} certificate(s)!`)
+      } else {
+        setCertificateMessage(`⚠️ Sent ${successCount}/${totalParticipants} certificates. ${failureCount} failed.`)
+      }
+      
+      // Trigger refresh to hide the button
+      if (onEventUpdate) onEventUpdate()
+      
+      // Clear message after 5 seconds
+      setTimeout(() => setCertificateMessage(null), 5000)
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : String(error)
+      setCertificateMessage(`❌ Failed to send certificates: ${msg}`)
+      setTimeout(() => setCertificateMessage(null), 5000)
+    } finally {
+      setIsSendingCertificates(false)
     }
   }
 
@@ -1273,6 +1305,35 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate, 
           >
             Cancel Edit Request
           </button>
+        </div>
+      )}
+
+      {/* Send Certificates Button - Only for Events Office on finished workshops that haven't had certificates sent */}
+      {isEventsOffice && 
+       event.eventType === 'workshop' && 
+       new Date(event.endTime) < new Date() && 
+       !('certificatesSent' in event && event.certificatesSent) &&
+       'participants' in event && Array.isArray(event.participants) && event.participants.length > 0 && (
+        <div className="mt-3">
+          {certificateMessage && (
+            <div className={`mb-2 p-2 rounded text-sm ${
+              certificateMessage.includes('✅') ? 'bg-green-900/30 text-green-300' :
+              certificateMessage.includes('⚠️') ? 'bg-yellow-900/30 text-yellow-300' :
+              'bg-red-900/30 text-red-300'
+            }`}>
+              {certificateMessage}
+            </div>
+          )}
+          <div className="flex justify-end">
+            <button 
+              onClick={handleSendCertificates}
+              disabled={isSendingCertificates}
+              className="text-green-400 hover:text-green-300 transition-colors px-3 py-1 bg-[#271E37] rounded border border-green-400 text-xs disabled:opacity-50 disabled:cursor-not-allowed" 
+              title="Send certificates to all participants"
+            >
+              {isSendingCertificates ? 'Sending...' : '📜 Send Certificates'}
+            </button>
+          </div>
         </div>
       )}
       

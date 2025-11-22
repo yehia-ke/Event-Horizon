@@ -22,7 +22,8 @@ import {
   requestWorkshopEdit,
   unrequestWorkshopEdit,
   editTrip,
-  updateWorkshopEvent
+  updateWorkshopEvent,
+  sendWorkshopCertificates
 } from '../controllers/EventController.js';
 import { getEventComments, addCommentToEvent, deleteEventComment } from '../controllers/EventController.js';
 import { isEventsOffice } from '../middleware/isEventsOffice.js';
@@ -56,6 +57,9 @@ router.post('/:eventId/make-pending', authenticateToken, requireEventsOffice, ma
 router.post('/:eventId/unpublish', authenticateToken, requireEventsOffice, unpublishWorkshop);
 router.post('/:eventId/request-edit', authenticateToken, requireEventsOffice, requestWorkshopEdit);
 router.post('/:eventId/unrequest-edit', authenticateToken, requireEventsOffice, unrequestWorkshopEdit);
+
+// Send certificates for completed workshops
+router.post('/:workshopId/send-certificates', authenticateToken, requireEventsOffice, sendWorkshopCertificates);
 
 // Edit routes - specific routes first
 router.put('/trips/:id', authenticateToken, isEventsOffice, editTrip);
