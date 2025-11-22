@@ -9,7 +9,7 @@ const vendorApplicationRequestSchema = new mongoose.Schema(
     },
     vendorId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: false },
     eventType: { type: String, enum: ['bazaar', 'booth'], required: true },
-  status: { type: String, enum: ['pending', 'accepted', 'rejected', 'cancelled'], default: 'pending' },
+  status: { type: String, enum: ['pending', 'accepted', 'rejected'], default: 'pending' },
     
     // Bazaar-specific fields
     boothSize: { 

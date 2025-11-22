@@ -68,6 +68,14 @@ export default function VendorBoothApplyPage({ onSuccess }: VendorBoothApplyPage
         return;
       }
 
+      // ✅ MANDATORY: Check that all attendees have uploaded ID documents
+      const missingIds = attendees.filter(att => !att.idDocument);
+      if (missingIds.length > 0) {
+        setStatusMessage(`❌ All attendees must upload ID documents. Missing IDs for ${missingIds.length} attendee${missingIds.length > 1 ? 's' : ''}.`);
+        setLoading(false);
+        return;
+      }
+
       // First, submit the application (without ID documents)
       const body = {
         eventType: "booth",
@@ -232,7 +240,7 @@ export default function VendorBoothApplyPage({ onSuccess }: VendorBoothApplyPage
 
           <div>
             <label className="block mb-2 text-sm font-medium text-gray-300">Attendees * (Max 5 people)</label>
-            <p className="text-xs text-gray-400 mb-3">Provide name, email, and optionally upload ID documents for each attendee.</p>
+            <p className="text-xs text-gray-400 mb-3">Provide name, email, and upload ID documents for each attendee. <span className="text-red-400 font-semibold">ID documents are REQUIRED before payment.</span></p>
             {attendees.map((att, i) => (
               <div key={i} className="mb-4 p-4 bg-[#2a2440] rounded-lg border border-[#3b2a5e]">
                 <div className="flex justify-between items-center mb-2">
@@ -267,7 +275,7 @@ export default function VendorBoothApplyPage({ onSuccess }: VendorBoothApplyPage
                     />
                   </div>
                   <div>
-                    <label className="block mb-1 text-xs text-gray-400">ID Document (optional)</label>
+                    <label className="block mb-1 text-xs text-gray-400">ID Document <span className="text-red-400">*</span> (Required before payment)</label>
                     <input
                       type="file"
                       accept=".jpg,.jpeg,.png,.pdf"

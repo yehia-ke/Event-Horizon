@@ -394,12 +394,10 @@ export const cancelApplication = async (req, res) => {
       console.error('[cancel] failed to remove vendor from event participants:', e);
     }
 
-    application.status = 'cancelled';
-    application.responseMessage = req.body?.responseMessage || 'Cancelled by vendor';
-    application.reviewedAt = new Date();
-    await application.save();
+    // Delete the application instead of marking as cancelled
+    await application.deleteOne();
 
-    res.json({ message: 'Application cancelled', application });
+    res.json({ message: 'Application deleted successfully' });
   } catch (err) {
     console.error('💥 Error in cancelApplication:', err);
     res.status(500).json({ message: err.message });

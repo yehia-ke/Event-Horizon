@@ -38,7 +38,7 @@ type VendorApplication = {
   paymentDeadline?: string;
   paymentStatus?: 'none' | 'pending' | 'paid' | 'overdue';
   paymentReceipt?: { amount: number; method?: string; transactionId?: string; paidAt?: string };
-  status: 'pending' | 'accepted' | 'rejected' | 'cancelled';
+  status: 'pending' | 'accepted' | 'rejected';
   createdAt: string;
   updatedAt: string;
   reviewedBy?: { email: string; role: string; adminName?: string };
@@ -51,7 +51,7 @@ export default function VendorHome() {
   const [applications, setApplications] = useState<VendorApplication[]>([]);
   const [applicationsLoading, setApplicationsLoading] = useState(false);
   const [eventTypeFilter, setEventTypeFilter] = useState<'all' | 'bazaar' | 'booth'>('all');
-  const [statusFilter, setStatusFilter] = useState<'all' | 'pending' | 'accepted' | 'rejected' | 'cancelled'>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'pending' | 'accepted' | 'rejected'>('all');
   const [selectedAppForIDUpload, setSelectedAppForIDUpload] = useState<VendorApplication | null>(null);
   const [selectedAppForPayment, setSelectedAppForPayment] = useState<VendorApplication | null>(null);
   const [uploadingID, setUploadingID] = useState<boolean>(false);
@@ -221,14 +221,13 @@ export default function VendorHome() {
               <label className="block text-sm font-medium text-gray-300 mb-2">Status</label>
               <select
                 value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value as 'all' | 'pending' | 'accepted' | 'rejected' | 'cancelled')}
+                onChange={(e) => setStatusFilter(e.target.value as 'all' | 'pending' | 'accepted' | 'rejected')}
                 className="bg-[#2a2440] border border-[#3b2a5e] text-white rounded-lg px-3 py-2 focus:border-[#a78bfa] focus:outline-none"
               >
                 <option value="all">All Status</option>
                 <option value="pending">Pending</option>
                 <option value="accepted">Accepted</option>
                 <option value="rejected">Rejected</option>
-                <option value="cancelled">Cancelled</option>
               </select>
             </div>
             
@@ -283,8 +282,6 @@ export default function VendorHome() {
                           ? 'bg-green-100 text-green-800'
                           : app.status === 'rejected'
                           ? 'bg-red-100 text-red-800'
-                          : app.status === 'cancelled'
-                          ? 'bg-gray-300 text-gray-700'
                           : 'bg-yellow-100 text-yellow-800'
                       }`}
                     >
@@ -346,18 +343,41 @@ export default function VendorHome() {
 
                         {/* Payment button: show fee if available */}
                         {app.status === 'accepted' && (
-                          <div>
+                          <div className="flex-1">
                             {app.paymentStatus === 'paid' ? (
                               <div className="bg-[#16a34a] text-white px-4 py-2 rounded-lg text-sm font-medium">
                                 ✅ Payment Completed
                               </div>
                             ) : (
-                              <button
-                                onClick={() => handlePayNow(app)}
-                                className="bg-[#16a34a] hover:bg-[#15803d] text-white px-4 py-2 rounded-lg transition-colors duration-200 text-sm font-medium"
-                              >
-                                💳 Pay Participation Fee
-                              </button>
+                              <>
+                                {(() => {
+                                  // Check if all attendees have uploaded IDs
+                                  const missingIds = app.attendees?.filter(a => !a.idDocument?.filename) || [];
+                                  const allIdsUploaded = app.attendees && app.attendees.length > 0 && missingIds.length === 0;
+                                  
+                                  return (
+                                    <>
+                                      <button
+                                        onClick={() => handlePayNow(app)}
+                                        disabled={!allIdsUploaded}
+                                        className={`px-4 py-2 rounded-lg transition-colors duration-200 text-sm font-medium ${
+                                          allIdsUploaded 
+                                            ? 'bg-[#16a34a] hover:bg-[#15803d] text-white cursor-pointer' 
+                                            : 'bg-gray-600 text-gray-400 cursor-not-allowed opacity-60'
+                                        }`}
+                                        title={!allIdsUploaded ? 'All attendees must upload ID documents before payment' : ''}
+                                      >
+                                        💳 Pay Participation Fee
+                                      </button>
+                                      {!allIdsUploaded && missingIds.length > 0 && (
+                                        <p className="text-xs text-red-400 mt-1">
+                                          ⚠️ Required: Upload IDs for {missingIds.length} attendee{missingIds.length > 1 ? 's' : ''} before payment
+                                        </p>
+                                      )}
+                                    </>
+                                  );
+                                })()}
+                              </>
                             )}
                             {app.paymentStatus === 'pending' && app.feeAmount && (
                               <p className="text-xs text-gray-400 mt-1">Fee: ${app.feeAmount} • Due: {app.paymentDeadline ? new Date(app.paymentDeadline).toLocaleDateString() : '3 days'}</p>
@@ -368,7 +388,7 @@ export default function VendorHome() {
                           </div>
                         )}
 
-                        {/* Cancel button: only if not paid and not cancelled */}
+                        {/* Cancel button: only if not paid */}
                         {(app.paymentStatus !== 'paid') && (['pending','accepted'].includes(app.status)) && (
                           <button
                             onClick={async () => {
@@ -392,7 +412,7 @@ export default function VendorHome() {
                                   throw new Error(err.message || 'Cancel failed');
                                 }
                                 await loadApplications();
-                                alert('Application cancelled');
+                                alert('Application cancelled successfully');
                               } catch (err) {
                                 alert('Cancel failed: ' + (err instanceof Error ? err.message : 'Unknown error'));
                               }
@@ -451,9 +471,40 @@ export default function VendorHome() {
             <p className="text-gray-300 mb-2">
               <strong>{selectedAppForIDUpload.bazaarName}</strong>
             </p>
-            <p className="text-gray-400 text-sm mb-6">
-              Upload identification documents for each attendee. This is required for the entire duration of the {selectedAppForIDUpload.eventType}.
+            <p className="text-gray-400 text-sm mb-4">
+              Upload identification documents for each attendee. <span className="text-red-400 font-semibold">⚠️ REQUIRED</span> for the entire duration of the {selectedAppForIDUpload.eventType}.
             </p>
+            
+            {/* Status Summary */}
+            {(() => {
+              const totalAttendees = selectedAppForIDUpload.attendees?.length || 0;
+              const uploadedCount = selectedAppForIDUpload.attendees?.filter(a => a.idDocument?.filename).length || 0;
+              const missingCount = totalAttendees - uploadedCount;
+              
+              return (
+                <div className={`mb-6 p-4 rounded-lg border ${
+                  missingCount === 0 
+                    ? 'bg-green-500/10 border-green-500/30' 
+                    : 'bg-yellow-500/10 border-yellow-500/30'
+                }`}>
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className={`font-semibold ${missingCount === 0 ? 'text-green-400' : 'text-yellow-400'}`}>
+                        {missingCount === 0 ? '✅ All IDs Uploaded' : `⚠️ ${missingCount} ID${missingCount > 1 ? 's' : ''} Required`}
+                      </p>
+                      <p className="text-gray-400 text-sm mt-1">
+                        {uploadedCount} of {totalAttendees} attendees have uploaded IDs
+                      </p>
+                    </div>
+                    {missingCount > 0 && (
+                      <div className="text-yellow-400 text-sm font-medium bg-yellow-500/20 px-3 py-1 rounded">
+                        Payment Blocked
+                      </div>
+                    )}
+                  </div>
+                </div>
+              );
+            })()}
 
             {uploadMessage && (
               <div className={`mb-4 p-3 rounded-lg text-center font-medium ${
@@ -467,15 +518,23 @@ export default function VendorHome() {
 
             <div className="space-y-4">
               {selectedAppForIDUpload.attendees?.map((attendee, index) => (
-                <div key={index} className="bg-[#2a2440] border border-[#3b2a5e] rounded-lg p-4">
+                <div key={index} className={`rounded-lg p-4 border-2 ${
+                  attendee.idDocument 
+                    ? 'bg-[#2a2440] border-green-500/30' 
+                    : 'bg-[#2a2440] border-yellow-500/50'
+                }`}>
                   <div className="flex justify-between items-start mb-3">
                     <div>
                       <h4 className="text-white font-medium">{attendee.name}</h4>
                       <p className="text-gray-400 text-sm">{attendee.email}</p>
                     </div>
-                    {attendee.idDocument && (
-                      <span className="bg-green-500/20 text-green-400 px-3 py-1 rounded-full text-xs font-medium">
+                    {attendee.idDocument ? (
+                      <span className="bg-green-500/20 text-green-400 px-3 py-1 rounded-full text-xs font-medium border border-green-500/30">
                         ✓ Uploaded
+                      </span>
+                    ) : (
+                      <span className="bg-yellow-500/20 text-yellow-400 px-3 py-1 rounded-full text-xs font-medium border border-yellow-500/30 animate-pulse">
+                        ⚠️ Required
                       </span>
                     )}
                   </div>

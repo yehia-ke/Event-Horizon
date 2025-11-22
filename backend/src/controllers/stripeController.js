@@ -35,6 +35,29 @@ export const createVendorPaymentIntent = async (req, res) => {
       return res.status(400).json({ message: 'Payment deadline has passed' });
     }
 
+    // ✅ MANDATORY: Check that all attendees have uploaded IDs
+    if (application.attendees && application.attendees.length > 0) {
+      const missingIds = application.attendees.filter((attendee, index) => {
+        return !attendee.idDocument || !attendee.idDocument.filename;
+      });
+
+      if (missingIds.length > 0) {
+        const missingNames = missingIds.map((a, idx) => {
+          const originalIndex = application.attendees.findIndex(att => att === a);
+          return `${a.name} (Attendee #${originalIndex + 1})`;
+        }).join(', ');
+        
+        console.log('[vendor-payment] ❌ Payment blocked - missing IDs for:', missingNames);
+        return res.status(400).json({ 
+          message: `All attendees must upload ID documents before payment. Missing IDs for: ${missingNames}`,
+          missingCount: missingIds.length,
+          totalAttendees: application.attendees.length
+        });
+      }
+      
+      console.log('[vendor-payment] ✅ All attendee IDs verified');
+    }
+
     // Create Stripe payment intent
     const paymentIntent = await stripe.paymentIntents.create({
       amount: Math.round(application.feeAmount * 100), // Stripe uses cents
