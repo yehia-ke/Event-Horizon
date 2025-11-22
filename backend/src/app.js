@@ -15,6 +15,7 @@ import bazaarRoutes from './routes/bazaarRoutes.js';
 import vendorRoutes from './routes/vendorRoutes.js';
 import notificationRoutes from './routes/notifications.js';
 import loyaltyProgramRoutes from './routes/loyaltyProgram.js';
+import salesRoutes from './routes/sales.js';
 
 const app = express();
 
@@ -39,6 +40,7 @@ app.use("/api/vendors", vendorRoutes);
 app.use("/api/vendorapplications", vendorApplicationRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/loyalty-program', loyaltyProgramRoutes);
+app.use('/api/sales', salesRoutes);
 
 // Not found
 app.use((req, res, next) => {
