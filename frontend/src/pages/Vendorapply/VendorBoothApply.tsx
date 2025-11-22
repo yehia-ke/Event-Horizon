@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { api } from "../../api/client";
 
 interface Attendee {
   name: string;
   email: string;
+  idDocument?: File | null;
 }
 
 interface VendorBoothApplyPageProps {
@@ -17,7 +17,7 @@ export default function VendorBoothApplyPage({ onSuccess }: VendorBoothApplyPage
   const [boothSize, setBoothSize] = useState("2x2");
   const [durationWeeks, setDurationWeeks] = useState(1);
   const [location, setLocation] = useState("");
-  const [attendees, setAttendees] = useState<Attendee[]>([{ name: "", email: "" }]);
+  const [attendees, setAttendees] = useState<Attendee[]>([{ name: "", email: "", idDocument: null }]);
   const [specialRequirements, setSpecialRequirements] = useState("");
   const [requestMessage, setRequestMessage] = useState("");
   const [statusMessage, setStatusMessage] = useState("");
@@ -29,8 +29,14 @@ export default function VendorBoothApplyPage({ onSuccess }: VendorBoothApplyPage
     setAttendees(updated);
   };
 
+  const handleFileChange = (index: number, file: File | null) => {
+    const updated = [...attendees];
+    updated[index].idDocument = file;
+    setAttendees(updated);
+  };
+
   const addAttendee = () => {
-    if (attendees.length < 5) setAttendees([...attendees, { name: "", email: "" }]);
+    if (attendees.length < 5) setAttendees([...attendees, { name: "", email: "", idDocument: null }]);
   };
 
   const removeAttendee = (index: number) => {
@@ -62,21 +68,63 @@ export default function VendorBoothApplyPage({ onSuccess }: VendorBoothApplyPage
         return;
       }
 
+      // ✅ MANDATORY: Check that all attendees have uploaded ID documents
+      const missingIds = attendees.filter(att => !att.idDocument);
+      if (missingIds.length > 0) {
+        setStatusMessage(`❌ All attendees must upload ID documents. Missing IDs for ${missingIds.length} attendee${missingIds.length > 1 ? 's' : ''}.`);
+        setLoading(false);
+        return;
+      }
+
+      // First, submit the application (without ID documents)
       const body = {
         eventType: "booth",
         boothSize,
         durationWeeks,
         location,
-        attendees,
+        attendees: attendees.map(att => ({ name: att.name, email: att.email })),
         specialRequirements,
         requestMessage: requestMessage,
       };
 
-      await api('/api/vendors/apply', {
+      const response = await fetch('http://localhost:4000/api/vendors/apply', {
         method: "POST",
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
         body: JSON.stringify(body),
       });
+
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.message || 'Failed to submit application');
+      }
+
+      const applicationData = await response.json();
+      const applicationId = applicationData._id;
+
+      // Then, upload ID documents for each attendee who has one
+      for (let i = 0; i < attendees.length; i++) {
+        const attendee = attendees[i];
+        if (attendee.idDocument) {
+          const formData = new FormData();
+          formData.append('idDocument', attendee.idDocument);
+          formData.append('attendeeIndex', i.toString());
+
+          const uploadResponse = await fetch(`http://localhost:4000/api/vendors/applications/${applicationId}/attendee-id`, {
+            method: 'POST',
+            headers: {
+              'Authorization': `Bearer ${token}`
+            },
+            body: formData,
+          });
+
+          if (!uploadResponse.ok) {
+            console.error(`Failed to upload ID for attendee ${i + 1}`);
+          }
+        }
+      }
 
       setStatusMessage("✅ Booth application submitted successfully!");
       
@@ -192,6 +240,7 @@ export default function VendorBoothApplyPage({ onSuccess }: VendorBoothApplyPage
 
           <div>
             <label className="block mb-2 text-sm font-medium text-gray-300">Attendees * (Max 5 people)</label>
+            <p className="text-xs text-gray-400 mb-3">Provide name, email, and upload ID documents for each attendee. <span className="text-red-400 font-semibold">ID documents are REQUIRED before payment.</span></p>
             {attendees.map((att, i) => (
               <div key={i} className="mb-4 p-4 bg-[#2a2440] rounded-lg border border-[#3b2a5e]">
                 <div className="flex justify-between items-center mb-2">
@@ -206,23 +255,38 @@ export default function VendorBoothApplyPage({ onSuccess }: VendorBoothApplyPage
                     </button>
                   )}
                 </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  <input
-                    type="text"
-                    placeholder="Full Name"
-                    value={att.name}
-                    onChange={(e) => handleAttendeeChange(i, "name", e.target.value)}
-                    required
-                    className="w-full p-3 rounded-lg bg-[#1a1629] border border-[#3b2a5e] text-white focus:ring-2 focus:ring-[#a78bfa] focus:border-transparent"
-                  />
-                  <input
-                    type="email"
-                    placeholder="Email Address"
-                    value={att.email}
-                    onChange={(e) => handleAttendeeChange(i, "email", e.target.value)}
-                    required
-                    className="w-full p-3 rounded-lg bg-[#1a1629] border border-[#3b2a5e] text-white focus:ring-2 focus:ring-[#a78bfa] focus:border-transparent"
-                  />
+                <div className="space-y-3">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <input
+                      type="text"
+                      placeholder="Full Name"
+                      value={att.name}
+                      onChange={(e) => handleAttendeeChange(i, "name", e.target.value)}
+                      required
+                      className="w-full p-3 rounded-lg bg-[#1a1629] border border-[#3b2a5e] text-white focus:ring-2 focus:ring-[#a78bfa] focus:border-transparent"
+                    />
+                    <input
+                      type="email"
+                      placeholder="Email Address"
+                      value={att.email}
+                      onChange={(e) => handleAttendeeChange(i, "email", e.target.value)}
+                      required
+                      className="w-full p-3 rounded-lg bg-[#1a1629] border border-[#3b2a5e] text-white focus:ring-2 focus:ring-[#a78bfa] focus:border-transparent"
+                    />
+                  </div>
+                  <div>
+                    <label className="block mb-1 text-xs text-gray-400">ID Document <span className="text-red-400">*</span> (Required before payment)</label>
+                    <input
+                      type="file"
+                      accept=".jpg,.jpeg,.png,.pdf"
+                      onChange={(e) => handleFileChange(i, e.target.files?.[0] || null)}
+                      className="w-full text-sm text-gray-400 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-[#a78bfa] file:text-white hover:file:bg-[#8b5cf6] file:cursor-pointer"
+                    />
+                    <p className="text-xs text-gray-500 mt-1">Accepted formats: JPG, PNG, PDF (Max 5MB)</p>
+                    {att.idDocument && (
+                      <p className="text-xs text-green-400 mt-1">✓ {att.idDocument.name}</p>
+                    )}
+                  </div>
                 </div>
               </div>
             ))}

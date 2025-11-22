@@ -26,6 +26,9 @@ import notificationRoutes from './routes/notifications.js';
 
 const app = express();
 
+// Stripe webhook needs raw body - mount BEFORE express.json()
+app.use('/api/stripe', stripeWebhookRoutes);
+
 app.use(morgan('dev'));
 app.use(cors());
 app.use(express.json());
