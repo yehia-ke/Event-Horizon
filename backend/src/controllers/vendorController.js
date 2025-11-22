@@ -173,6 +173,11 @@ export const viewMyApplications = async (req, res) => {
       requestMessage: a.requestMessage,
       responseMessage: a.responseMessage,
       attendees: a.attendees,
+      // Payment fields
+      feeAmount: a.feeAmount,
+      paymentDeadline: a.paymentDeadline,
+      paymentStatus: a.paymentStatus,
+      paymentReceipt: a.paymentReceipt,
       status: a.status,
       createdAt: a.createdAt,
       updatedAt: a.updatedAt,

@@ -7,7 +7,131 @@ dotenv.config();
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY || '');
 
-// Create a Stripe checkout session for vendor payment
+// Create a Stripe payment intent for vendor application (embedded payment)
+export const createVendorPaymentIntent = async (req, res) => {
+  try {
+    const { id } = req.params; // application id
+    
+    const application = await VendorApplicationRequest.findById(id).populate('vendorId').populate('eventId');
+    if (!application) return res.status(404).json({ message: 'Application not found' });
+
+    // Verify ownership
+    if (!application.vendorId || application.vendorId._id.toString() !== req.user.id.toString()) {
+      return res.status(403).json({ message: 'Not authorized to pay for this application' });
+    }
+
+    // Check if already paid
+    if (application.paymentStatus === 'paid') {
+      return res.status(400).json({ message: 'Payment already completed' });
+    }
+
+    // Ensure fee is calculated
+    if (!application.feeAmount || application.feeAmount <= 0) {
+      return res.status(400).json({ message: 'Payment fee not calculated yet' });
+    }
+
+    // Check payment deadline
+    if (application.paymentDeadline && new Date() > new Date(application.paymentDeadline)) {
+      return res.status(400).json({ message: 'Payment deadline has passed' });
+    }
+
+    // Create Stripe payment intent
+    const paymentIntent = await stripe.paymentIntents.create({
+      amount: Math.round(application.feeAmount * 100), // Stripe uses cents
+      currency: 'usd',
+      metadata: {
+        applicationId: application._id.toString(),
+        vendorId: application.vendorId._id.toString(),
+        eventId: application.eventId?._id.toString() || '',
+        eventName: application.eventId?.eventName || 'Vendor Application',
+        eventType: application.eventType
+      }
+    });
+
+    console.log('[vendor-payment] Created payment intent:', paymentIntent.id, 'for application:', application._id);
+
+    res.json({
+      clientSecret: paymentIntent.client_secret,
+      amount: application.feeAmount,
+      paymentIntentId: paymentIntent.id
+    });
+  } catch (err) {
+    console.error('💥 Error creating vendor payment intent:', err);
+    res.status(500).json({ message: err.message });
+  }
+};
+
+// Confirm vendor payment and update application status
+export const confirmVendorPayment = async (req, res) => {
+  try {
+    const { paymentIntentId, applicationId } = req.body;
+
+    if (!paymentIntentId || !applicationId) {
+      return res.status(400).json({ message: 'Missing required fields: paymentIntentId and applicationId' });
+    }
+
+    // Retrieve payment intent from Stripe
+    const paymentIntent = await stripe.paymentIntents.retrieve(paymentIntentId, {
+      expand: ['charges.data']
+    });
+
+    if (paymentIntent.status !== 'succeeded') {
+      return res.status(400).json({ message: 'Payment not completed' });
+    }
+
+    // Find application
+    const application = await VendorApplicationRequest.findById(applicationId).populate('vendorId').populate('eventId');
+    
+    if (!application) {
+      return res.status(404).json({ message: 'Application not found' });
+    }
+
+    // Verify ownership
+    if (!application.vendorId || application.vendorId._id.toString() !== req.user.id.toString()) {
+      return res.status(403).json({ message: 'Not authorized' });
+    }
+
+    // Update payment status
+    const charges = paymentIntent.charges?.data || [];
+    application.paymentReceipt = {
+      amount: paymentIntent.amount / 100, // Convert from cents
+      method: 'stripe',
+      transactionId: charges.length > 0 ? charges[0].id : paymentIntent.id,
+      paidAt: new Date(),
+    };
+    application.paymentStatus = 'paid';
+    await application.save();
+
+    console.log('[vendor-payment] Payment confirmed for application:', applicationId);
+
+    // Send receipt and QR codes
+    try {
+      const vendorEmail = application.vendorId?.email || application.contactEmail;
+      if (vendorEmail) {
+        await sendReceiptEmail(vendorEmail, application.paymentReceipt);
+        await sendQrCodesEmail(vendorEmail, application);
+        console.log('[vendor-payment] Receipt and QR codes sent to:', vendorEmail);
+      }
+    } catch (err) {
+      console.error('[vendor-payment] Failed to send emails:', err);
+    }
+
+    res.json({
+      success: true,
+      message: 'Payment confirmed successfully',
+      application: {
+        id: application._id,
+        paymentStatus: application.paymentStatus,
+        paymentReceipt: application.paymentReceipt
+      }
+    });
+  } catch (err) {
+    console.error('💥 Error confirming vendor payment:', err);
+    res.status(500).json({ message: err.message });
+  }
+};
+
+// Create a Stripe checkout session for vendor payment (LEGACY - for redirect)
 export const createPaymentSession = async (req, res) => {
   try {
     const { id } = req.params; // application id

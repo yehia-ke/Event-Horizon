@@ -3,6 +3,43 @@ import { Event } from '../models/Event.js';
 import { sendStatusEmail } from '../utils/mailer.js';
 import { sendReceiptEmail, sendQrCodesEmail } from '../utils/mailer.js';
 
+/**
+ * VENDOR PARTICIPATION FEE PRICING STRUCTURE
+ * ==========================================
+ * 
+ * BOOTH (Platform Booths):
+ * - Base Rate: $100/week (2x2) or $200/week (4x4)
+ * - Duration: 1-4 weeks
+ * - Location Multipliers:
+ *   • Main Entrance/Entrance: 1.5x (premium)
+ *   • Main Hall/Central/Center: 1.3x (high traffic)
+ *   • Food Court: 1.2x (good visibility)
+ *   • Standard: 1.0x (base price)
+ *   • Outdoor: 0.8x (lower price)
+ *   • Basement: 0.7x (discounted)
+ * - Formula: Base Rate × Weeks × Location Multiplier
+ * - Examples:
+ *   - 2x2, 2 weeks, Main Entrance: $100 × 2 × 1.5 = $300
+ *   - 4x4, 3 weeks, Central: $200 × 3 × 1.3 = $780
+ * 
+ * BAZAAR (Event Bazaars):
+ * - Base Price: $250 (2x2) or $400 (4x4)
+ * - Location Multipliers:
+ *   • Mall/Shopping Center: 1.5x (premium venue)
+ *   • Downtown: 1.4x (high foot traffic)
+ *   • Convention/Exhibition Hall: 1.3x (professional venue)
+ *   • University/Campus: 1.2x (student traffic)
+ *   • Community Center: 1.0x (standard)
+ *   • Park: 0.9x (outdoor, weather dependent)
+ *   • Outdoor: 0.8x (basic setup)
+ * - Formula: Base Price × Location Multiplier
+ * - Examples:
+ *   - 2x2 at Mall: $250 × 1.5 = $375
+ *   - 4x4 at University: $400 × 1.2 = $480
+ * 
+ * PAYMENT DEADLINE: 3 days after acceptance email
+ */
+
 // Create a new vendor participation request (for vendors - no auth required)
 export async function createVendorRequest(req, res, next) {
   try {
@@ -158,26 +195,89 @@ export async function updateVendorRequestStatus(req, res, next) {
 
       // Calculate participation fee and set payment deadline (3 days from now)
       try {
-        // Basic fee calculation rules:
-        // - booth: based on duration (weeks) and location/size -> simple example: base 100 per week * size multiplier
-        // - bazaar: based on booth size and event-specific pricing -> simple example: 200 for 2x2, 350 for 4x4
+        // Fee calculation rules:
+        // - booth: based on duration (weeks), location, and size
+        // - bazaar: based on location and booth size
         let fee = 0;
+        
         if (event.eventType === 'booth') {
           const weeks = request.durationWeeks || 1;
           const size = request.requestedSize || '2x2';
-          const sizeMultiplier = size === '4x4' ? 2 : 1;
-          fee = 100 * weeks * sizeMultiplier; // example pricing
+          const location = (request.location || event.location || '').toLowerCase();
+          
+          // Base price per week based on booth size
+          let baseWeeklyRate = size === '4x4' ? 200 : 100; // 4x4: $200/week, 2x2: $100/week
+          
+          // Location multipliers for booths (premium locations cost more)
+          const locationMultipliers = {
+            'main entrance': 1.5,
+            'entrance': 1.5,
+            'main hall': 1.3,
+            'central': 1.3,
+            'center': 1.3,
+            'food court': 1.2,
+            'outdoor': 0.8,
+            'basement': 0.7,
+            'default': 1.0
+          };
+          
+          // Find matching location multiplier
+          let locationMultiplier = locationMultipliers['default'];
+          for (const [key, multiplier] of Object.entries(locationMultipliers)) {
+            if (location.includes(key)) {
+              locationMultiplier = multiplier;
+              break;
+            }
+          }
+          
+          fee = baseWeeklyRate * weeks * locationMultiplier;
+          console.log(`[payment] Booth fee calculation: $${baseWeeklyRate}/week × ${weeks} weeks × ${locationMultiplier} location = $${fee}`);
+          
         } else if (event.eventType === 'bazaar') {
           const size = request.boothSize || '2x2';
-          fee = size === '4x4' ? 350 : 200; // example bazaar pricing
+          const location = (event.location || '').toLowerCase();
+          
+          // Base price based on booth size
+          let basePrice = size === '4x4' ? 400 : 250; // 4x4: $400, 2x2: $250
+          
+          // Location multipliers for bazaars (venue quality affects price)
+          const locationMultipliers = {
+            'mall': 1.5,
+            'shopping center': 1.5,
+            'downtown': 1.4,
+            'university': 1.2,
+            'campus': 1.2,
+            'convention center': 1.3,
+            'exhibition hall': 1.3,
+            'park': 0.9,
+            'outdoor': 0.8,
+            'community center': 1.0,
+            'default': 1.0
+          };
+          
+          // Find matching location multiplier
+          let locationMultiplier = locationMultipliers['default'];
+          for (const [key, multiplier] of Object.entries(locationMultipliers)) {
+            if (location.includes(key)) {
+              locationMultiplier = multiplier;
+              break;
+            }
+          }
+          
+          fee = basePrice * locationMultiplier;
+          console.log(`[payment] Bazaar fee calculation: $${basePrice} base × ${locationMultiplier} location = $${fee}`);
         }
 
-        request.feeAmount = fee;
-        request.paymentDeadline = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000); // 3 days
+        // Set payment fields on request object (will be saved below)
+        request.feeAmount = Math.round(fee * 100) / 100; // Round to 2 decimal places
+        request.paymentDeadline = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000); // 3 days from now
         request.paymentStatus = 'pending';
+        
+        console.log(`[payment] Application ${request._id}: Fee=$${request.feeAmount}, Deadline=${request.paymentDeadline.toISOString()}`);
       } catch (e) {
         console.error('[payment] fee calculation failed:', e);
       }
+      
       // Add vendor to appropriate event type
       if (event.eventType === 'bazaar') {
         // For bazaar, add to companies array with booth size
@@ -211,13 +311,15 @@ export async function updateVendorRequestStatus(req, res, next) {
       await event.save();
     }
 
-    // Update request status
+    // Update request status and save (includes feeAmount if status=accepted)
     request.status = status;
     request.responseMessage = responseMessage || '';
     request.reviewedBy = req.user.id;
     request.reviewedAt = new Date();
     
     await request.save();
+    
+    console.log(`[vendor-status] Application ${request._id} saved with status=${request.status}, feeAmount=${request.feeAmount || 'N/A'}, paymentStatus=${request.paymentStatus || 'N/A'}`);
 
     const populatedRequest = await VendorApplicationRequest.findById(requestId)
       .populate('eventId', 'eventName eventType location startTime endTime')

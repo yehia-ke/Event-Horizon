@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { logout } from "../../api/auth";
 import { getMyVendorApplications } from "../../api/vendorApplications";
 import VendorBoothApply  from "../../pages/Vendorapply/VendorBoothApply";
+import VendorPaymentModal from "../../components/VendorPaymentModal/VendorPaymentModal";
 
 type VendorApplication = {
   _id: string;
@@ -52,48 +53,12 @@ export default function VendorHome() {
   const [eventTypeFilter, setEventTypeFilter] = useState<'all' | 'bazaar' | 'booth'>('all');
   const [statusFilter, setStatusFilter] = useState<'all' | 'pending' | 'accepted' | 'rejected' | 'cancelled'>('all');
   const [selectedAppForIDUpload, setSelectedAppForIDUpload] = useState<VendorApplication | null>(null);
-  const [paying, setPaying] = useState(false);
+  const [selectedAppForPayment, setSelectedAppForPayment] = useState<VendorApplication | null>(null);
   const [uploadingID, setUploadingID] = useState<boolean>(false);
   const [uploadMessage, setUploadMessage] = useState<string>('');
 
   useEffect(() => {
     loadApplications();
-    
-    // Check for payment success/cancel in URL
-    const params = new URLSearchParams(window.location.search);
-    const paymentStatus = params.get('payment');
-    const sessionId = params.get('session_id');
-    
-    if (paymentStatus === 'success' && sessionId) {
-      // Payment successful - verify with backend
-      const verifyPayment = async () => {
-        try {
-          const token = localStorage.getItem('token');
-          const res = await fetch(`http://localhost:4000/api/vendors/payment/verify/${sessionId}`, {
-            headers: { 'Authorization': `Bearer ${token}` }
-          });
-          const data = await res.json();
-          
-          if (data.paid) {
-            alert('✅ Payment successful! Receipt and QR codes have been sent to your email.');
-          } else {
-            alert('⏳ Payment is being processed. Check your email shortly for receipt and QR codes.');
-          }
-        } catch (err) {
-          console.error('Payment verification error:', err);
-          alert('✅ Payment completed! Check your email for receipt and QR codes.');
-        }
-        
-        // Clear URL params
-        window.history.replaceState({}, '', '/vendor');
-        loadApplications();
-      };
-      
-      verifyPayment();
-    } else if (paymentStatus === 'cancelled') {
-      alert('Payment was cancelled. You can try again from your applications.');
-      window.history.replaceState({}, '', '/vendor');
-    }
   }, []);
 
   async function loadApplications() {
@@ -171,44 +136,9 @@ export default function VendorHome() {
     }
   };
 
-  const handlePayNow = async (applicationId: string) => {
-    setPaying(true);
-    try {
-      const token = localStorage.getItem('token');
-      if (!token) {
-        alert('❌ Please log in first');
-        setPaying(false);
-        return;
-      }
-
-      // Create Stripe checkout session
-      const res = await fetch(`http://localhost:4000/api/vendors/applications/${applicationId}/create-payment-session`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        }
-      });
-
-      if (!res.ok) {
-        const err = await res.json();
-        throw new Error(err.message || 'Payment failed');
-      }
-
-      const data = await res.json();
-      
-      // Redirect to Stripe checkout
-      if (data.url) {
-        window.location.href = data.url;
-      } else {
-        throw new Error('No checkout URL received');
-      }
-    } catch (err) {
-      console.error('Payment error', err);
-      const errorMsg = err instanceof Error ? err.message : 'Payment failed';
-      alert(`❌ ${errorMsg}`);
-      setPaying(false);
-    }
+  const handlePayNow = async (application: VendorApplication) => {
+    // Open payment modal with application data
+    setSelectedAppForPayment(application);
   };
 
   function handleLogout() {
@@ -423,11 +353,10 @@ export default function VendorHome() {
                               </div>
                             ) : (
                               <button
-                                onClick={() => handlePayNow(app._id)}
-                                disabled={paying}
-                                className="bg-[#16a34a] hover:bg-[#15803d] text-white px-4 py-2 rounded-lg transition-colors duration-200 text-sm font-medium disabled:opacity-50"
+                                onClick={() => handlePayNow(app)}
+                                className="bg-[#16a34a] hover:bg-[#15803d] text-white px-4 py-2 rounded-lg transition-colors duration-200 text-sm font-medium"
                               >
-                                💳 {paying ? 'Processing...' : 'Pay Participation Fee'}
+                                💳 Pay Participation Fee
                               </button>
                             )}
                             {app.paymentStatus === 'pending' && app.feeAmount && (
@@ -612,6 +541,22 @@ export default function VendorHome() {
             </div>
           </div>
         </div>
+      )}
+
+      {/* Payment Modal */}
+      {selectedAppForPayment && (
+        <VendorPaymentModal
+          isOpen={true}
+          onClose={() => setSelectedAppForPayment(null)}
+          applicationId={selectedAppForPayment._id}
+          eventName={selectedAppForPayment.bazaarName || 'Vendor Application'}
+          amount={selectedAppForPayment.feeAmount || 0}
+          eventType={selectedAppForPayment.eventType}
+          onPaymentSuccess={() => {
+            setSelectedAppForPayment(null);
+            loadApplications();
+          }}
+        />
       )}
     </div>
   );
