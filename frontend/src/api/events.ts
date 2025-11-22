@@ -32,6 +32,10 @@ export async function deleteEvent(eventId: string) {
   return api(`/api/events/${eventId}`, { method: 'DELETE' })
 }
 
+export async function archiveEvent(eventId: string) {
+  return api(`/api/events/${eventId}/archive`, { method: 'PATCH' })
+}
+
 export interface BaseEvent {
   _id: string
   eventType: 'workshop' | 'trip' | 'bazaar' | 'booth' | 'conference'
@@ -49,6 +53,15 @@ export interface BaseEvent {
   registrationDeadline: string
   createdAt: string
   updatedAt: string
+  archived?: boolean
+  comments?: Array<{
+    _id: string
+    user?: { _id?: string; firstName?: string; lastName?: string; name?: string; email?: string }
+    rating?: number
+    text?: string
+    createdAt?: string
+    updatedAt?: string
+  }>
 }
 
 export interface Workshop extends BaseEvent {
@@ -62,6 +75,7 @@ export interface Workshop extends BaseEvent {
   capacity: number
   participants: string[]
   professorParticipants: string[]
+  certificatesSent?: boolean
 }
 
 export interface Trip extends BaseEvent {
@@ -132,12 +146,29 @@ export async function unregisterForEvent(eventId: string): Promise<RegisterEvent
   }
 }
 
-export async function getAllEvents(): Promise<Event[]> {
+export async function getAllEvents(params?: { 
+  q?: string; 
+  professorName?: string; 
+  eventType?: Event['eventType'];
+  location?: string;
+  startDate?: string;
+  endDate?: string;
+  sortBy?: 'date:asc' | 'date:desc';
+  archived?: boolean;
+}): Promise<Event[]> {
   try {
-    const response = await api<GetEventsResponse>('/api/events')
+    const query = new URLSearchParams()
+    if (params?.q) query.set('q', params.q)
+    if (params?.professorName) query.set('professorName', params.professorName)
+    if (params?.eventType) query.set('eventType', params.eventType)
+    if (params?.location) query.set('location', params.location)
+    if (params?.startDate) query.set('startDate', params.startDate)
+    if (params?.endDate) query.set('endDate', params.endDate)
+    if (params?.sortBy) query.set('sortBy', params.sortBy)
+    if (typeof params?.archived === 'boolean') query.set('archived', String(params.archived))
+    const response = await api<GetEventsResponse>(`/api/events?${query.toString()}`, { method: 'GET' })
     return response.events
   } catch (error) {
-    console.error('Error fetching events:', error)
     throw error
   }
 }
@@ -170,4 +201,57 @@ export async function registerForEvent(registrationData: {
 
 export async function getUserRegistrations() {
   return api('/api/events/my-registrations', { method: 'GET' })
+}
+
+export async function cancelRegistration(registrationId: string) {
+  return api(`/api/events/registrations/${registrationId}/cancel`, {
+    method: 'DELETE'
+  })
+}
+
+export async function getEventComments(eventId: string) {
+  try {
+    const response = await api<{ comments: any[] }>(`/api/events/${eventId}/comments`)
+    return response.comments
+  } catch (error) {
+    console.error('Error fetching event comments:', error)
+    throw error
+  }
+}
+
+export async function postEventComment(eventId: string, payload: { rating?: number; text?: string }) {
+  try {
+    const response = await api(`/api/events/${eventId}/comments`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    })
+    return response
+  } catch (error) {
+    console.error('Error posting comment:', error)
+    throw error
+  }
+}
+
+export async function deleteEventComment(eventId: string, commentId: string) {
+  try {
+    const response = await api(`/api/events/${eventId}/comments/${commentId}`, { method: 'DELETE' })
+    return response
+  } catch (error) {
+    console.error('Error deleting comment:', error)
+    throw error
+  }
+}
+
+export async function sendWorkshopCertificates(workshopId: string) {
+  try {
+    const response = await api(`/api/events/${workshopId}/send-certificates`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' }
+    })
+    return response
+  } catch (error) {
+    console.error('Error sending certificates:', error)
+    throw error
+  }
 }

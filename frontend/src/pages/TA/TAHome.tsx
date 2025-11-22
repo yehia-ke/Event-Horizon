@@ -1,5 +1,6 @@
 import { useNavigate } from 'react-router-dom'
 import { logout } from '../../api/auth'
+import MyFavorites from '../../components/MyFavorites/MyFavorites'
 
 export default function TAHome() {
   const navigate = useNavigate()
@@ -20,6 +21,12 @@ export default function TAHome() {
               className="bg-[#7c3aed] hover:bg-[#6d28d9] text-white px-4 py-2 rounded-lg transition-colors duration-200 font-medium"
             >
               View Events
+            </button>
+            <button
+              onClick={() => navigate('/profile')}
+              className="bg-[#10b981] hover:bg-[#059669] text-white px-4 py-2 rounded-lg transition-colors duration-200 font-medium"
+            >
+              Profile
             </button>
             <button
               onClick={handleLogout}
@@ -43,6 +50,9 @@ export default function TAHome() {
             View Gym Schedule
           </button>
         </div>
+
+        <MyFavorites />
+
   {/* Registration is handled on the Events page via individual event cards */}
       </div>
     </div>

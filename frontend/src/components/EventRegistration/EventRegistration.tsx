@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { getAllEvents, registerForEvent, getUserRegistrations } from '../../api/events'
 import { getCurrentUser } from '../../api/user'
+import PaymentModal from '../PaymentModal/PaymentModal'
 
 type Event = {
   _id: string
@@ -14,6 +15,7 @@ type Event = {
   status?: string
   capacity?: number
   participants?: string[]
+  price?: number  // For trips
 }
 
 type Registration = {
@@ -48,6 +50,13 @@ export default function EventRegistration({ userRole }: EventRegistrationProps) 
   const [loading, setLoading] = useState(false)
   const [registering, setRegistering] = useState<string | null>(null)
   const [message, setMessage] = useState('')
+  const [showPaymentModal, setShowPaymentModal] = useState(false)
+  const [selectedEvent, setSelectedEvent] = useState<Event | null>(null)
+  const [registrationData, setRegistrationData] = useState<{
+    name: string;
+    email: string;
+    studentOrStaffId: string;
+  } | null>(null)
 
   useEffect(() => {
     loadEventsAndRegistrations()
@@ -97,11 +106,18 @@ export default function EventRegistration({ userRole }: EventRegistrationProps) 
     setRegistering(event._id)
     setMessage('')
     
+    console.log('=== Registration Debug ===')
+    console.log('Event:', event)
+    console.log('Event Type:', event.eventType)
+    console.log('Event Price:', event.price)
+    console.log('Is Trip?:', event.eventType === 'trip')
+    
     try {
       // Use current logged-in user's info to register
   const user = currentUser ?? (await getCurrentUser() as CurrentUser)
       if (!user) {
         setMessage('❌ Unable to determine current user. Please login.')
+        setRegistering(null)
         return
       }
 
@@ -113,13 +129,30 @@ export default function EventRegistration({ userRole }: EventRegistrationProps) 
 
       if (!name || !email || !id) {
         setMessage('❌ Your profile is missing required information (name, email, or GUC ID). Please update your profile.')
+        setRegistering(null)
+        return
+      }
+
+      const regData = {
+        name,
+        email,
+        studentOrStaffId: id
+      }
+      
+      // If it's a trip, show payment modal instead of direct registration
+      if (event.eventType === 'trip') {
+        console.log('Opening payment modal for trip')
+        setSelectedEvent(event)
+        setRegistrationData(regData)
+        setShowPaymentModal(true)
+        setRegistering(null)
         return
       }
       
+      // For workshops, register directly (no payment required)
+      console.log('Registering for workshop (no payment)')
       await registerForEvent({
-        name,
-        email,
-        studentOrStaffId: id,
+        ...regData,
         eventName: event.eventName,
         eventType: event.eventType as 'workshop' | 'trip'
       })
@@ -132,6 +165,14 @@ export default function EventRegistration({ userRole }: EventRegistrationProps) 
     } finally {
       setRegistering(null)
     }
+  }
+
+  function handlePaymentSuccess() {
+    setMessage('✅ Payment successful! Registration complete.')
+    setShowPaymentModal(false)
+    setSelectedEvent(null)
+    setRegistrationData(null)
+    loadEventsAndRegistrations() // Refresh to show new registration
   }
 
   function isRegistered(eventName: string) {
@@ -175,6 +216,9 @@ export default function EventRegistration({ userRole }: EventRegistrationProps) 
                     </h3>
                     <div className="text-sm text-gray-300 space-y-1">
                       <p><strong>Type:</strong> {event.eventType.charAt(0).toUpperCase() + event.eventType.slice(1)}</p>
+                      {event.eventType === 'trip' && event.price && (
+                        <p className="text-lg font-semibold text-[#a78bfa]"><strong>Price:</strong> ${event.price.toFixed(2)}</p>
+                      )}
                       <p><strong>Location:</strong> {event.location}</p>
                       <p><strong>Start:</strong> {new Date(event.startTime).toLocaleString()}</p>
                       <p><strong>End:</strong> {new Date(event.endTime).toLocaleString()}</p>
@@ -197,7 +241,7 @@ export default function EventRegistration({ userRole }: EventRegistrationProps) 
                         disabled={registering === event._id}
                         className="bg-[#a78bfa] hover:bg-[#8b5cf6] disabled:bg-gray-600 text-white px-4 py-2 rounded-lg transition-colors duration-200"
                       >
-                        {registering === event._id ? 'Registering...' : 'Register'}
+                        {registering === event._id ? 'Processing...' : event.eventType === 'trip' ? 'Pay & Register' : 'Register'}
                       </button>
                     )}
                   </div>
@@ -241,6 +285,23 @@ export default function EventRegistration({ userRole }: EventRegistrationProps) 
           </div>
         )}
       </div>
+
+      {/* Payment Modal */}
+      {showPaymentModal && selectedEvent && registrationData && (
+        <PaymentModal
+          isOpen={showPaymentModal}
+          onClose={() => {
+            setShowPaymentModal(false)
+            setSelectedEvent(null)
+            setRegistrationData(null)
+          }}
+          eventId={selectedEvent._id}
+          eventName={selectedEvent.eventName}
+          amount={selectedEvent.price || 0}
+          registrationData={registrationData}
+          onPaymentSuccess={handlePaymentSuccess}
+        />
+      )}
     </>
   )
 }

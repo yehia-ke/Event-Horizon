@@ -1,6 +1,12 @@
 import express from 'express';
 import morgan from 'morgan';
 import cors from 'cors';
+import path from 'path';
+import { fileURLToPath } from 'url';
+import { dirname } from 'path';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = dirname(__filename);
 
 import authRoutes from './routes/auth.js';
 import courtRoutes from './routes/court.js';
@@ -13,17 +19,19 @@ import conferenceRoutes from './routes/conference.js';
 import eventRoutes from './routes/eventRoutes.js';
 import bazaarRoutes from './routes/bazaarRoutes.js';
 import vendorRoutes from './routes/vendorRoutes.js';
-
-
-
-
-
+import favoriteRoutes from './routes/favoriteRoutes.js';
+import paymentRoutes from './routes/payment.js';
+import notificationRoutes from './routes/notifications.js';
+// ...existing code...
 
 const app = express();
 
 app.use(morgan('dev'));
 app.use(cors());
 app.use(express.json());
+
+// Serve uploaded files statically
+app.use('/uploads', express.static(path.join(__dirname, '../uploads')));
 
 app.get('/api/health', (req, res) => res.json({ ok: true }));
 
@@ -37,9 +45,14 @@ app.use('/api/vendor-applications', vendorApplicationRoutes);
 app.use('/api/debug', debugRoutes);
 app.use('/api/conferences', conferenceRoutes);
 
+// ...existing code...
+app.use('/api/favorites', favoriteRoutes);
+
 app.use('/api/bazaars', bazaarRoutes);
 app.use("/api/vendors", vendorRoutes);
+app.use('/api/payments', paymentRoutes);
 app.use("/api/vendorapplications", vendorApplicationRoutes);
+app.use('/api/notifications', notificationRoutes);
 
 // Not found
 app.use((req, res, next) => {

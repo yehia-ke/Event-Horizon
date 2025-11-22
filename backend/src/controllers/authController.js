@@ -1,8 +1,10 @@
 import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
 import Joi from 'joi';
+import crypto from 'crypto';
 import { User } from '../models/User.js';
 import { SignupRequest } from '../models/SignupRequest.js';
+import { sendVerificationEmail } from '../utils/mailer.js';
 
 const registerSchema = Joi.object({
   role: Joi.string().valid('student','staff','professor','ta','admin','events_office','vendor').required(),
@@ -12,6 +14,8 @@ const registerSchema = Joi.object({
   adminName: Joi.string().min(1).max(120).optional(),
   eventName: Joi.string().min(1).max(120).optional(),
   companyName: Joi.string().min(1).max(120).optional(),
+  contactPhone: Joi.string().min(1).max(20).optional(),
+  businessDescription: Joi.string().min(1).max(500).optional(),
   email: Joi.string().email().required(),
   password: Joi.string().min(6).required()
 });
@@ -92,8 +96,69 @@ export async function register(req, res, next) {
     if (value.adminName) createData.adminName = value.adminName;
     if (value.eventName) createData.eventName = value.eventName;
     if (value.companyName) createData.companyName = value.companyName;
+    if (value.contactPhone) createData.contactPhone = value.contactPhone;
+    if (value.businessDescription) createData.businessDescription = value.businessDescription;
+    
+    // For vendors, add file uploads if available
+    if (value.role === 'vendor') {
+      const taxCardPath = req.files?.taxCard?.[0]?.path;
+      const logoPath = req.files?.logo?.[0]?.path;
+      if (taxCardPath) createData.taxCard = taxCardPath;
+      if (logoPath) createData.logo = logoPath;
+    }
 
     const user = await User.create(createData);
+    
+    // For students, use SignupRequest flow (like staff/professor/TA) for email verification
+    if (value.role === 'student') {
+      // Delete the user we just created (we'll create it after verification)
+      await User.deleteOne({ _id: user._id });
+      
+      // Create a SignupRequest with status 'approved' (students don't need admin approval)
+      const signupRequest = await SignupRequest.create({
+        role: value.role,
+        email: value.email,
+        passwordHash,
+        data: {
+          firstName: value.firstName,
+          lastName: value.lastName,
+          gucId: value.gucId
+        },
+        status: 'approved' // Auto-approved for students
+      });
+      
+      // Generate verification token that references the signup request
+      const verificationToken = jwt.sign(
+        { signupRequestId: signupRequest._id.toString(), t: 'approve' },
+        process.env.JWT_SECRET || 'dev',
+        { expiresIn: '24h' }
+      );
+      
+      // Create verification link
+      const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
+      const verificationLink = `${frontendUrl}/verify-email?token=${verificationToken}`;
+      
+      // Store verification info on the request
+      signupRequest.verificationToken = verificationToken;
+      signupRequest.verificationLink = verificationLink;
+      signupRequest.verificationSentAt = new Date();
+      await signupRequest.save();
+      
+      // Try to send verification email; if it fails, log it but don't crash
+      try {
+        await sendVerificationEmail(signupRequest.email, verificationLink);
+      } catch (err) {
+        console.error('Failed to send verification email for student:', err);
+        console.log('Verification link for', signupRequest.email, ':', verificationLink);
+      }
+      
+      return res.status(201).json({ 
+        message: 'Registration successful! Please check your email to verify your account.',
+        requiresVerification: true
+      });
+    }
+    
+    // For other roles, return token immediately
     const token = signToken(user);
     res.status(201).json({ token, user: publicUser(user) });
   } catch (err) { next(err); }
@@ -116,6 +181,11 @@ export async function login(req, res, next) {
     const passwordValid = await bcrypt.compare(value.password, user.passwordHash);
     if (!passwordValid) return res.status(401).json({ message: 'Invalid email or password' });
 
+    // Check if email is verified
+    if (!user.emailVerified) {
+      return res.status(403).json({ message: 'Please verify your email before logging in.' });
+    }
+
     // Check if user is blocked (only for roles that have status field, admin cannot be blocked)
     if (['student', 'staff', 'professor', 'ta', 'vendor', 'events_office'].includes(user.role)) {
       if (user.status === 'blocked') {
@@ -135,62 +205,84 @@ export async function me(req, res) {
   res.json({ user: user && publicUser(user) });
 }
 
-export async function verifyEmail(req, res, next) {
+export async function updateProfile(req, res, next) {
   try {
-    const { token } = req.query
-    if (!token) return res.status(400).json({ message: 'Missing token' })
-    let payload
-    try { payload = jwt.verify(String(token), process.env.JWT_SECRET || 'dev') } catch (err) { return res.status(400).json({ message: 'Invalid or expired token' }) }
-    
-    // If token references a signupRequestId, finalize the signup flow: create
-    // the actual User document from the SignupRequest (only if approved).
-    if (payload && payload.signupRequestId) {
-      const signupReq = await SignupRequest.findById(String(payload.signupRequestId))
-      if (!signupReq) return res.status(404).json({ message: 'Signup request not found' })
-      
-      // Check if already completed
-      if (signupReq.status === 'completed') {
-        const existing = await User.findOne({ email: signupReq.email })
-        if (existing) {
-          return res.json({ ok: true, message: 'Account already verified and created successfully' })
-        }
-        // If completed but no user exists, something went wrong, allow re-creation
-      } else if (signupReq.status !== 'approved') {
-        return res.status(400).json({ message: 'Signup request not approved' })
-      }
+    const userId = req.user.id;
+    const allowedUpdates = ['firstName', 'lastName', 'gucId', 'department'];
+    const updates = {};
 
-      // Create the final User document from the signup request data
-      const createData = {
-        role: signupReq.role,
-        email: signupReq.email,
-        passwordHash: signupReq.passwordHash,
-        ...signupReq.data
+    // Only allow updating specific fields
+    for (const key of allowedUpdates) {
+      if (req.body[key] !== undefined) {
+        updates[key] = req.body[key];
       }
-      const existing = await User.findOne({ email: signupReq.email })
-      if (existing) return res.json({ ok: true, message: 'Account already verified and created successfully' })
-      
-      const user = await User.create(createData)
-      
-      // Mark the signup request as completed and set verification time
-      signupReq.status = 'completed'
-      signupReq.verifiedAt = new Date()
-      await signupReq.save()
-      
-      // Mark user's emailVerified true
-      user.emailVerified = true
-      await user.save()
-      return res.json({ ok: true, message: 'Account created successfully' })
     }
 
-    // Otherwise the token should reference an existing user id (standard verification)
-    const id = payload && (payload.id || payload._id)
-    if (!id) return res.status(400).json({ message: 'Invalid token payload' })
-    const user = await User.findById(String(id))
-    if (!user) return res.status(404).json({ message: 'User not found' })
-    user.emailVerified = true
-    await user.save()
-    res.json({ ok: true })
-  } catch (err) { next(err) }
+    if (Object.keys(updates).length === 0) {
+      return res.status(400).json({ message: 'No valid fields to update' });
+    }
+
+    // Check for duplicate GUC ID if updating it
+    if (updates.gucId) {
+      const existingUser = await User.findOne({ 
+        gucId: updates.gucId,
+        _id: { $ne: userId }
+      });
+      if (existingUser) {
+        return res.status(409).json({ message: 'GUC ID already in use' });
+      }
+    }
+
+    const user = await User.findByIdAndUpdate(
+      userId,
+      { $set: updates },
+      { new: true, runValidators: true }
+    ).lean();
+
+    if (!user) {
+      return res.status(404).json({ message: 'User not found' });
+    }
+
+    res.json({ user: publicUser(user), message: 'Profile updated successfully' });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function verifyEmail(req, res, next) {
+  try {
+    const { token } = req.query;
+    if (!token) {
+      return res.status(400).json({ message: 'No verification token provided' });
+    }
+
+    // 1. Hash the incoming token
+    const hashedToken = crypto
+      .createHash('sha256')
+      .update(String(token))
+      .digest('hex');
+
+    // 2. Find user by hashed token and check if it's still valid
+    const user = await User.findOne({
+      emailVerificationToken: hashedToken,
+      emailVerificationTokenExpires: { $gt: Date.now() },
+    });
+
+    // 3. If token is invalid or expired
+    if (!user) {
+      return res.status(400).json({ message: 'Token is invalid or has expired.' });
+    }
+
+    // 4. If valid, update user to be verified
+    user.emailVerified = true;
+    user.emailVerificationToken = undefined;
+    user.emailVerificationTokenExpires = undefined;
+    await user.save();
+
+    res.json({ message: 'Email verified successfully! You can now log in.' });
+  } catch (err) {
+    next(err);
+  }
 }
 
 function signToken(user) {
@@ -204,9 +296,13 @@ function publicUser(u) {
   if (u.firstName) base.firstName = u.firstName;
   if (u.lastName) base.lastName = u.lastName;
   if (u.gucId) base.gucId = u.gucId;
+  if (u.studentOrStaffId) base.studentOrStaffId = u.studentOrStaffId;
+  if (u.department) base.department = u.department;
   if (u.status) base.status = u.status;
   if (u.adminName) base.adminName = u.adminName;
   if (u.eventName) base.eventName = u.eventName;
   if (u.companyName) base.companyName = u.companyName;
+  if (u.wallet !== undefined) base.wallet = u.wallet;
+  if (u.createdAt) base.createdAt = u.createdAt;
   return base;
 }

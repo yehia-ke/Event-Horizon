@@ -26,6 +26,7 @@ import CreateBazaar from '../pages/Bazaar/CreateBazaar'
 import EditBazaar from '../pages/EditBazaar/editBazaar';
 import VendorApplyPage from "../pages/Vendorapply/VendorApply";
 import ViewApplicants from "../pages/EventsOffice/ViewApplicants";
+import Profile from '../pages/Profile/Profile'
 
 
 
@@ -59,8 +60,8 @@ const AppRoutes: React.FC = () => {
       <Route path="/events-office/bazaars/edit/:id" element={<ProtectedRoute allowedRoles={['events_office']}><EditBazaar /></ProtectedRoute>} />
       <Route path="/events-office/applicants" element={<ProtectedRoute allowedRoles={['events_office']}><ViewApplicants /></ProtectedRoute>} />
 
-
-
+      {/* Profile Route - accessible to all authenticated users */}
+      <Route path="/profile" element={<ProtectedRoute allowedRoles={['student', 'staff', 'professor', 'ta', 'admin', 'events_office', 'vendor']}><Profile /></ProtectedRoute>} />
 
       
       {/* Protected Role-based Routes */}

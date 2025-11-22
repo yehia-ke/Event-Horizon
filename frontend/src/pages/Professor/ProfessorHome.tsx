@@ -1,5 +1,7 @@
 import { useNavigate } from 'react-router-dom';
 import { logout } from '../../api/auth';
+import MyFavorites from '../../components/MyFavorites/MyFavorites';
+import NotificationBell from '../../components/NotificationBell/NotificationBell';
 
 export default function ProfessorHome() {
   const navigate = useNavigate();
@@ -18,12 +20,19 @@ export default function ProfessorHome() {
       <div className="max-w-7xl mx-auto">
         <div className="flex justify-between items-center mb-8">
           <h1 className="text-3xl font-bold text-[#a78bfa]">Professor Dashboard</h1>
-          <div className="flex gap-3">
+          <div className="flex gap-3 items-center">
+            <NotificationBell />
             <button
               onClick={() => navigate('/events')}
               className="bg-[#7c3aed] hover:bg-[#6d28d9] text-white px-4 py-2 rounded-lg transition-colors duration-200 font-medium"
             >
               View Events
+            </button>
+            <button
+              onClick={() => navigate('/profile')}
+              className="bg-[#10b981] hover:bg-[#059669] text-white px-4 py-2 rounded-lg transition-colors duration-200 font-medium"
+            >
+              Profile
             </button>
             <button
               onClick={handleLogout}
@@ -55,6 +64,9 @@ export default function ProfessorHome() {
             </button>
           </div>
         </div>
+
+        <MyFavorites />
+        
       </div>
     </div>
   );

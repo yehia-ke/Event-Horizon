@@ -16,8 +16,46 @@ function Signup() {
   const [password, setPassword] = useState('')
   const [gucId, setGucId] = useState('')
   const [companyName, setCompanyName] = useState('')
+  const [contactPhone, setContactPhone] = useState('')
+  const [businessDescription, setBusinessDescription] = useState('')
+  const [taxCard, setTaxCard] = useState<File | null>(null)
+  const [logo, setLogo] = useState<File | null>(null)
+  const [taxCardPreview, setTaxCardPreview] = useState<string>('')
+  const [logoPreview, setLogoPreview] = useState<string>('')
   const [error, setError] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
+
+  const handleTaxCardChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (file) {
+      setTaxCard(file)
+      if (file.type.startsWith('image/')) {
+        const reader = new FileReader()
+        reader.onloadend = () => {
+          setTaxCardPreview(reader.result as string)
+        }
+        reader.readAsDataURL(file)
+      } else {
+        setTaxCardPreview('')
+      }
+    }
+  }
+
+  const handleLogoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (file) {
+      setLogo(file)
+      if (file.type.startsWith('image/')) {
+        const reader = new FileReader()
+        reader.onloadend = () => {
+          setLogoPreview(reader.result as string)
+        }
+        reader.readAsDataURL(file)
+      } else {
+        setLogoPreview('')
+      }
+    }
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -38,20 +76,40 @@ function Signup() {
     try {
       setIsSubmitting(true)
 
-      // build payload depending on selected role
-      const payload: Record<string, unknown> = { email, password, role }
+      // For vendors, use FormData to support file uploads
       if (role === 'vendor') {
-        payload.companyName = companyName
-        payload.firstName = firstName
-        payload.lastName = lastName
+        const formData = new FormData()
+        formData.append('email', email)
+        formData.append('password', password)
+        formData.append('role', role)
+        formData.append('companyName', companyName)
+        formData.append('firstName', firstName)
+        formData.append('lastName', lastName)
+        if (contactPhone) formData.append('contactPhone', contactPhone)
+        if (businessDescription) formData.append('businessDescription', businessDescription)
+        if (taxCard) formData.append('taxCard', taxCard)
+        if (logo) formData.append('logo', logo)
+
+        await registerWithoutLogin(formData)
       } else {
-        // student, staff, professor, ta
+        // For other roles, use JSON payload
+        const payload: Record<string, unknown> = { email, password, role }
         payload.firstName = firstName
         payload.lastName = lastName
         payload.gucId = gucId
-      }
 
-      await registerWithoutLogin(payload)
+        const response = await registerWithoutLogin(payload) as { message?: string; requiresVerification?: boolean }
+        
+        // Handle student verification response
+        if (response && response.requiresVerification) {
+          navigate('/login', { 
+            state: { 
+              message: response.message || 'Registration successful! Please check your email to verify your account.'
+            } 
+          })
+          return
+        }
+      }
       
       // Handle different response scenarios - but always redirect to login
       let message: string
@@ -94,6 +152,8 @@ function Signup() {
       if (!companyName) return 'Company name is required'
       if (!firstName) return 'Vendor first name is required'
       if (!lastName) return 'Vendor last name is required'
+      if (!taxCard) return 'Tax card is required to prove company validity'
+      if (!logo) return 'Company logo is required'
     } else {
       // student, staff, professor, ta - specific email domain validation
       const emailLower = email.toLowerCase()
@@ -199,6 +259,70 @@ function Signup() {
                     value={lastName} 
                     onChange={(e) => setLastName(e.target.value)} 
                   />
+                </label>
+                <label className="block">
+                  <span className="text-sm font-medium text-gray-300">Contact Phone (optional)</span>
+                  <input 
+                    type="tel"
+                    className="mt-1 block w-full rounded-lg p-3 bg-[#271E37] bg-opacity-60 border border-gray-600 text-white placeholder-gray-400 focus:border-[#a78bfa] focus:ring-1 focus:ring-[#a78bfa] focus:outline-none transition-colors" 
+                    placeholder="Enter your contact phone"
+                    value={contactPhone} 
+                    onChange={(e) => setContactPhone(e.target.value)} 
+                  />
+                </label>
+                <label className="block">
+                  <span className="text-sm font-medium text-gray-300">Business Description (optional)</span>
+                  <textarea 
+                    className="mt-1 block w-full rounded-lg p-3 bg-[#271E37] bg-opacity-60 border border-gray-600 text-white placeholder-gray-400 focus:border-[#a78bfa] focus:ring-1 focus:ring-[#a78bfa] focus:outline-none transition-colors" 
+                    placeholder="Describe your business"
+                    rows={3}
+                    value={businessDescription} 
+                    onChange={(e) => setBusinessDescription(e.target.value)} 
+                  />
+                </label>
+                
+                {/* Tax Card Upload */}
+                <label className="block">
+                  <span className="text-sm font-medium text-gray-300">Tax Card * (Proof of Company Validity)</span>
+                  <input
+                    type="file"
+                    accept="image/*,.pdf"
+                    onChange={handleTaxCardChange}
+                    required
+                    className="mt-1 block w-full text-sm text-gray-300 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-[#a78bfa] file:text-[#271E37] hover:file:bg-[#9333ea] cursor-pointer"
+                  />
+                  {taxCardPreview && (
+                    <div className="mt-2">
+                      <img src={taxCardPreview} alt="Tax Card Preview" className="max-w-xs rounded border border-gray-600" />
+                    </div>
+                  )}
+                  {taxCard && !taxCardPreview && (
+                    <p className="mt-2 text-sm text-gray-400">
+                      Selected: {taxCard.name}
+                    </p>
+                  )}
+                </label>
+
+                {/* Logo Upload */}
+                <label className="block">
+                  <span className="text-sm font-medium text-gray-300">Company Logo * (Image Only)</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={handleLogoChange}
+                    required
+                    className="mt-1 block w-full text-sm text-gray-300 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-[#a78bfa] file:text-[#271E37] hover:file:bg-[#9333ea] cursor-pointer"
+                  />
+                  {logoPreview && (
+                    <div className="mt-2">
+                      <img src={logoPreview} alt="Logo Preview" className="max-w-xs rounded border border-gray-600" />
+                    </div>
+                  )}
+                  {logo && !logoPreview && (
+                    <p className="mt-2 text-sm text-gray-400">
+                      Selected: {logo.name}
+                    </p>
+                  )}
                 </label>
               </>
             )}

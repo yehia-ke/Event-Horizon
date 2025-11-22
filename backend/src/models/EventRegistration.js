@@ -7,7 +7,13 @@ const eventRegistrationSchema = new mongoose.Schema({
   studentOrStaffId: { type: String, required: true },
   eventName: { type: String, required: true },
   eventType: { type: String, enum: ['workshop', 'trip'], required: true },
-  registrationDate: { type: Date, default: Date.now }
+  registrationDate: { type: Date, default: Date.now },
+  // Payment fields
+  paymentRequired: { type: Boolean, default: false },
+  paymentStatus: { type: String, enum: ['pending', 'completed', 'failed', 'not_required'], default: 'not_required' },
+  paymentMethod: { type: String, enum: ['stripe', 'wallet', 'none'], default: 'none' },
+  paymentId: { type: mongoose.Schema.Types.ObjectId, ref: 'Payment' },
+  amount: { type: Number, default: 0 }
 });
 
 export const EventRegistration = mongoose.model('EventRegistration', eventRegistrationSchema);

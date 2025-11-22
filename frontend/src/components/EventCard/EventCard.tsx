@@ -1,20 +1,23 @@
 import { useState, useEffect } from 'react'
 import type { Event } from '../../api/events'
-import { registerForEvent, approveWorkshop, publishWorkshop, rejectWorkshop, makePendingWorkshop, unpublishWorkshop, requestWorkshopEdit, unrequestWorkshopEdit, deleteEvent } from '../../api/events'
+import { registerForEvent, approveWorkshop, publishWorkshop, rejectWorkshop, makePendingWorkshop, unpublishWorkshop, requestWorkshopEdit, unrequestWorkshopEdit, deleteEvent, getEventComments, postEventComment, deleteEventComment, getUserRegistrations, cancelRegistration, sendWorkshopCertificates } from '../../api/events'
 import { getCurrentUser } from '../../api/user'
 import { getUserById, type User, getAllProfessors, type Professor } from '../../api/users'
 import { formatDate } from '../../utils/date'
 import { ManageTrips } from '../ManageTrips/ManageTrips'
 import { useNavigate } from 'react-router-dom'
 import { updateWorkshop } from '../../api/workshops'
+import { addFavorite, removeFavorite, getFavorites } from '../../api/favorites'
+import PaymentModal from '../PaymentModal/PaymentModal'
 
 interface EventCardProps {
   event: Event
   onParticipantsUpdate?: (eventId: string, userId: string, isRegistering: boolean) => void
   onEventUpdate?: () => void
+  onFavoriteToggle?: () => void
 }
 
-export default function EventCard({ event, onParticipantsUpdate, onEventUpdate }: EventCardProps) {
+export default function EventCard({ event, onParticipantsUpdate, onEventUpdate, onFavoriteToggle }: EventCardProps) {
   const navigate = useNavigate()
   const [organizer, setOrganizer] = useState<User | null>(null)
   const [professorParticipants, setProfessorParticipants] = useState<User[]>([])
@@ -23,7 +26,46 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate }
   const [registrationSuccess, setRegistrationSuccess] = useState(false)
   const [showEditTripModal, setShowEditTripModal] = useState(false)
   const [showEditWorkshopModal, setShowEditWorkshopModal] = useState(false)
+  const [isTogglingFavorite, setIsTogglingFavorite] = useState(false)
+  const [isFavorited, setIsFavorited] = useState(false)
+  const [comments, setComments] = useState<any[]>([])
+  const [avgRating, setAvgRating] = useState<number | null>(null)
+  const [showReviewForm, setShowReviewForm] = useState(false)
+  const [showRatingForm, setShowRatingForm] = useState(false)
+  const [reviewText, setReviewText] = useState('')
+  const [reviewRating, setReviewRating] = useState<number | undefined>(undefined)
+  const [submittingComment, setSubmittingComment] = useState(false)
+  const [showPaymentModal, setShowPaymentModal] = useState(false)
+  const [paymentRegistrationData, setPaymentRegistrationData] = useState<{
+    name: string;
+    email: string;
+    studentOrStaffId: string;
+  } | null>(null)
+  const [submittingRating, setSubmittingRating] = useState(false)
+  const [hasUserRated, setHasUserRated] = useState(false)
+  const [userRegistrationId, setUserRegistrationId] = useState<string | null>(null)
+  const [isCancelling, setIsCancelling] = useState(false)
+  const [localIsRegistered, setLocalIsRegistered] = useState<boolean | null>(null)
+  const [isSendingCertificates, setIsSendingCertificates] = useState(false)
+  const [certificateMessage, setCertificateMessage] = useState<string | null>(null)
+  const [showParticipantsList, setShowParticipantsList] = useState(false)
+  const [workshopParticipants, setWorkshopParticipants] = useState<User[]>([])
+  const [loadingParticipants, setLoadingParticipants] = useState(false)
   const isUpcoming = new Date(event.startTime) > new Date()
+
+  // Helper to render star icons for ratings (rounded)
+  const renderStars = (value?: number | null, size = 'w-4 h-4') => {
+    const n = value ? Math.round(value) : 0
+    return (
+      <span className="flex items-center gap-0.5" aria-hidden>
+        {Array.from({ length: 5 }).map((_, i) => (
+          <svg key={i} className={`${size} text-yellow-400`} viewBox="0 0 20 20" fill={i < n ? 'currentColor' : 'none'} stroke="currentColor" xmlns="http://www.w3.org/2000/svg">
+            <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.286 3.957a1 1 0 00.95.69h4.162c.969 0 1.371 1.24.588 1.81l-3.37 2.45a1 1 0 00-.364 1.118l1.287 3.957c.3.921-.755 1.688-1.54 1.118L10 14.347l-3.37 2.45c-.785.57-1.84-.197-1.54-1.118l1.287-3.957a1 1 0 00-.364-1.118L2.644 9.384c-.783-.57-.38-1.81.588-1.81h4.162a1 1 0 00.95-.69l1.286-3.957z" />
+          </svg>
+        ))}
+      </span>
+    )
+  }
 
   useEffect(() => {
     const fetchOrganizer = async () => {
@@ -56,6 +98,31 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate }
       }
     }
     fetchProfessorParticipants()
+    // fetch comments and compute average
+    const fetchComments = async () => {
+      try {
+        const data = await getEventComments(event._id)
+        setComments(data || [])
+        if (Array.isArray(data) && data.length > 0) {
+          const nums = data.map((c: any) => Number(c.rating) || 0).filter((n: number) => n > 0)
+          const avg = nums.length > 0 ? nums.reduce((a: number,b:number)=>a+b,0)/nums.length : null
+          setAvgRating(avg)
+          // Detect if current user already submitted a numeric rating
+          if (currentUserId) {
+            const already = (data || []).some((c: any) => c.rating && ((c.userId && String(c.userId) === String(currentUserId)) || (c.user && (c.user._id ? String(c.user._id) === String(currentUserId) : false))))
+            setHasUserRated(Boolean(already))
+          } else {
+            setHasUserRated(false)
+          }
+        } else {
+          setAvgRating(null)
+          setHasUserRated(false)
+        }
+      } catch (err) {
+        console.error('Could not load comments', err)
+      }
+    }
+    fetchComments()
   }, [event])
 
   // Get current user info from JWT in localStorage
@@ -79,6 +146,7 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate }
 
   const isEventsOffice = currentUserType === 'events_office' || currentUserType === 'eventsoffice'
   const canDelete = currentUserType === 'admin' || currentUserType === 'events_office' || currentUserType === 'eventsoffice'
+  const isAdmin = currentUserType === 'admin'
 
   // Allowed user types who can register for events (lowercase to match JWT)
   const allowedUserTypes = ['student', 'staff', 'ta', 'professor']
@@ -103,9 +171,11 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate }
   // Some event types may not have participants
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const participants: Array<string | { _id?: string }> = Array.isArray((event as unknown as any)?.participants) ? (event as unknown as any).participants : []
-  const isRegistered = Boolean(currentUserId && participants.some(
+  const baseIsRegistered = Boolean(currentUserId && participants.some(
     (id) => typeof id === 'string' ? id === currentUserId : Boolean(id && (id as { _id?: string })._id === currentUserId)
   ))
+  // Use local state if it's been set, otherwise use the calculated value
+  const isRegistered = localIsRegistered !== null ? localIsRegistered : baseIsRegistered
 
   // Check if professor is already participating in the workshop
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -113,6 +183,9 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate }
   const isProfessorParticipant = Boolean(currentUserType === 'professor' && currentUserId && professorParticipantIds.some(
     (id) => typeof id === 'string' ? id === currentUserId : Boolean(id && (id as { _id?: string })._id === currentUserId)
   ))
+
+  // Permission: allow commenting only for owners, registered participants, participating professors or admins/events office
+  const isAdminOrEventsOffice = currentUserType === 'admin' || currentUserType === 'events_office' || currentUserType === 'eventsoffice'
 
   // Determine if edit has been requested (some events may have this flag)
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -123,6 +196,96 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate }
     ? event.ownerId 
     : (event.ownerId as { _id?: string })?._id
   const isOwner = currentUserId && ownerIdString === currentUserId
+
+  // Now that isOwner is known, finalize allowedToComment
+  const allowedToComment = Boolean(isOwner || isRegistered || isProfessorParticipant || isAdminOrEventsOffice)
+
+  useEffect(() => {
+    const checkFavoriteStatus = async () => {
+      if (!currentUserId) return
+
+      try {
+        const response = await getFavorites()
+        const favoritesList = Array.isArray((response as any)?.favorites)
+          ? (response as any).favorites
+          : Array.isArray(response as any)
+          ? (response as any)
+          : []
+        if (favoritesList.some((fav: { _id: string }) => fav._id === event._id)) setIsFavorited(true)
+      } catch (error) {
+        console.error('Could not fetch user favorites.', error)
+      }
+    }
+
+    checkFavoriteStatus()
+  }, [currentUserId, event._id])
+
+  // Fetch user's registration ID for this event to enable cancellation
+  useEffect(() => {
+    const fetchUserRegistration = async () => {
+      if (!currentUserId || !isRegistered) {
+        setUserRegistrationId(null)
+        return
+      }
+      
+      try {
+        const registrations = await getUserRegistrations() as Array<{
+          _id: string
+          eventName: string
+          eventType: string
+        }>
+        
+        const registration = registrations.find(
+          r => r.eventName === event.eventName && r.eventType === event.eventType
+        )
+        
+        if (registration) {
+          setUserRegistrationId(registration._id)
+        }
+      } catch (error) {
+        console.error('Failed to fetch user registration:', error)
+      }
+    }
+    
+    fetchUserRegistration()
+  }, [event.eventName, event.eventType, currentUserId, isRegistered])
+
+  // Sync local registration state with event prop changes
+  useEffect(() => {
+    // Only update if we haven't set a local override
+    if (localIsRegistered === null) {
+      setLocalIsRegistered(baseIsRegistered)
+    }
+  }, [baseIsRegistered, localIsRegistered])
+
+  const handleToggleFavorite = async () => {
+    if (!currentUserId || isTogglingFavorite) return
+
+    setIsTogglingFavorite(true)
+    const wasFavorited = isFavorited
+
+    // Optimistic update
+    setIsFavorited(!wasFavorited)
+
+    try {
+      if (wasFavorited) {
+        await removeFavorite(event._id)
+      } else {
+        await addFavorite(event._id)
+      }
+      if (onFavoriteToggle) {
+        onFavoriteToggle()
+      }
+      if (onEventUpdate) onEventUpdate()
+    } catch (error) {
+      console.error('Failed to toggle favorite', error)
+      // Revert on error
+      setIsFavorited(wasFavorited)
+      alert('There was an issue updating your favorites. Please try again.')
+    } finally {
+      setIsTogglingFavorite(false)
+    }
+  }
 
   const handleRegister = async () => {
     if (!currentUserId || !canRegisterForEvent) return
@@ -135,12 +298,7 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate }
     const wasRegistered = isRegistered
     
   try {
-      // 1. OPTIMISTIC UPDATE - Update parent state immediately
-      if (onParticipantsUpdate) {
-        onParticipantsUpdate(event._id, currentUserId, true)
-      }
-      
-      // 2. Resolve current user details and call API with full payload
+      // 1. Get current user details
       const currentUser = await getCurrentUser()
       const name = currentUser?.name ?? ((currentUser?.firstName || currentUser?.lastName) ? `${currentUser?.firstName ?? ''} ${currentUser?.lastName ?? ''}`.trim() : currentUser?.email ?? '')
       const email = currentUser?.email ?? ''
@@ -150,6 +308,29 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate }
         throw new Error('Your profile is missing required information (name, email, or GUC ID). Please update your profile before registering.')
       }
 
+      // 2. Check if event requires payment (workshop or trip with price > 0)
+      const requiresPayment = (event.eventType === 'trip' || event.eventType === 'workshop') && 
+                             'price' in event && 
+                             event.price !== undefined && 
+                             event.price > 0
+
+      if (requiresPayment) {
+        // Show payment modal for paid events
+        setPaymentRegistrationData({ name, email, studentOrStaffId })
+        setShowPaymentModal(true)
+        setIsRegistering(false)
+        return
+      }
+
+      // 3. For free events (workshops/trips with price = 0 or no price), proceed with direct registration
+      // OPTIMISTIC UPDATE - Update parent state immediately
+      if (onParticipantsUpdate) {
+        onParticipantsUpdate(event._id, currentUserId, true)
+      }
+
+      // Update local registration state immediately
+      setLocalIsRegistered(true)
+
       await registerForEvent({
         name,
         email,
@@ -158,24 +339,197 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate }
         eventType: event.eventType as 'workshop' | 'trip'
       })
       
-      // 3. SUCCESS - Show confirmation
+      // SUCCESS - Show confirmation
       setRegistrationSuccess(true)
       
-      // 4. BACKGROUND SYNC - Refresh data after delay if needed
+      // BACKGROUND SYNC - Refresh data after delay if needed
       setTimeout(() => {
         if (onEventUpdate) {
           onEventUpdate()
+          // Reset local state after refresh to trust backend data
+          setTimeout(() => {
+            setLocalIsRegistered(null)
+          }, 500)
         }
       }, 3000) // Refresh after 3 seconds to ensure consistency
       
     } catch (error) {
-      // 5. REVERT ON ERROR - Rollback optimistic update
+      // REVERT ON ERROR - Rollback optimistic update
       if (onParticipantsUpdate && !wasRegistered) {
         onParticipantsUpdate(event._id, currentUserId, false)
       }
+      // Revert local registration state
+      setLocalIsRegistered(false)
       setRegistrationError(error instanceof Error ? error.message : 'Failed to register for event')
     } finally {
       setIsRegistering(false)
+    }
+  }
+
+  const handlePaymentSuccess = () => {
+    setShowPaymentModal(false)
+    setPaymentRegistrationData(null)
+    setRegistrationSuccess(true)
+    
+    // Update local registration state immediately
+    setLocalIsRegistered(true)
+    
+    // Update parent state
+    if (onParticipantsUpdate && currentUserId) {
+      onParticipantsUpdate(event._id, currentUserId, true)
+    }
+    
+    // Refresh after delay
+    setTimeout(() => {
+      if (onEventUpdate) {
+        onEventUpdate()
+        // Reset local state after refresh to trust backend data
+        setTimeout(() => {
+          setLocalIsRegistered(null)
+        }, 500)
+      }
+    }, 1000)
+  }
+
+  const handleUnregister = async () => {
+    if (!userRegistrationId || isCancelling) return
+
+    // Check if event is at least 14 days away
+    if (!event.startTime) {
+      alert('Cannot cancel - event date is not available.')
+      return
+    }
+    
+    const eventDate = new Date(event.startTime)
+    if (isNaN(eventDate.getTime())) {
+      alert('Cannot cancel - event date is invalid.')
+      return
+    }
+    
+    const now = new Date()
+    const timeDiff = eventDate.getTime() - now.getTime()
+    const daysDiff = Math.ceil(timeDiff / (1000 * 60 * 60 * 24))
+
+    if (daysDiff < 14) {
+      alert(`Cannot cancel - event is only ${daysDiff} days away. You can only cancel registrations at least 14 days before the event.`)
+      return
+    }
+
+    const hasPrice = (event.eventType === 'trip' && 'price' in event && typeof event.price === 'number' && event.price > 0) ||
+                     (event.eventType === 'workshop' && 'price' in event && typeof event.price === 'number' && event.price > 0)
+
+    const confirmed = window.confirm(
+      `Are you sure you want to cancel your registration for "${event.eventName}"?\n\n` +
+      `This event is ${daysDiff} days away.\n\n` +
+      (hasPrice ? `Your payment will be refunded to your wallet.` : '')
+    )
+
+    if (!confirmed) return
+
+    setIsCancelling(true)
+    setRegistrationError(null)
+
+    try {
+      const response = await cancelRegistration(userRegistrationId) as {
+        success: boolean
+        message: string
+        refunded: boolean
+        refundAmount: number
+      }
+
+      // Update local registration state immediately
+      setLocalIsRegistered(false)
+      setUserRegistrationId(null)
+
+      // Update UI optimistically
+      if (onParticipantsUpdate && currentUserId) {
+        onParticipantsUpdate(event._id, currentUserId, false)
+      }
+
+      alert(response.message)
+
+      // Refresh the page data and reset local state after refresh
+      if (onEventUpdate) {
+        onEventUpdate()
+        // Reset local state after a short delay to let the parent update
+        setTimeout(() => {
+          setLocalIsRegistered(null)
+        }, 500)
+      }
+    } catch (error: unknown) {
+      if (error && typeof error === 'object' && 'message' in error) {
+        setRegistrationError((error as { message: string }).message)
+        alert((error as { message: string }).message)
+      } else {
+        setRegistrationError('Failed to cancel registration')
+        alert('Failed to cancel registration. Please try again.')
+      }
+    } finally {
+      setIsCancelling(false)
+    }
+  }
+
+  // Helper to refresh comments and recompute average rating
+  const refreshCommentsAndAvg = async () => {
+    try {
+      const data = await getEventComments(event._id)
+      setComments(data || [])
+      const nums = (data || []).map((c: any) => Number(c.rating) || 0).filter((n: number) => n > 0)
+      const avg = nums.length > 0 ? nums.reduce((a: number,b:number)=>a+b,0)/nums.length : null
+      setAvgRating(avg)
+      if (currentUserId) {
+        const already = (data || []).some((c: any) => c.rating && ((c.userId && String(c.userId) === String(currentUserId)) || (c.user && (c.user._id ? String(c.user._id) === String(currentUserId) : false))))
+        setHasUserRated(Boolean(already))
+      } else {
+        setHasUserRated(false)
+      }
+    } catch (err) {
+      console.error('Failed to refresh comments', err)
+    }
+  }
+
+  const handleSubmitRatingOnly = async () => {
+    if (!currentUserId) { alert('Please log in to submit a rating'); return }
+    if (reviewRating === undefined) { alert('Please select a rating'); return }
+    setSubmittingRating(true)
+    try {
+      // Send rating to server; server will update existing rating if present
+      await postEventComment(event._id, { rating: reviewRating })
+      await refreshCommentsAndAvg()
+      setReviewRating(undefined)
+      // mark that user has rated (prevent further ratings)
+      setHasUserRated(true)
+      if (onEventUpdate) onEventUpdate()
+    } catch (err) {
+      console.error('Failed to submit rating', err)
+      // If backend rejects because user already rated, surface that specifically
+      const anyErr = err as any
+      const msg = anyErr && anyErr.response && anyErr.response.data && anyErr.response.data.message ? anyErr.response.data.message : (err instanceof Error ? err.message : String(err))
+      if (typeof msg === 'string' && msg.toLowerCase().includes('already')) {
+        alert('You have already submitted a rating for this event.')
+        setHasUserRated(true)
+      } else {
+        alert('Failed to submit rating. Please try again.')
+      }
+    } finally {
+      setSubmittingRating(false)
+    }
+  }
+
+  const handleSubmitCommentOnly = async () => {
+    if (!currentUserId) { alert('Please log in to submit a comment'); return }
+    if (reviewText.trim() === '') { alert('Please write a comment'); return }
+    setSubmittingComment(true)
+    try {
+      await postEventComment(event._id, { text: reviewText.trim() })
+      await refreshCommentsAndAvg()
+      setReviewText('')
+      if (onEventUpdate) onEventUpdate()
+    } catch (err) {
+      console.error('Failed to submit comment', err)
+      alert('Failed to submit comment. Please try again.')
+    } finally {
+      setSubmittingComment(false)
     }
   }
 
@@ -259,6 +613,63 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate }
     }
   }
 
+  const handleSendCertificates = async () => {
+    if (!confirm(`Send certificates to all participants of "${event.eventName}"?`)) return
+    
+    setIsSendingCertificates(true)
+    setCertificateMessage(null)
+    
+    try {
+      const response = await sendWorkshopCertificates(event._id) as { successCount: number; failureCount: number; totalParticipants: number }
+      const { successCount, failureCount, totalParticipants } = response
+      
+      if (failureCount === 0) {
+        setCertificateMessage(`✅ Successfully sent ${successCount} certificate(s)!`)
+      } else {
+        setCertificateMessage(`⚠️ Sent ${successCount}/${totalParticipants} certificates. ${failureCount} failed.`)
+      }
+      
+      // Trigger refresh to hide the button
+      if (onEventUpdate) onEventUpdate()
+      
+      // Clear message after 5 seconds
+      setTimeout(() => setCertificateMessage(null), 5000)
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : String(error)
+      setCertificateMessage(`❌ Failed to send certificates: ${msg}`)
+      setTimeout(() => setCertificateMessage(null), 5000)
+    } finally {
+      setIsSendingCertificates(false)
+    }
+  }
+
+  const handleToggleParticipantsList = async () => {
+    if (!showParticipantsList) {
+      // Load participants when opening
+      if (event.eventType === 'workshop' && 'participants' in event && event.participants) {
+        setLoadingParticipants(true)
+        try {
+          const participantDetails = await Promise.all(
+            event.participants.map(async (participantId) => {
+              try {
+                return await getUserById(participantId)
+              } catch (error) {
+                console.error(`Failed to fetch participant ${participantId}:`, error)
+                return null
+              }
+            })
+          )
+          setWorkshopParticipants(participantDetails.filter((p): p is User => p !== null))
+        } catch (error) {
+          console.error('Error loading participants:', error)
+        } finally {
+          setLoadingParticipants(false)
+        }
+      }
+    }
+    setShowParticipantsList(!showParticipantsList)
+  }
+
   const handleDeleteEvent = async () => {
     if (!confirm(`Are you sure you want to delete the event "${event.eventName}"? This action cannot be undone.`)) return
     try {
@@ -311,6 +722,22 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate }
     setShowEditWorkshopModal(true)
   }
 
+  // Archive button logic
+  const isPastEvent = new Date(event.startTime) <= new Date();
+  const isArchived = Boolean(event.archived);
+  const showArchiveButton = isEventsOffice && isPastEvent && !isArchived;
+
+  const handleArchiveEvent = async () => {
+    if (!window.confirm('Are you sure you want to archive this event?')) return;
+    try {
+      await import('../../api/events').then(api => api.archiveEvent(event._id));
+      if (onEventUpdate) onEventUpdate();
+      alert('Event archived successfully.');
+    } catch (err) {
+      alert('Failed to archive event.');
+    }
+  };
+
   return (
     <div className="bg-[#1a1629] bg-opacity-95 rounded-xl shadow-xl p-6 border border-[#271E37] mb-4 transform hover:scale-[1.02] transition-all duration-300 hover:shadow-2xl hover:shadow-purple-900/20">
       <div className="flex justify-between items-start mb-4">
@@ -349,14 +776,157 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate }
             )}
           </div>
         </div>
-        {!isUpcoming && (
-          <span className="px-3 py-1 text-xs font-medium bg-gray-700/50 text-gray-300 rounded-full border border-gray-600">
-            Past Event
-          </span>
-        )}
+        <div className="flex items-center gap-2">
+          {isUpcoming && canRegister && (
+            <button
+              onClick={handleToggleFavorite}
+              disabled={isTogglingFavorite}
+              className={`p-2 rounded-full transition-colors duration-200 ${
+                isTogglingFavorite
+                  ? 'text-gray-500 cursor-not-allowed'
+                  : isFavorited
+                  ? 'text-red-500 hover:bg-red-500/10'
+                  : 'text-gray-400 hover:text-red-500 hover:bg-red-500/10'
+              }`}
+              title={isFavorited ? 'Remove from Favorites' : 'Add to Favorites'}
+            >
+              <svg className="w-6 h-6" fill={isFavorited ? 'currentColor' : 'none'} stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4.318 6.318a4.5 4.5 0 016.364 0L12 7.66l1.318-1.342a4.5 4.5 0 116.364 6.364L12 20.682l-7.682-7.682a4.5 4.5 0 010-6.364z" />
+              </svg>
+            </button>
+          )}
+          {!isUpcoming && (
+            <span className="px-3 py-1 text-xs font-medium bg-gray-700/50 text-gray-300 rounded-full border border-gray-600">
+              Past Event
+            </span>
+          )}
+          {showArchiveButton && (
+            <button
+              onClick={handleArchiveEvent}
+              className="px-3 py-1 text-xs font-medium rounded bg-red-600 text-white ml-2 hover:bg-red-700 transition-colors"
+              title="Archive Event"
+            >
+              Archive
+            </button>
+          )}
+        </div>
       </div>
 
       <p className="text-gray-300 mb-4">{event.description}</p>
+
+      {/* Reviews / Ratings */}
+      <div className="mt-4 mb-4 border-t border-[#271E37] pt-4">
+        <div className="flex items-center justify-between mb-3">
+            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-1 text-yellow-400">
+              {avgRating ? (
+                <>
+                  {renderStars(avgRating, 'w-4 h-4')}
+                </>
+              ) : (
+                <span className="text-gray-400">No ratings yet</span>
+              )}
+            </div>
+            <div className="text-sm text-gray-400">{comments.length} comment{comments.length !== 1 ? 's' : ''}</div>
+          </div>
+          {/* Rating is submitted via the comment form; users open "Add Comment & Rate" to rate or comment */}
+
+          {allowedToComment && currentUserId && (
+            <div className="flex items-center gap-2">
+                <button
+                  onClick={() => {
+                    const next = !showRatingForm
+                    if (next) {
+                      // prefill the rating select with user's existing rating if present
+                      const userEntry = comments.find((c: any) => c.rating && ((c.userId && String(c.userId) === String(currentUserId)) || (c.user && (c.user._id ? String(c.user._id) === String(currentUserId) : false))))
+                      if (userEntry) setReviewRating(Number(userEntry.rating))
+                    } else {
+                      setReviewRating(undefined)
+                    }
+                    setShowRatingForm(next)
+                  }}
+                  className={`px-3 py-1 bg-[#a78bfa] text-white rounded-lg text-sm ${showRatingForm ? 'bg-opacity-90' : ''}`}
+                  title={showRatingForm ? 'Cancel' : (hasUserRated ? 'Change your rating' : 'Rate this event')}
+                >
+                  {showRatingForm ? 'Cancel' : (hasUserRated ? 'Change Rating' : 'Rate')}
+                </button>
+                {hasUserRated && (
+                  <div className="text-sm text-gray-300">(You have rated this event)</div>
+                )}
+              <button onClick={() => setShowReviewForm(s => !s)} className="px-3 py-1 bg-[#271E37] text-[#a78bfa] rounded-lg border border-[#a78bfa] text-sm">
+                {showReviewForm ? 'Cancel' : 'Comment'}
+              </button>
+            </div>
+          )}
+        </div>
+
+        {showRatingForm && allowedToComment && (
+          <div className="mb-4">
+            <div className="flex items-center gap-2 mb-2">
+              <label className="text-gray-300 text-sm">Rate</label>
+              <select value={reviewRating ?? ''} onChange={e => setReviewRating(e.target.value ? Number(e.target.value) : undefined)} className="px-2 py-1 bg-[#1a1629] border border-[#271E37] rounded text-gray-200">
+                <option value="">Select</option>
+                <option value="1">1</option>
+                <option value="2">2</option>
+                <option value="3">3</option>
+                <option value="4">4</option>
+                <option value="5">5</option>
+              </select>
+              <button type="button" disabled={submittingRating || reviewRating === undefined} onClick={handleSubmitRatingOnly} className="px-4 py-2 bg-[#a78bfa] text-white rounded disabled:opacity-60">
+                {submittingRating ? 'Submitting...' : 'Submit Rating'}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {showReviewForm && allowedToComment && (
+          <div className="mb-4">
+            <textarea value={reviewText} onChange={e => setReviewText(e.target.value)} placeholder="Write a short comment" className="w-full mb-3 px-3 py-2 rounded bg-[#17121f] border border-[#271E37] text-gray-200" />
+
+            <div className="flex items-center gap-2">
+              <button type="button" disabled={submittingComment || reviewText.trim() === ''} onClick={handleSubmitCommentOnly} className="px-4 py-2 bg-[#22c55e] text-white rounded disabled:opacity-60">
+                {submittingComment ? 'Submitting...' : 'Submit Comment'}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* List of comments */}
+        {comments.length > 0 && (
+          <div className="space-y-3">
+            {comments.map(c => (
+              <div key={c._id} className="bg-[#17121f] p-3 rounded border border-[#271E37]">
+                <div className="flex items-center justify-between">
+                  <div className="text-gray-200 font-medium">{c.user?.firstName || c.user?.name || c.user?.email || 'User'}</div>
+                  <div className="flex items-center gap-3">
+                    <div className="text-sm text-yellow-400">{c.rating ? renderStars(c.rating, 'w-4 h-4') : null}</div>
+                    {isAdmin && (
+                      <button onClick={async () => {
+                        if (!confirm('Remove comment text? This will preserve the numeric rating.')) return
+                        try {
+                          await deleteEventComment(event._id, c._id)
+                          const data = await getEventComments(event._id)
+                          setComments(data || [])
+                          const nums = data.map((cc: any) => Number(cc.rating) || 0).filter((n: number) => n > 0)
+                          const avg = nums.length > 0 ? nums.reduce((a: number,b:number)=>a+b,0)/nums.length : null
+                          setAvgRating(avg)
+                          if (onEventUpdate) onEventUpdate()
+                        } catch (err) {
+                          console.error('Failed to delete comment', err)
+                          alert('Failed to remove comment text. Please try again.')
+                        }
+                      }} className="text-xs text-red-400 hover:text-red-300 px-2 py-1 rounded">
+                        Delete
+                      </button>
+                    )}
+                  </div>
+                </div>
+                {c.text && <div className="text-gray-300 mt-2">{c.text}</div>}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6 mt-4">
         <div className="bg-[#271E37]/50 p-3 rounded-lg">
@@ -422,6 +992,70 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate }
                   </div>
                 ))}
               </div>
+            </div>
+          )}
+          
+          {/* Participants List - Only for Professor who owns the workshop */}
+          {isOwner && currentUserType === 'professor' && 'participants' in event && (
+            <div className="bg-[#271E37]/30 p-4 rounded-lg mt-4">
+              <div className="flex items-center justify-between mb-3">
+                <div>
+                  <p className="text-gray-400 text-xs uppercase tracking-wider mb-1">Workshop Participants</p>
+                  <p className="text-gray-200 text-sm">
+                    {event.participants?.length || 0} / {event.capacity} spots filled
+                    {event.capacity - (event.participants?.length || 0) > 0 && (
+                      <span className="text-green-400 ml-2">
+                        ({event.capacity - (event.participants?.length || 0)} spots remaining)
+                      </span>
+                    )}
+                  </p>
+                </div>
+                <button
+                  onClick={handleToggleParticipantsList}
+                  className="text-[#a78bfa] hover:text-[#8b5cf6] transition-colors text-sm font-medium flex items-center gap-1"
+                >
+                  {showParticipantsList ? 'Hide' : 'View'} List
+                  <svg 
+                    className={`w-4 h-4 transition-transform ${showParticipantsList ? 'rotate-180' : ''}`}
+                    fill="none" 
+                    stroke="currentColor" 
+                    viewBox="0 0 24 24"
+                  >
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                  </svg>
+                </button>
+              </div>
+              
+              {showParticipantsList && (
+                <div className="mt-3 border-t border-[#271E37] pt-3">
+                  {loadingParticipants ? (
+                    <div className="text-center text-gray-400 py-4">
+                      <div className="inline-block animate-spin rounded-full h-6 w-6 border-b-2 border-[#a78bfa]"></div>
+                      <p className="mt-2 text-sm">Loading participants...</p>
+                    </div>
+                  ) : workshopParticipants.length > 0 ? (
+                    <div className="space-y-2 max-h-60 overflow-y-auto">
+                      {workshopParticipants.map((participant, index) => (
+                        <div key={participant._id} className="flex items-center gap-3 text-gray-200 bg-[#1a1425] p-2 rounded">
+                          <span className="text-gray-400 text-xs w-6">{index + 1}.</span>
+                          <svg className="w-4 h-4 text-[#a78bfa] flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                          </svg>
+                          <div className="flex-1">
+                            <p className="font-medium">{getDisplayName(participant)}</p>
+                            <p className="text-xs text-gray-400">{participant.email}</p>
+                            {participant.role && (
+                              <span className="text-xs text-[#a78bfa] capitalize">{participant.role}</span>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-gray-400 text-sm text-center py-4">No participants registered yet</p>
+                  )}
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -556,12 +1190,17 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate }
                   Registered Successfully
                 </div>
                       ) : isRegistered ? (
-                        <div className="px-4 py-2 bg-green-600 text-white rounded-lg flex items-center gap-2">
+                        <button
+                          onClick={handleUnregister}
+                          disabled={isCancelling}
+                          className="px-4 py-2 bg-green-600 hover:bg-red-600 text-white rounded-lg flex items-center gap-2 transition-colors duration-200 cursor-pointer"
+                          title="Click to unregister (if event is 14+ days away)"
+                        >
                           <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                           </svg>
-                          Registered
-                        </div>
+                          {isCancelling ? 'Cancelling...' : 'Registered (Click to Cancel)'}
+                        </button>
               ) : isProfessorParticipant ? (
                 <div className="px-4 py-2 bg-blue-600 text-white rounded-lg flex items-center gap-2">
                   <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor">
@@ -609,6 +1248,21 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate }
                   </svg>
                 </button>
               )}
+              
+              {/* Archive button for Events Office, past events, not archived */}
+              {showArchiveButton && (
+                <button
+                  onClick={handleArchiveEvent}
+                  className="text-red-400 hover:text-red-300 hover:bg-red-900 hover:bg-opacity-30 transition-colors p-1 rounded-lg border border-red-800 border-opacity-30"
+                  title="Archive Event"
+                >
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 12H4" />
+                  </svg>
+                  Archive
+                </button>
+              )}
+              
               
               {/* Edit button for Bazaars - only for events_office */}
               {isEventsOffice && event.eventType === 'bazaar' && (
@@ -747,6 +1401,35 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate }
           </button>
         </div>
       )}
+
+      {/* Send Certificates Button - Only for Events Office on finished workshops that haven't had certificates sent */}
+      {isEventsOffice && 
+       event.eventType === 'workshop' && 
+       new Date(event.endTime) < new Date() && 
+       !('certificatesSent' in event && event.certificatesSent) &&
+       'participants' in event && Array.isArray(event.participants) && event.participants.length > 0 && (
+        <div className="mt-3">
+          {certificateMessage && (
+            <div className={`mb-2 p-2 rounded text-sm ${
+              certificateMessage.includes('✅') ? 'bg-green-900/30 text-green-300' :
+              certificateMessage.includes('⚠️') ? 'bg-yellow-900/30 text-yellow-300' :
+              'bg-red-900/30 text-red-300'
+            }`}>
+              {certificateMessage}
+            </div>
+          )}
+          <div className="flex justify-end">
+            <button 
+              onClick={handleSendCertificates}
+              disabled={isSendingCertificates}
+              className="text-green-400 hover:text-green-300 transition-colors px-3 py-1 bg-[#271E37] rounded border border-green-400 text-xs disabled:opacity-50 disabled:cursor-not-allowed" 
+              title="Send certificates to all participants"
+            >
+              {isSendingCertificates ? 'Sending...' : '📜 Send Certificates'}
+            </button>
+          </div>
+        </div>
+      )}
       
       {/* Trip Edit Modal */}
       {event.eventType === 'trip' && (
@@ -769,6 +1452,22 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate }
             setShowEditWorkshopModal(false)
             if (onEventUpdate) onEventUpdate()
           }}
+        />
+      )}
+
+      {/* Payment Modal for Workshops and Trips with price > 0 */}
+      {showPaymentModal && paymentRegistrationData && (event.eventType === 'trip' || event.eventType === 'workshop') && 'price' in event && (
+        <PaymentModal
+          isOpen={showPaymentModal}
+          onClose={() => {
+            setShowPaymentModal(false)
+            setPaymentRegistrationData(null)
+          }}
+          eventId={event._id}
+          eventName={event.eventName}
+          amount={event.price || 0}
+          registrationData={paymentRegistrationData}
+          onPaymentSuccess={handlePaymentSuccess}
         />
       )}
     </div>
@@ -799,6 +1498,7 @@ function EditWorkshopModal({ isOpen, workshop, onClose }: EditWorkshopModalProps
     fundingSource: workshopData.fundingSource || '',
     extraResources: workshopData.extraResources || '',
     capacity: workshopData.capacity?.toString() || '',
+    price: workshopData.price?.toString() || '0', // Optional price field
     professorParticipants: workshopData.professorParticipants || []
   })
   const [saving, setSaving] = useState(false)
@@ -853,6 +1553,7 @@ function EditWorkshopModal({ isOpen, workshop, onClose }: EditWorkshopModalProps
       fundingSource: workshopData.fundingSource || '',
       extraResources: workshopData.extraResources || '',
       capacity: workshopData.capacity?.toString() || '',
+      price: workshopData.price?.toString() || '0',
       professorParticipants: workshopData.professorParticipants || []
     })
   }, [isOpen, workshop, workshopData])
@@ -883,6 +1584,7 @@ function EditWorkshopModal({ isOpen, workshop, onClose }: EditWorkshopModalProps
         fundingSource: formData.fundingSource,
         extraResources: formData.extraResources,
         capacity: Number(formData.capacity),
+        price: formData.price ? Number(formData.price) : 0, // Include price in update
         professorParticipants: formData.professorParticipants.map((p: string | { _id: string }) => 
           typeof p === 'string' ? p : p._id
         )
@@ -1107,17 +1809,35 @@ function EditWorkshopModal({ isOpen, workshop, onClose }: EditWorkshopModalProps
               />
             </div>
 
-            <div>
-              <label className="block text-gray-300 mb-2">Capacity *</label>
-              <input
-                type="number"
-                name="capacity"
-                value={formData.capacity}
-                onChange={handleChange}
-                required
-                min="1"
-                className="w-full px-4 py-2 rounded-lg bg-[#271E37] border border-[#3b2a5e] text-white focus:outline-none focus:ring-2 focus:ring-[#a78bfa]"
-              />
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="block text-gray-300 mb-2">Capacity *</label>
+                <input
+                  type="number"
+                  name="capacity"
+                  value={formData.capacity}
+                  onChange={handleChange}
+                  required
+                  min="1"
+                  className="w-full px-4 py-2 rounded-lg bg-[#271E37] border border-[#3b2a5e] text-white focus:outline-none focus:ring-2 focus:ring-[#a78bfa]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-gray-300 mb-2">Price (USD)</label>
+                <input
+                  type="number"
+                  name="price"
+                  value={formData.price}
+                  onChange={handleChange}
+                  min="0"
+                  max="999999.99"
+                  step="0.01"
+                  className="w-full px-4 py-2 rounded-lg bg-[#271E37] border border-[#3b2a5e] text-white focus:outline-none focus:ring-2 focus:ring-[#a78bfa]"
+                  placeholder="0.00 (free)"
+                />
+                <p className="text-xs text-gray-400 mt-1">Max: $999,999.99</p>
+              </div>
             </div>
           </div>
 

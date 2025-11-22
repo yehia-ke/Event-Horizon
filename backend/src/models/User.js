@@ -6,8 +6,10 @@ const userSchema = new mongoose.Schema(
   {
     role: { type: String, enum: ['student', 'staff', 'professor', 'ta', 'admin', 'events_office', 'vendor'], required: true },
     email: { type: String, required: true, unique: true, lowercase: true },
-      emailVerified: { type: Boolean, default: false },
-    passwordHash: { type: String, required: true }
+    emailVerified: { type: Boolean, default: false },
+    passwordHash: { type: String, required: true },
+    emailVerificationToken: { type: String },
+    emailVerificationTokenExpires: { type: Date }
   },
   { 
     timestamps: true,
@@ -27,7 +29,9 @@ export const Student = User.discriminator('student', new mongoose.Schema({
   firstName: { type: String, required: true },
   lastName: { type: String, required: true },
   gucId: { type: String, required: true, index: true },
-  registeredEvents: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Event' }]
+  registeredEvents: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Event' }],
+  favorites: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Event' }],
+  wallet: { type: Number, default: 0, min: 0 }
 }, { toJSON: { virtuals: true } }).add({
   status: { type: String, enum: ['active', 'blocked'], default: 'active' }
 }));
@@ -38,7 +42,9 @@ export const Staff = User.discriminator('staff', new mongoose.Schema({
   firstName: { type: String, required: true },
   lastName: { type: String, required: true },
   gucId: { type: String, required: true, index: true },
-  registeredEvents: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Event' }]
+  registeredEvents: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Event' }],
+  favorites: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Event' }],
+  wallet: { type: Number, default: 0, min: 0 }
 }, { toJSON: { virtuals: true } }).add({
   status: { type: String, enum: ['active', 'blocked'], default: 'active' }
 }));
@@ -49,7 +55,9 @@ export const Professor = User.discriminator('professor', new mongoose.Schema({
   gucId: { type: String, required: true, index: true },
   registeredEvents: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Event' }],
   participatingWorkshops: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Event' }],
-  participatingConferences: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Event' }]
+  participatingConferences: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Event' }],
+  favorites: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Event' }],
+  wallet: { type: Number, default: 0, min: 0 }
 }, { toJSON: { virtuals: true } }).add({
   status: { type: String, enum: ['active', 'blocked'], default: 'active' }
 }));
@@ -58,7 +66,9 @@ export const TA = User.discriminator('ta', new mongoose.Schema({
   firstName: { type: String, required: true },
   lastName: { type: String, required: true },
   gucId: { type: String, required: true, index: true },
-  registeredEvents: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Event' }]
+  registeredEvents: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Event' }],
+  favorites: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Event' }],
+  wallet: { type: Number, default: 0, min: 0 }
 }, { toJSON: { virtuals: true } }).add({
   status: { type: String, enum: ['active', 'blocked'], default: 'active' }
 }));
@@ -78,7 +88,9 @@ export const Vendor = User.discriminator('vendor', new mongoose.Schema({
   firstName: { type: String, required: true },
   lastName: { type: String, required: true },
   contactPhone: { type: String },
-  businessDescription: { type: String }
+  businessDescription: { type: String },
+  taxCard: { type: String }, // File path to uploaded tax card
+  logo: { type: String } // File path to uploaded company logo
 }, { toJSON: { virtuals: true } }).add({
   status: { type: String, enum: ['active', 'blocked'], default: 'active' }
 }));

@@ -1,6 +1,7 @@
 import { EventRegistration } from '../models/EventRegistration.js';
 import { Event } from '../models/Event.js';
 import { User } from '../models/User.js';
+import { Payment } from '../models/Payment.js';
 import mongoose from 'mongoose';
 
 /* ----------------------------- USER FUNCTIONS ----------------------------- */
@@ -31,6 +32,20 @@ export async function registerForEvent(req, res) {
     if (!event) {
       await session.abortTransaction();
       return res.status(404).json({ message: 'Event not found' });
+    }
+
+    // CHECK IF EVENT REQUIRES PAYMENT (workshops and trips with price > 0)
+    const requiresPayment = (event.eventType === 'trip' || event.eventType === 'workshop') && 
+                           event.price !== undefined && 
+                           event.price > 0;
+    
+    if (requiresPayment) {
+      await session.abortTransaction();
+      return res.status(400).json({ 
+        message: `This ${event.eventType} requires payment. Please use the payment endpoint to register.`,
+        requiresPayment: true,
+        price: event.price
+      });
     }
 
     // Check if event has capacity and is full
@@ -88,8 +103,31 @@ export async function registerForEvent(req, res) {
 // View logged-in user's registrations
 export async function getMyEventRegistrations(req, res) {
   try {
-    const registrations = await EventRegistration.find({ user: req.user.id });
-    res.json(registrations);
+    const registrations = await EventRegistration.find({ user: req.user.id }).lean();
+    
+    // Enrich registrations with event date information
+    const enrichedRegistrations = await Promise.all(
+      registrations.map(async (registration) => {
+        // Find the event to get its date
+        const event = await Event.findOne({
+          eventName: registration.eventName,
+          eventType: registration.eventType
+        }).select('date departureDate startTime').lean();
+        
+        // Determine the event date (use date, departureDate, or startTime)
+        let eventDate = null;
+        if (event) {
+          eventDate = event.date || event.departureDate || event.startTime || null;
+        }
+        
+        return {
+          ...registration,
+          eventDate
+        };
+      })
+    );
+    
+    res.json(enrichedRegistrations);
   } catch (error) {
     res.status(500).json({ message: 'Server error', error: error.message });
   }
@@ -105,6 +143,132 @@ export async function getMyRegisteredEvents(req, res) {
     res.json(user.registeredEvents || []);
   } catch (error) {
     res.status(500).json({ message: 'Server error', error: error.message });
+  }
+}
+
+// Cancel registration and refund if applicable
+export async function cancelRegistration(req, res) {
+  const session = await mongoose.startSession();
+  session.startTransaction();
+
+  try {
+    const { registrationId } = req.params;
+    const userId = req.user.id;
+
+    // Find the registration
+    const registration = await EventRegistration.findById(registrationId).session(session);
+    if (!registration) {
+      await session.abortTransaction();
+      return res.status(404).json({ message: 'Registration not found' });
+    }
+
+    // Verify the registration belongs to the current user
+    if (registration.user.toString() !== userId.toString()) {
+      await session.abortTransaction();
+      return res.status(403).json({ message: 'Not authorized to cancel this registration' });
+    }
+
+    // Find the event
+    const event = await Event.findOne({ 
+      eventName: registration.eventName, 
+      eventType: registration.eventType 
+    }).session(session);
+
+    if (!event) {
+      await session.abortTransaction();
+      return res.status(404).json({ message: 'Event not found' });
+    }
+
+    // Get the event start time
+    const eventDate = event.startTime;
+
+    if (!eventDate) {
+      await session.abortTransaction();
+      return res.status(400).json({ message: 'Event date not available for cancellation check' });
+    }
+
+    // Check if there are at least 2 weeks (14 days) until the event
+    const now = new Date();
+    const eventDateTime = new Date(eventDate);
+    const timeDiff = eventDateTime - now;
+    const daysDiff = timeDiff / (1000 * 60 * 60 * 24);
+
+    if (daysDiff < 14) {
+      await session.abortTransaction();
+      return res.status(400).json({ 
+        message: 'Cancellation not allowed. You can only cancel registrations at least 2 weeks before the event.',
+        daysUntilEvent: Math.floor(daysDiff),
+        eventDate: eventDateTime
+      });
+    }
+
+    // Get the user
+    const user = await User.findById(userId).session(session);
+    if (!user) {
+      await session.abortTransaction();
+      return res.status(404).json({ message: 'User not found' });
+    }
+
+    // Handle refund if payment was made
+    let refundAmount = 0;
+    if (registration.paymentRequired && registration.paymentStatus === 'completed' && registration.amount > 0) {
+      refundAmount = registration.amount;
+      
+      // Add refund to user's wallet
+      if (!user.wallet) {
+        user.wallet = 0;
+      }
+      user.wallet += refundAmount;
+      
+      // Update payment status if there's a payment record
+      if (registration.paymentId) {
+        const payment = await Payment.findById(registration.paymentId).session(session);
+        if (payment) {
+          payment.paymentStatus = 'refunded';
+          payment.refundedAt = new Date();
+          await payment.save({ session });
+        }
+      }
+    }
+
+    // Remove user from event participants
+    if (event.participants) {
+      event.participants = event.participants.filter(
+        participantId => participantId.toString() !== userId.toString()
+      );
+      await event.save({ session });
+    }
+
+    // Remove event from user's registeredEvents
+    if (user.registeredEvents) {
+      user.registeredEvents = user.registeredEvents.filter(
+        eventId => eventId.toString() !== event._id.toString()
+      );
+    }
+    
+    // Save user after updating wallet and registeredEvents
+    await user.save({ session });
+
+    // Delete the registration
+    await EventRegistration.findByIdAndDelete(registrationId).session(session);
+
+    await session.commitTransaction();
+
+    res.json({ 
+      success: true,
+      message: refundAmount > 0 
+        ? `Registration cancelled successfully. $${refundAmount.toFixed(2)} has been refunded to your wallet.`
+        : 'Registration cancelled successfully.',
+      refunded: refundAmount > 0,
+      refundAmount,
+      newWalletBalance: user.wallet
+    });
+  } catch (error) {
+    await session.abortTransaction();
+    console.error('Cancel registration error:', error);
+    res.status(500).json({ message: 'Server error', error: error.message });
+  } finally {
+    session.endSession();
   }
 }
 

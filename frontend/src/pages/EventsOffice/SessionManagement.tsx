@@ -156,12 +156,10 @@ export default function SessionManagement() {
         return
       }
       if (editingSession) {
-        // Update existing session
+        // Update existing session (only allowed fields)
         const updateData: UpdateSessionData = {
           startDate: formData.startDate,
-          duration: formData.duration,
-          sessionType: formData.sessionType,
-          maxParticipants: formData.maxParticipants
+          duration: formData.duration
         }
         await updateSession(editingSession._id, updateData)
         alert('Session updated successfully!')

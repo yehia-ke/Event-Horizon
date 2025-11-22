@@ -1,13 +1,32 @@
+// Archive an event (Events Office only)
+export async function archiveEvent(req, res, next) {
+  try {
+    const event = await Event.findByIdAndUpdate(req.params.id, { archived: true }, { new: true });
+    if (!event) return res.status(404).json({ message: 'Event not found' });
+    res.json({ success: true, event });
+  } catch (err) {
+    next(err);
+  }
+}
 import mongoose from 'mongoose';
 import Joi from 'joi';
 import { Event, Workshop, Trip, Bazaar, Booth, Conference } from '../models/Event.js';
 import { User } from '../models/User.js';
+import { sendCommentDeletionWarning, sendCertificateEmail } from '../utils/mailer.js';
+import { createNotificationForEventsOffice } from './NotificationController.js';
 
-// Joi schema for optional query parameters (eventType, ownerId)
+// Joi schema for optional query parameters (eventType, ownerId, q, professorName)
 const getEventsSchema = Joi.object({
   eventType: Joi.string().valid('workshop', 'trip', 'bazaar', 'booth', 'conference').optional(),
   ownerId: Joi.string().hex().length(24).optional(),
-  professorId: Joi.string().hex().length(24).optional()
+  professorId: Joi.string().hex().length(24).optional(),
+  q: Joi.string().trim().optional(),
+  professorName: Joi.string().trim().optional(),
+  location: Joi.string().trim().optional(),
+  startDate: Joi.date().iso().optional(),
+  endDate: Joi.date().iso().optional().min(Joi.ref('startDate')),
+  sortBy: Joi.string().valid('date:asc', 'date:desc').optional(),
+  archived: Joi.boolean().optional()
 });
 
 // Joi schema for event creation
@@ -29,8 +48,9 @@ const createEventSchema = Joi.object({
   extraResources: Joi.when('eventType', { is: Joi.valid('workshop', 'conference'), then: Joi.string().allow('').optional(), otherwise: Joi.forbidden() }),
   capacity: Joi.when('eventType', { is: Joi.valid('workshop', 'trip'), then: Joi.number().required(), otherwise: Joi.forbidden() }),
   
-  // Trip-specific fields
-  price: Joi.when('eventType', { is: 'trip', then: Joi.number().required(), otherwise: Joi.forbidden() }),
+  // Trip and Workshop pricing - optional, can be 0 for free events
+  // Max $999,999.99 (Stripe limit)
+  price: Joi.when('eventType', { is: Joi.valid('trip', 'workshop'), then: Joi.number().min(0).max(999999.99).optional(), otherwise: Joi.forbidden() }),
   
   // Conference-specific fields
   websiteLink: Joi.when('eventType', { is: 'conference', then: Joi.string().uri().required(), otherwise: Joi.forbidden() }),
@@ -115,6 +135,7 @@ export async function createEvent(req, res, next) {
           fundingSource: typeSpecificData.fundingSource,
           extraResources: typeSpecificData.extraResources || '',
           capacity: typeSpecificData.capacity,
+          price: typeSpecificData.price || 0, // Optional price - defaults to 0 (free)
           participants: []
         });
         break;
@@ -170,6 +191,29 @@ export async function createEvent(req, res, next) {
         { _id: { $in: typeSpecificData.professorParticipants }, role: 'professor' },
         { $addToSet: { participatingWorkshops: newEvent._id } }
       );
+      
+      // Create notification for Events Office when professor submits a workshop
+      if (req.user.role === 'professor') {
+        try {
+          // Fetch professor's full details for the notification
+          const professor = await User.findById(req.user.id);
+          const professorName = professor.firstName && professor.lastName 
+            ? `${professor.firstName} ${professor.lastName}` 
+            : professor.email;
+          
+          await createNotificationForEventsOffice(
+            'workshop_submitted',
+            'New Workshop Submission',
+            `Professor ${professorName} has submitted a new workshop: "${eventName}" for review.`,
+            newEvent._id,
+            'Event'
+          );
+          console.log('✅ Notification created for Events Office');
+        } catch (notificationError) {
+          console.error('❌ Failed to create notification:', notificationError);
+          // Don't fail the request if notification creation fails
+        }
+      }
     }
 
     // Populate owner data before sending response
@@ -265,25 +309,243 @@ export async function getAllEvents(req, res, next) {
     if (error) return res.status(400).json({ message: error.message });
 
     // Build query filter from optional params
-    const filter = {};
-    if (value.eventType) filter.eventType = value.eventType;
-    if (value.ownerId) filter.ownerId = value.ownerId;
-    
-    // If professorId is provided, find workshops where professor is owner OR participant
-    if (value.professorId) {
-      // Use $or to find events where professor is either owner or in professorParticipants array
-      filter.$or = [
-        { ownerId: value.professorId },
-        { professorParticipants: value.professorId }
+    const baseFilter = {};
+    if (value.archived !== undefined) {
+      baseFilter.archived = value.archived;
+    }
+    if (value.eventType) baseFilter.eventType = value.eventType;
+    if (value.ownerId) baseFilter.ownerId = value.ownerId;
+    if (value.location) {
+      baseFilter.location = { $regex: new RegExp(value.location.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i') };
+    }
+    // Exclude archived events unless explicitly requested
+    if (!('archived' in req.query)) {
+      // Show events where archived is false or missing
+      baseFilter.$or = [
+        { archived: false },
+        { archived: { $exists: false } }
       ];
-      // Remove ownerId from filter if it was set, as we're using $or now
-      delete filter.ownerId;
+    } else if (req.query.archived === 'true') {
+      baseFilter.archived = true;
+    }
+
+    const andClauses = [];
+
+    // Date range filter
+    if (value.startDate) {
+      andClauses.push({ startTime: { $gte: new Date(value.startDate) } });
+    }
+    if (value.endDate) {
+      // To include events that start on the end date, we look for events that start before the day after
+      const nextDay = new Date(value.endDate);
+      nextDay.setDate(nextDay.getDate() + 1);
+      andClauses.push({ startTime: { $lt: nextDay } });
+    }
+
+    // If professorId is provided, include events where professor is owner OR participant
+    if (value.professorId) {
+      andClauses.push({
+        $or: [
+          { ownerId: value.professorId },
+          { professorParticipants: value.professorId }
+        ]
+      });
+    }
+
+    // If q/professorName are provided, resolve matching professor ids by name
+    let professorIdsByName = [];
+    const nameQuery = (value.professorName || value.q || '').trim();
+    if (nameQuery) {
+      const regex = new RegExp(nameQuery.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+      const matchingProfs = await User.find({
+        role: 'professor',
+        $or: [
+          { firstName: { $regex: regex } },
+          { lastName: { $regex: regex } },
+          // Allow matching "first last" in a naive way by checking either name contains the query
+        ]
+      }).select('_id').lean();
+      professorIdsByName = matchingProfs.map(p => p._id);
+    }
+
+    // If q is provided, search by eventName OR description OR professor involvement matched by name
+    if (value.q) {
+      const searchRegex = new RegExp(value.q.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+      const searchConditions = [
+        { eventName: { $regex: searchRegex } },
+        { description: { $regex: searchRegex } }
+      ];
+      
+      // Also search by professor if we found matching professors
+      if (professorIdsByName.length > 0) {
+        searchConditions.push(
+          { ownerId: { $in: professorIdsByName } },
+          { professorParticipants: { $in: professorIdsByName } }
+        );
+      }
+      
+      andClauses.push({ $or: searchConditions });
+    }
+
+    // If professorName specifically provided (stronger filter), require professor involvement
+    if (value.professorName && professorIdsByName.length > 0) {
+      andClauses.push({
+        $or: [
+          { ownerId: { $in: professorIdsByName } },
+          { professorParticipants: { $in: professorIdsByName } }
+        ]
+      });
+    } else if (value.professorName && professorIdsByName.length === 0) {
+      // If professorName was provided but no matches found, return empty result early
+      return res.json({ events: [] });
+    }
+
+    const filter = andClauses.length > 0 ? { ...baseFilter, $and: andClauses } : baseFilter;
+
+    // Determine sort order
+    let sortOrder = {};
+    if (value.sortBy) {
+      const [field, direction] = value.sortBy.split(':');
+      if (field === 'date') {
+        sortOrder = { startTime: direction === 'desc' ? -1 : 1 };
+      }
+    } else {
+      // Default sort: upcoming events first, then by start date
+      sortOrder = { startTime: 1 };
     }
 
     // Populate owner data (User) for each event
-    const events = await Event.find(filter).populate('ownerId').lean();
+    const events = await Event.find(filter).sort(sortOrder).populate('ownerId').lean();
 
     res.json({ events });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// --- Comments & Ratings API ---
+export async function getEventComments(req, res, next) {
+  try {
+    const { eventId } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(eventId)) return res.status(400).json({ message: 'Invalid event ID' });
+    // Ensure we populate user info and include _id so frontend can determine ownership
+    const event = await Event.findById(eventId).populate('comments.userId', '_id firstName lastName name email').lean();
+    if (!event) return res.status(404).json({ message: 'Event not found' });
+    const comments = (event.comments || []).map(c => ({
+      _id: c._id,
+      user: c.userId,
+      // include explicit userId (string/ObjectId) to make ownership checks straightforward on the client
+      userId: c.userId && (c.userId._id ? c.userId._id : c.userId),
+      rating: c.rating,
+      text: c.text,
+      createdAt: c.createdAt,
+      updatedAt: c.updatedAt
+    }));
+    res.json({ comments });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function addCommentToEvent(req, res, next) {
+  try {
+    // Ensure userId is a string for reliable comparisons with ObjectId.toString()
+    const userId = String(req.user?.id);
+    const { eventId } = req.params;
+    const { rating, text } = req.body;
+
+    if (!mongoose.Types.ObjectId.isValid(eventId)) return res.status(400).json({ message: 'Invalid event ID' });
+    if (rating !== undefined && (typeof rating !== 'number' || rating < 1 || rating > 5)) {
+      return res.status(400).json({ message: 'Rating must be a number between 1 and 5' });
+    }
+
+    const event = await Event.findById(eventId);
+    if (!event) return res.status(404).json({ message: 'Event not found' });
+    // Only allow commenting if user is the event owner, a registered participant, a participating professor,
+    // or an admin/events office. We intentionally do NOT allow arbitrary public comments on published events.
+    const isOwner = event.ownerId && event.ownerId.toString() === userId;
+    const isParticipant = Array.isArray(event.participants) && event.participants.some(p => p.toString() === userId);
+    const isProfessorParticipant = Array.isArray(event.professorParticipants) && event.professorParticipants.some(p => p.toString() === userId);
+    const isAdminOrEventsOffice = req.user && (req.user.role === 'admin' || req.user.role === 'events_office' || req.user.role === 'eventsoffice');
+
+    if (!isOwner && !isParticipant && !isProfessorParticipant && !isAdminOrEventsOffice) {
+      return res.status(403).json({ message: 'You are not allowed to comment on this event' });
+    }
+
+    // If a rating is being submitted, ensure this user hasn't already submitted a rating for this event.
+    // We still allow multiple textual comments per user, but only one numeric rating.
+    if (rating !== undefined && rating !== null) {
+      // Check if the user already has a rating entry
+      const existingIndex = (event.comments || []).findIndex(c => c.userId && String(c.userId) === String(userId) && c.rating !== undefined && c.rating !== null);
+      if (existingIndex !== -1) {
+        // Update the existing rating entry
+        event.comments[existingIndex].rating = rating
+        event.comments[existingIndex].updatedAt = new Date()
+        // If text is provided alongside the rating change, append a separate textual comment so we keep history
+        if (text && text.trim() !== '') {
+          event.comments.push({ userId, rating: undefined, text, createdAt: new Date() })
+        }
+      } else {
+        // No existing rating by this user; append new entry with rating (and optional text)
+        event.comments = event.comments || [];
+        event.comments.push({ userId, rating, text, createdAt: new Date() });
+      }
+    } else {
+      // No numeric rating provided — append textual comment only
+      event.comments = event.comments || [];
+      event.comments.push({ userId, rating: undefined, text, createdAt: new Date() });
+    }
+
+    await event.save();
+
+    // Return the updated comments (populate user info)
+    const populated = await Event.findById(eventId).populate('comments.userId', 'firstName lastName name email').lean();
+    res.json({ comments: populated.comments || [] });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function deleteEventComment(req, res, next) {
+  try {
+    // Ensure userId is a string for reliable comparisons with ObjectId.toString()
+    const userId = String(req.user?.id);
+    const { eventId, commentId } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(eventId) || !mongoose.Types.ObjectId.isValid(commentId)) return res.status(400).json({ message: 'Invalid id' });
+    const event = await Event.findById(eventId);
+    if (!event) return res.status(404).json({ message: 'Event not found' });
+
+    const comment = (event.comments || []).find(c => c._id && c._id.toString() === commentId);
+    if (!comment) return res.status(404).json({ message: 'Comment not found' });
+    // Only admins are allowed to delete comments
+    const isAdmin = req.user && req.user.role === 'admin';
+    if (!isAdmin) return res.status(403).json({ message: 'Not authorized to delete this comment' });
+
+    // Get the user who posted the comment to send them a warning email
+    const commentUser = await User.findById(comment.userId);
+    const deletedCommentText = comment.text || 'No comment text available';
+    
+    // Remove the entire comment from the array
+    event.comments = (event.comments || []).filter(c => !(c._id && c._id.toString() === commentId));
+    await event.save();
+    
+    // Send warning email to the user who posted the comment
+    if (commentUser && commentUser.email) {
+      try {
+        await sendCommentDeletionWarning(
+          commentUser.email, 
+          event.eventName || 'an event', 
+          'inappropriate content',
+          deletedCommentText
+        );
+        console.log(`[deleteEventComment] Warning email sent to ${commentUser.email}`);
+      } catch (emailErr) {
+        console.error('[deleteEventComment] Failed to send warning email:', emailErr);
+        // Don't fail the deletion if email fails
+      }
+    }
+
+    return res.json({ success: true, message: 'Comment deleted successfully' });
   } catch (err) {
     next(err);
   }
@@ -292,21 +554,42 @@ export async function getAllEvents(req, res, next) {
 export async function approveWorkshop(req, res, next) {
   try {
     const { eventId } = req.params;
-    
-    const event = await Event.findById(eventId);
+
+    const event = await Event.findById(eventId).populate('ownerId');
     if (!event) {
       return res.status(404).json({ message: 'Event not found' });
     }
-    
-    if (event.eventType !== 'workshop') {
-      return res.status(400).json({ message: 'Only workshops can be approved' });
-    }
-    
+
+    // Authorization is handled by requireEventsOffice middleware
+    // No need for additional role check here
+
     event.status = 'approved';
     // Clear edit request when workshop is processed
     event.editRequested = false;
     await event.save();
-    
+
+    // Send notification to the professor who created the workshop
+    try {
+      const professor = event.ownerId;
+      const professorName = professor.firstName && professor.lastName 
+        ? `${professor.firstName} ${professor.lastName}` 
+        : professor.email;
+      
+      const { createNotification } = await import('./NotificationController.js');
+      await createNotification(
+        professor._id,
+        'workshop_approved',
+        'Workshop Approved! 🎉',
+        `Your workshop "${event.eventName}" has been approved by the Events Office! It can now be published.`,
+        event._id,
+        'Event'
+      );
+      console.log(`✅ Approval notification sent to professor: ${professorName}`);
+    } catch (notificationError) {
+      console.error('❌ Failed to send approval notification:', notificationError);
+      // Don't fail the request if notification fails
+    }
+
     res.json({ message: 'Workshop approved successfully', event });
   } catch (err) {
     next(err);
@@ -317,7 +600,7 @@ export async function publishWorkshop(req, res, next) {
   try {
     const { eventId } = req.params;
     
-    const event = await Event.findById(eventId);
+    const event = await Event.findById(eventId).populate('ownerId');
     if (!event) {
       return res.status(404).json({ message: 'Event not found' });
     }
@@ -333,6 +616,28 @@ export async function publishWorkshop(req, res, next) {
     event.status = 'published';
     await event.save();
     
+    // Send notification to the professor who created the workshop
+    try {
+      const professor = event.ownerId;
+      const professorName = professor.firstName && professor.lastName 
+        ? `${professor.firstName} ${professor.lastName}` 
+        : professor.email;
+      
+      const { createNotification } = await import('./NotificationController.js');
+      await createNotification(
+        professor._id,
+        'workshop_published',
+        'Workshop Published! 🎊',
+        `Your workshop "${event.eventName}" is now live and open for registrations!`,
+        event._id,
+        'Event'
+      );
+      console.log(`✅ Published notification sent to professor: ${professorName}`);
+    } catch (notificationError) {
+      console.error('❌ Failed to send published notification:', notificationError);
+      // Don't fail the request if notification fails
+    }
+    
     res.json({ message: 'Workshop published successfully', event });
   } catch (err) {
     next(err);
@@ -343,7 +648,7 @@ export async function rejectWorkshop(req, res, next) {
   try {
     const { eventId } = req.params;
     
-    const event = await Event.findById(eventId);
+    const event = await Event.findById(eventId).populate('ownerId');
     if (!event) {
       return res.status(404).json({ message: 'Event not found' });
     }
@@ -360,6 +665,28 @@ export async function rejectWorkshop(req, res, next) {
     // Clear edit request when workshop is processed
     event.editRequested = false;
     await event.save();
+    
+    // Send notification to the professor who created the workshop
+    try {
+      const professor = event.ownerId;
+      const professorName = professor.firstName && professor.lastName 
+        ? `${professor.firstName} ${professor.lastName}` 
+        : professor.email;
+      
+      const { createNotification } = await import('./NotificationController.js');
+      await createNotification(
+        professor._id,
+        'workshop_rejected',
+        'Workshop Rejected',
+        `Your workshop "${event.eventName}" has been rejected by the Events Office. Please review and resubmit if needed.`,
+        event._id,
+        'Event'
+      );
+      console.log(`✅ Rejection notification sent to professor: ${professorName}`);
+    } catch (notificationError) {
+      console.error('❌ Failed to send rejection notification:', notificationError);
+      // Don't fail the request if notification fails
+    }
     
     res.json({ message: 'Workshop rejected successfully', event });
   } catch (err) {
@@ -527,6 +854,7 @@ export const createWorkshopEvent = async (req, res) => {
             extraResources,
             capacity,
             registrationDeadline,
+            price, // Optional price field
             ownerId // should be provided by frontend or from auth
         } = req.body;
 
@@ -545,6 +873,7 @@ export const createWorkshopEvent = async (req, res) => {
             fundingSource,
             extraResources,
             capacity,
+            price: price || 0, // Default to 0 (free) if not provided
             type: 'workshop'
         });
 
@@ -899,6 +1228,103 @@ export async function editTrip(req, res, next) {
 
     const updatedTrip = await Trip.findByIdAndUpdate(req.params.id, req.body, { new: true });
     res.json({ trip: updatedTrip });
+
+  } catch (err) {
+    next(err);
+  }
+}
+
+// Send certificates to all workshop participants
+export async function sendWorkshopCertificates(req, res, next) {
+  try {
+    const { workshopId } = req.params;
+    
+    if (!mongoose.Types.ObjectId.isValid(workshopId)) {
+      return res.status(400).json({ message: 'Invalid workshop ID' });
+    }
+
+    // Find the workshop
+    const workshop = await Event.findById(workshopId).populate('participants').populate('professorParticipants');
+    
+    if (!workshop) {
+      return res.status(404).json({ message: 'Workshop not found' });
+    }
+
+    if (workshop.eventType !== 'workshop') {
+      return res.status(400).json({ message: 'Certificates can only be sent for workshops' });
+    }
+
+    // Check if certificates have already been sent
+    if (workshop.certificatesSent) {
+      return res.status(400).json({ message: 'Certificates have already been sent for this workshop' });
+    }
+
+    // Check if workshop has ended
+    const now = new Date();
+    if (new Date(workshop.endTime) > now) {
+      return res.status(400).json({ message: 'Cannot send certificates - workshop has not ended yet' });
+    }
+
+    const workshopDetails = {
+      workshopName: workshop.eventName,
+      startTime: workshop.startTime,
+      endTime: workshop.endTime,
+      location: workshop.location
+    };
+
+    const emailsSent = [];
+    const emailsFailed = [];
+
+    // Send certificates to regular participants (students, staff, TAs)
+    if (workshop.participants && workshop.participants.length > 0) {
+      for (const participant of workshop.participants) {
+        try {
+          const userDetails = {
+            firstName: participant.firstName,
+            lastName: participant.lastName,
+            name: participant.name
+          };
+          
+          await sendCertificateEmail(participant.email, userDetails, workshopDetails);
+          emailsSent.push(participant.email);
+        } catch (err) {
+          console.error(`Failed to send certificate to ${participant.email}:`, err);
+          emailsFailed.push(participant.email);
+        }
+      }
+    }
+
+    // Send certificates to professor participants
+    if (workshop.professorParticipants && workshop.professorParticipants.length > 0) {
+      for (const professor of workshop.professorParticipants) {
+        try {
+          const userDetails = {
+            firstName: professor.firstName,
+            lastName: professor.lastName,
+            name: professor.name
+          };
+          
+          await sendCertificateEmail(professor.email, userDetails, workshopDetails);
+          emailsSent.push(professor.email);
+        } catch (err) {
+          console.error(`Failed to send certificate to ${professor.email}:`, err);
+          emailsFailed.push(professor.email);
+        }
+      }
+    }
+
+    // Mark certificates as sent
+    workshop.certificatesSent = true;
+    await workshop.save();
+
+    res.json({
+      success: true,
+      message: `Certificates sent to ${emailsSent.length} participant(s)`,
+      successCount: emailsSent.length,
+      failureCount: emailsFailed.length,
+      totalParticipants: emailsSent.length + emailsFailed.length,
+      failures: emailsFailed
+    });
 
   } catch (err) {
     next(err);

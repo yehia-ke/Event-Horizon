@@ -3,6 +3,7 @@ import { logout } from '../../api/auth'
 import { ManageTrips } from '../../components/ManageTrips/ManageTrips'
 import { useState, useEffect } from 'react'
 import { getAllEvents, type Trip, type Event } from '../../api/events'
+import NotificationBell from '../../components/NotificationBell/NotificationBell'
 
 export default function EventsOfficeHome() {
   const navigate = useNavigate()
@@ -40,7 +41,8 @@ export default function EventsOfficeHome() {
         {/* Header */}
         <div className="flex justify-between items-center mb-8">
           <h1 className="text-3xl font-bold text-[#a78bfa]">Events Office Dashboard</h1>
-          <div className="flex gap-4">
+          <div className="flex gap-4 items-center">
+            <NotificationBell />
             <button
               onClick={() => navigate('/events')}
               className="bg-[#7c3aed] hover:bg-[#6d28d9] text-white px-4 py-2 rounded-lg transition-colors duration-200 font-medium"

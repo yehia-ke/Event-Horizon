@@ -12,7 +12,16 @@ const eventSchema = new mongoose.Schema(
     endTime: { type: Date, required: true },
     registrationDeadline: { type: Date, required: true },
     status: { type: String, enum: ['pending', 'approved', 'rejected', 'published'], default: 'pending' },
-    editRequested: { type: Boolean, default: false }
+    editRequested: { type: Boolean, default: false },
+    archived: { type: Boolean, default: false },
+    // Comments and ratings: array of subdocuments stored on the event
+    comments: [{
+      userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+      rating: { type: Number, min: 1, max: 5 },
+      text: { type: String },
+      createdAt: { type: Date, default: Date.now },
+      updatedAt: { type: Date }
+    }]
   },
   { 
     timestamps: true,
@@ -32,13 +41,15 @@ export const Workshop = Event.discriminator('workshop', new mongoose.Schema({
   fundingSource: { type: String, required: true },
   extraResources: { type: String },
   capacity: { type: Number, required: true },
+  price: { type: Number, required: false, default: 0 }, // Optional price - free if 0 or undefined
   participants: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
-  professorParticipants: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true }]
+  professorParticipants: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true }],
+  certificatesSent: { type: Boolean, default: false } // Track if certificates have been sent
 }));
 
 export const Trip = Event.discriminator('trip', new mongoose.Schema({
   location: { type: String, required: true }, // Required for trips
-  price: { type: Number, required: true },
+  price: { type: Number, required: false, default: 0 }, // Optional price - free if 0 or undefined
   capacity: { type: Number, required: true },
   participants: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }]
 }));

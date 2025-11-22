@@ -1,5 +1,44 @@
 import { VendorApplicationRequest } from '../models/VendorApplicationRequest.js';
 import { Event } from '../models/Event.js';
+import { sendStatusEmail } from '../utils/mailer.js';
+import { sendReceiptEmail, sendQrCodesEmail } from '../utils/mailer.js';
+
+/**
+ * VENDOR PARTICIPATION FEE PRICING STRUCTURE
+ * ==========================================
+ * 
+ * BOOTH (Platform Booths):
+ * - Base Rate: $100/week (2x2) or $200/week (4x4)
+ * - Duration: 1-4 weeks
+ * - Location Multipliers:
+ *   • Main Entrance/Entrance: 1.5x (premium)
+ *   • Main Hall/Central/Center: 1.3x (high traffic)
+ *   • Food Court: 1.2x (good visibility)
+ *   • Standard: 1.0x (base price)
+ *   • Outdoor: 0.8x (lower price)
+ *   • Basement: 0.7x (discounted)
+ * - Formula: Base Rate × Weeks × Location Multiplier
+ * - Examples:
+ *   - 2x2, 2 weeks, Main Entrance: $100 × 2 × 1.5 = $300
+ *   - 4x4, 3 weeks, Central: $200 × 3 × 1.3 = $780
+ * 
+ * BAZAAR (Event Bazaars):
+ * - Base Price: $250 (2x2) or $400 (4x4)
+ * - Location Multipliers:
+ *   • Mall/Shopping Center: 1.5x (premium venue)
+ *   • Downtown: 1.4x (high foot traffic)
+ *   • Convention/Exhibition Hall: 1.3x (professional venue)
+ *   • University/Campus: 1.2x (student traffic)
+ *   • Community Center: 1.0x (standard)
+ *   • Park: 0.9x (outdoor, weather dependent)
+ *   • Outdoor: 0.8x (basic setup)
+ * - Formula: Base Price × Location Multiplier
+ * - Examples:
+ *   - 2x2 at Mall: $250 × 1.5 = $375
+ *   - 4x4 at University: $400 × 1.2 = $480
+ * 
+ * PAYMENT DEADLINE: 3 days after acceptance email
+ */
 
 // Create a new vendor participation request (for vendors - no auth required)
 export async function createVendorRequest(req, res, next) {
@@ -125,6 +164,20 @@ export async function updateVendorRequestStatus(req, res, next) {
         .populate('vendorId', 'email vendorName companyName')
         .populate('reviewedBy', 'email role adminName');
 
+      // Send notification email to vendor
+      try {
+        const vendorEmail = populatedRequest.vendorId?.email || populatedRequest.contactEmail;
+        if (vendorEmail) {
+          const subj = `Your vendor application has been rejected`;
+          const body = `Hello ${populatedRequest.contactPerson || ''},\n\nYour application for ${populatedRequest.eventId?.eventName || 'the event'} has been rejected.\n\nResponse: ${populatedRequest.responseMessage || 'No message provided.'}\n\nIf you have questions, please contact the events office.`;
+          await sendStatusEmail(vendorEmail, subj, body);
+        } else {
+          console.log('[vendor-notify] no vendor email to notify for rejected request', populatedRequest._id);
+        }
+      } catch (err) {
+        console.error('[vendor-notify] failed to send rejection email:', err);
+      }
+
       return res.json({ 
         message: 'Vendor participation request rejected',
         request: populatedRequest
@@ -140,6 +193,91 @@ export async function updateVendorRequestStatus(req, res, next) {
         return res.status(404).json({ message: 'Event not found for this request' });
       }
 
+      // Calculate participation fee and set payment deadline (3 days from now)
+      try {
+        // Fee calculation rules:
+        // - booth: based on duration (weeks), location, and size
+        // - bazaar: based on location and booth size
+        let fee = 0;
+        
+        if (event.eventType === 'booth') {
+          const weeks = request.durationWeeks || 1;
+          const size = request.requestedSize || '2x2';
+          const location = (request.location || event.location || '').toLowerCase();
+          
+          // Base price per week based on booth size
+          let baseWeeklyRate = size === '4x4' ? 200 : 100; // 4x4: $200/week, 2x2: $100/week
+          
+          // Location multipliers for booths (premium locations cost more)
+          const locationMultipliers = {
+            'main entrance': 1.5,
+            'entrance': 1.5,
+            'main hall': 1.3,
+            'central': 1.3,
+            'center': 1.3,
+            'food court': 1.2,
+            'outdoor': 0.8,
+            'basement': 0.7,
+            'default': 1.0
+          };
+          
+          // Find matching location multiplier
+          let locationMultiplier = locationMultipliers['default'];
+          for (const [key, multiplier] of Object.entries(locationMultipliers)) {
+            if (location.includes(key)) {
+              locationMultiplier = multiplier;
+              break;
+            }
+          }
+          
+          fee = baseWeeklyRate * weeks * locationMultiplier;
+          console.log(`[payment] Booth fee calculation: $${baseWeeklyRate}/week × ${weeks} weeks × ${locationMultiplier} location = $${fee}`);
+          
+        } else if (event.eventType === 'bazaar') {
+          const size = request.boothSize || '2x2';
+          const location = (event.location || '').toLowerCase();
+          
+          // Base price based on booth size
+          let basePrice = size === '4x4' ? 400 : 250; // 4x4: $400, 2x2: $250
+          
+          // Location multipliers for bazaars (venue quality affects price)
+          const locationMultipliers = {
+            'mall': 1.5,
+            'shopping center': 1.5,
+            'downtown': 1.4,
+            'university': 1.2,
+            'campus': 1.2,
+            'convention center': 1.3,
+            'exhibition hall': 1.3,
+            'park': 0.9,
+            'outdoor': 0.8,
+            'community center': 1.0,
+            'default': 1.0
+          };
+          
+          // Find matching location multiplier
+          let locationMultiplier = locationMultipliers['default'];
+          for (const [key, multiplier] of Object.entries(locationMultipliers)) {
+            if (location.includes(key)) {
+              locationMultiplier = multiplier;
+              break;
+            }
+          }
+          
+          fee = basePrice * locationMultiplier;
+          console.log(`[payment] Bazaar fee calculation: $${basePrice} base × ${locationMultiplier} location = $${fee}`);
+        }
+
+        // Set payment fields on request object (will be saved below)
+        request.feeAmount = Math.round(fee * 100) / 100; // Round to 2 decimal places
+        request.paymentDeadline = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000); // 3 days from now
+        request.paymentStatus = 'pending';
+        
+        console.log(`[payment] Application ${request._id}: Fee=$${request.feeAmount}, Deadline=${request.paymentDeadline.toISOString()}`);
+      } catch (e) {
+        console.error('[payment] fee calculation failed:', e);
+      }
+      
       // Add vendor to appropriate event type
       if (event.eventType === 'bazaar') {
         // For bazaar, add to companies array with booth size
@@ -173,13 +311,15 @@ export async function updateVendorRequestStatus(req, res, next) {
       await event.save();
     }
 
-    // Update request status
+    // Update request status and save (includes feeAmount if status=accepted)
     request.status = status;
     request.responseMessage = responseMessage || '';
     request.reviewedBy = req.user.id;
     request.reviewedAt = new Date();
     
     await request.save();
+    
+    console.log(`[vendor-status] Application ${request._id} saved with status=${request.status}, feeAmount=${request.feeAmount || 'N/A'}, paymentStatus=${request.paymentStatus || 'N/A'}`);
 
     const populatedRequest = await VendorApplicationRequest.findById(requestId)
       .populate('eventId', 'eventName eventType location startTime endTime')
@@ -191,6 +331,28 @@ export async function updateVendorRequestStatus(req, res, next) {
       'accepted': 'Vendor participation request approved and vendor added to event successfully', 
       'rejected': 'Vendor participation request rejected and deleted'
     };
+
+    // Send notification email for accepted/pending
+    try {
+      const vendorEmail = populatedRequest.vendorId?.email || populatedRequest.contactEmail;
+      if (vendorEmail && (status === 'accepted' || status === 'pending')) {
+        if (status === 'accepted') {
+          // Ensure paymentDeadline is an actual date string in the populated request
+          const deadline = populatedRequest.paymentDeadline ? new Date(populatedRequest.paymentDeadline) : null;
+          const subj = `Your vendor application has been accepted, payment due`;
+          const body = `Hello ${populatedRequest.contactPerson || ''},\n\nCongratulations; your application for ${populatedRequest.eventId?.eventName || 'the event'} has been accepted.\n\nParticipation fee: ${populatedRequest.feeAmount || 'TBD'}\nPayment deadline: ${deadline ? deadline.toUTCString() : new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toUTCString()}\n\nPlease pay the fee within 3 days to confirm your participation. You will receive QR codes for your attendees after payment is completed.\n\nRegards,\nEvents Office`;
+          await sendStatusEmail(vendorEmail, subj, body);
+        } else {
+          const subj = `Your vendor application status updated`;
+          const body = `Hello ${populatedRequest.contactPerson || ''},\n\nYour application for ${populatedRequest.eventId?.eventName || 'the event'} has been set to '${status}'.\n\nResponse: ${populatedRequest.responseMessage || 'No message provided.'}\n\nRegards,\nEvents Office`;
+          await sendStatusEmail(vendorEmail, subj, body);
+        }
+      } else if (!vendorEmail) {
+        console.log('[vendor-notify] no vendor email to notify for request', populatedRequest._id);
+      }
+    } catch (err) {
+      console.error('[vendor-notify] failed to send status email:', err);
+    }
 
     res.json({ 
       message: statusMessages[status], 
