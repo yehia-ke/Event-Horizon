@@ -100,9 +100,29 @@ export async function listPolls(req, res, next) {
     const polls = await Poll.find()
       .populate({ path: 'vendorRequests', populate: { path: 'vendorId', select: 'companyName contactEmail contactPhone' } })
       .populate('eventId', 'eventName startTime endTime')
-      .populate('createdBy', 'email role');
+      .populate('createdBy', 'email role')
+      .populate({ path: 'votes.voter', select: 'email role' })
+      .populate({ path: 'votes.vendorRequest', select: 'companyName' });
 
-    res.json(polls);
+    // For each poll, compute vote counts per vendorRequest id
+    const result = polls.map(p => {
+      const obj = p.toObject();
+      const counts = {};
+      for (const v of obj.votes || []) {
+        const vid = v.vendorRequest ? String(v.vendorRequest._id || v.vendorRequest) : null;
+        if (!vid) continue;
+        counts[vid] = (counts[vid] || 0) + 1;
+      }
+      obj.voteCounts = counts;
+      // if user present, include their vote
+      if (req.user && req.user.id) {
+        const myVote = (obj.votes || []).find(v => String(v.voter._id || v.voter) === String(req.user.id));
+        obj.myVote = myVote ? String(myVote.vendorRequest._id || myVote.vendorRequest) : null;
+      }
+      return obj;
+    });
+
+    res.json(result);
   } catch (err) {
     next(err);
   }
@@ -114,11 +134,94 @@ export async function getPollById(req, res, next) {
     const poll = await Poll.findById(pollId)
       .populate({ path: 'vendorRequests', populate: { path: 'vendorId', select: 'companyName contactEmail contactPhone' } })
       .populate('eventId', 'eventName startTime endTime')
-      .populate('createdBy', 'email role');
+      .populate('createdBy', 'email role')
+      .populate({ path: 'votes.voter', select: 'email role' })
+      .populate({ path: 'votes.vendorRequest', select: 'companyName' });
 
     if (!poll) return res.status(404).json({ message: 'Poll not found' });
 
-    res.json(poll);
+    const obj = poll.toObject();
+    const counts = {};
+    for (const v of obj.votes || []) {
+      const vid = v.vendorRequest ? String(v.vendorRequest._id || v.vendorRequest) : null;
+      if (!vid) continue;
+      counts[vid] = (counts[vid] || 0) + 1;
+    }
+    obj.voteCounts = counts;
+    if (req.user && req.user.id) {
+      const myVote = (obj.votes || []).find(v => String(v.voter._id || v.voter) === String(req.user.id));
+      obj.myVote = myVote ? String(myVote.vendorRequest._id || myVote.vendorRequest) : null;
+    }
+    res.json(obj);
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function voteOnPoll(req, res, next) {
+  try {
+    const { pollId } = req.params;
+    const { vendorRequestId } = req.body;
+    // vendorRequestId may be null to indicate an unvote; if undefined it's a bad request
+    if (vendorRequestId === undefined) return res.status(400).json({ message: 'vendorRequestId is required (use null to unvote)' });
+
+    // Only allow certain roles to vote
+    const allowed = ['student', 'staff', 'ta', 'professor'];
+    if (!req.user || !allowed.includes(req.user.role)) {
+      return res.status(403).json({ message: 'Only students, staff, TAs and professors may vote' });
+    }
+
+    const poll = await Poll.findById(pollId);
+    if (!poll) return res.status(404).json({ message: 'Poll not found' });
+    if (poll.status !== 'open') return res.status(400).json({ message: 'Poll is not open for voting' });
+
+    // If vendorRequestId is null => unvote (remove existing vote if any)
+    const existingIdx = (poll.votes || []).findIndex(v => String(v.voter) === String(req.user.id));
+    if (vendorRequestId === null) {
+      if (existingIdx >= 0) {
+        poll.votes.splice(existingIdx, 1);
+      } else {
+        return res.status(200).json({ message: 'No existing vote to remove' });
+      }
+    } else {
+      // Ensure vendorRequestId is part of poll.vendorRequests
+      const hasVendor = (poll.vendorRequests || []).some(id => String(id) === String(vendorRequestId));
+      if (!hasVendor) return res.status(400).json({ message: 'Vendor request not part of this poll' });
+
+      if (existingIdx >= 0) {
+        // update existing vote
+        if (String(poll.votes[existingIdx].vendorRequest) === String(vendorRequestId)) {
+          return res.status(200).json({ message: 'Vote already recorded for this vendor' });
+        }
+        poll.votes[existingIdx].vendorRequest = vendorRequestId;
+      } else {
+        poll.votes = poll.votes || [];
+        poll.votes.push({ voter: req.user.id, vendorRequest: vendorRequestId });
+      }
+    }
+
+    await poll.save();
+
+    // return updated poll
+    const updated = await Poll.findById(pollId)
+      .populate({ path: 'vendorRequests', populate: { path: 'vendorId', select: 'companyName contactEmail contactPhone' } })
+      .populate('eventId', 'eventName startTime endTime')
+      .populate('createdBy', 'email role')
+      .populate({ path: 'votes.voter', select: 'email role' })
+      .populate({ path: 'votes.vendorRequest', select: 'companyName' });
+
+    const obj = updated.toObject();
+    const counts = {};
+    for (const v of obj.votes || []) {
+      const vid = v.vendorRequest ? String(v.vendorRequest._id || v.vendorRequest) : null;
+      if (!vid) continue;
+      counts[vid] = (counts[vid] || 0) + 1;
+    }
+    obj.voteCounts = counts;
+    const myVote = (obj.votes || []).find(v => String(v.voter._id || v.voter) === String(req.user.id));
+    obj.myVote = myVote ? String(myVote.vendorRequest._id || myVote.vendorRequest) : null;
+
+    res.json({ message: 'Vote recorded', poll: obj });
   } catch (err) {
     next(err);
   }

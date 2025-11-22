@@ -26,6 +26,7 @@ import CreateBazaar from '../pages/Bazaar/CreateBazaar'
 import EditBazaar from '../pages/EditBazaar/editBazaar';
 import VendorApplyPage from "../pages/Vendorapply/VendorApply";
 import Polls from '../pages/EventsOffice/Polls'
+import VendorPolls from '../pages/VendorPolls/VendorPolls'
 
 
 
@@ -59,6 +60,7 @@ const AppRoutes: React.FC = () => {
       <Route path="/events-office/bazaars/edit/:id" element={<ProtectedRoute allowedRoles={['events_office']}><EditBazaar /></ProtectedRoute>} />
       
       <Route path="/events-office/polls" element={<ProtectedRoute allowedRoles={['events_office']}><Polls /></ProtectedRoute>} />
+      <Route path="/vendor-polls" element={<ProtectedRoute allowedRoles={['student','staff','professor','ta','admin']}><VendorPolls /></ProtectedRoute>} />
 
 
 

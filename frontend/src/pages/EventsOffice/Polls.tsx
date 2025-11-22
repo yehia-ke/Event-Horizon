@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { api } from '../../api/client'
 import { useNavigate } from 'react-router-dom'
+import { getCurrentUser } from '../../api/auth'
 
 interface Poll {
   _id: string
@@ -15,6 +16,8 @@ interface Poll {
   }>
   status?: string
   createdAt?: string
+  voteCounts?: { [vendorRequestId: string]: number }
+  myVote?: string | null
 }
 
 export default function Polls() {
@@ -23,7 +26,16 @@ export default function Polls() {
   const [autoRefresh, setAutoRefresh] = useState(true)
   const [showAggregate, setShowAggregate] = useState(false)
   const [creating, setCreating] = useState(false)
+  const [user, setUser] = useState<{ id?: string; role?: string } | null>(null)
   const navigate = useNavigate()
+
+  useEffect(() => {
+    let mounted = true
+    getCurrentUser()
+      .then(res => { if (!mounted) return; const maybeUser = (res as any)?.user || res; setUser(maybeUser as any) })
+      .catch(() => { if (mounted) setUser(null) })
+    return () => { mounted = false }
+  }, [])
 
   useEffect(() => {
     const fetch = async () => {
@@ -93,6 +105,31 @@ export default function Polls() {
       alert('Error creating polls: ' + (err as Error).message)
     } finally {
       setCreating(false)
+    }
+  }
+
+  async function vote(pollId: string, vendorRequestId: string | null) {
+    // optimistic update: update UI immediately while request runs
+    try {
+      setPolls(prev => prev.map(p => {
+        if (p._id !== pollId) return p
+        const prevMy = p.myVote || null
+        const counts = { ...(p.voteCounts || {}) }
+        if (vendorRequestId === null) {
+          if (prevMy) counts[prevMy] = Math.max(0, (counts[prevMy] || 1) - 1)
+          return { ...p, voteCounts: counts, myVote: null }
+        }
+        if (prevMy) counts[prevMy] = Math.max(0, (counts[prevMy] || 1) - 1)
+        counts[vendorRequestId] = (counts[vendorRequestId] || 0) + 1
+        return { ...p, voteCounts: counts, myVote: vendorRequestId }
+      }))
+
+      await api(`/api/polls/${pollId}/vote`, { method: 'POST', body: { vendorRequestId } })
+      await refreshNow()
+    } catch (err) {
+      console.error('Vote failed', err)
+      alert('Vote failed: ' + (err as Error).message)
+      await refreshNow()
     }
   }
 
@@ -173,12 +210,46 @@ export default function Polls() {
                             <div>
                               <p className="text-gray-400 mb-2">Vendors:</p>
                               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                                {p.vendorRequests.map(v => (
-                                  <div key={v._id} className="bg-[#1a1629] p-2 rounded border border-[#3b2a5e]">
-                                    <p className="text-white font-medium">{v.companyName || v.vendorId?.companyName || 'Vendor'}</p>
-                                    <p className="text-sm text-gray-400">{v.vendorId?.contactEmail || ''}</p>
-                                  </div>
-                                ))}
+                                {p.vendorRequests.map(v => {
+                                  const count = p.voteCounts && v._id ? (p.voteCounts[v._id] || 0) : 0
+                                  const myVoted = p.myVote && v._id ? p.myVote === v._id : false
+                                  const baseRoleAllowed = user && ['student', 'staff', 'ta', 'professor'].includes((user.role || '').toLowerCase())
+                                  const canVote = !!(baseRoleAllowed && p.status === 'open')
+                                  const handleKeyDown = (e: React.KeyboardEvent) => {
+                                    if (!canVote) return
+                                    if (e.key === 'Enter' || e.key === ' ') {
+                                      e.preventDefault()
+                                      vote(p._id, v._id)
+                                    }
+                                  }
+                                  return (
+                                    <div
+                                      key={v._id}
+                                      role={canVote ? 'button' : undefined}
+                                      tabIndex={canVote ? 0 : -1}
+                                      onKeyDown={handleKeyDown}
+                                      onClick={() => { if (canVote) vote(p._id, v._id) }}
+                                      className="bg-[#1a1629] p-2 rounded border border-[#3b2a5e] flex items-center justify-between hover:bg-opacity-80"
+                                      style={{ cursor: canVote ? 'pointer' : 'default' }}
+                                    >
+                                      <div>
+                                        <p className="text-white font-medium">{v.companyName || v.vendorId?.companyName || 'Vendor'}</p>
+                                        <p className="text-sm text-gray-400">{v.vendorId?.contactEmail || ''}</p>
+                                      </div>
+                                      <div className="ml-4 text-right">
+                                        <p className="text-sm text-gray-300">Votes: <span className="font-bold text-white">{count}</span></p>
+                                        <button
+                                          onClick={(e) => { e.stopPropagation(); if (!user) return navigate('/login'); if (myVoted) return vote(p._id, null); if (!baseRoleAllowed || p.status !== 'open') return; vote(p._id, v._id) }}
+                                          disabled={!baseRoleAllowed || p.status !== 'open'}
+                                          title={!user ? 'Login to vote' : (!baseRoleAllowed ? 'Your role cannot vote' : (p.status !== 'open' ? 'Poll is closed' : 'Vote for this vendor'))}
+                                          className={`mt-0 px-2 py-1 rounded text-white text-sm ${myVoted ? 'bg-green-600' : (baseRoleAllowed && p.status === 'open' ? 'bg-blue-600' : 'bg-gray-500 cursor-not-allowed')}`}
+                                        >
+                                          {myVoted ? 'Voted' : 'Vote'}
+                                        </button>
+                                      </div>
+                                    </div>
+                                  )
+                                })}
                               </div>
                             </div>
                           </div>
