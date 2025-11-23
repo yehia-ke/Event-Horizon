@@ -259,20 +259,86 @@ export async function sendSessionNotification(participants, actionType, sessionD
   // 2. Format Data for the Email
   // Ensure we handle date objects or date strings safely
   const dateObj = new Date(sessionData.startDate);
-  const dateString = !isNaN(dateObj) ? dateObj.toLocaleString() : sessionData.startDate;
-  const typeName = sessionData.sessionType ? sessionData.sessionType.toUpperCase() : 'GYM';
+  const dateString = !isNaN(dateObj.getTime()) ? dateObj.toLocaleString('en-US', {
+    weekday: 'long',
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: true
+  }) : sessionData.startDate;
+  
+  // Format session type nicely (e.g., "cross_circuit" -> "Cross Circuit")
+  const typeName = sessionData.sessionType 
+    ? sessionData.sessionType.split('_').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ')
+    : 'Gym';
+
+  const duration = sessionData.duration ? `${sessionData.duration} hour${sessionData.duration !== 1 ? 's' : ''}` : '';
 
   // 3. Construct Subject and Body based on Action
   let subject = '';
   let text = '';
+  let html = '';
 
   if (actionType === 'delete') {
-    subject = `IMPORTANT: ${typeName} Session Cancelled`;
-    text = `Hello,\n\nThis is a notification that the ${typeName} session scheduled for ${dateString} has been CANCELLED by the administration.\n\nWe apologize for the inconvenience.`;
+    subject = `⚠️ ${typeName} Session Cancelled`;
+    text = `Hello,\n\nThis is an important notification that your registered ${typeName} session has been CANCELLED.\n\nSession Details:\n- Type: ${typeName}\n- Originally Scheduled: ${dateString}\n${duration ? `- Duration: ${duration}\n` : ''}\nWe sincerely apologize for any inconvenience this may cause.\n\nIf you have any questions, please contact the Events Office.\n\nBest regards,\nEvent Horizon Team`;
+    
+    html = `
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; background-color: #f9f9f9;">
+        <div style="background-color: #dc2626; color: white; padding: 20px; border-radius: 8px 8px 0 0;">
+          <h2 style="margin: 0;">⚠️ Gym Session Cancelled</h2>
+        </div>
+        <div style="background-color: white; padding: 20px; border-radius: 0 0 8px 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
+          <p>Hello,</p>
+          <p>This is an important notification that your registered <strong>${typeName}</strong> session has been <strong style="color: #dc2626;">CANCELLED</strong>.</p>
+          <div style="background-color: #fef2f2; border-left: 4px solid #dc2626; padding: 15px; margin: 20px 0;">
+            <h3 style="margin-top: 0; color: #991b1b;">Session Details:</h3>
+            <ul style="margin: 10px 0; padding-left: 20px;">
+              <li><strong>Type:</strong> ${typeName}</li>
+              <li><strong>Originally Scheduled:</strong> ${dateString}</li>
+              ${duration ? `<li><strong>Duration:</strong> ${duration}</li>` : ''}
+            </ul>
+          </div>
+          <p>We sincerely apologize for any inconvenience this may cause.</p>
+          <p>If you have any questions, please contact the Events Office.</p>
+          <hr style="border: none; border-top: 1px solid #e5e5e5; margin: 20px 0;">
+          <p style="color: #666; font-size: 14px;">Best regards,<br><strong>Event Horizon Team</strong></p>
+        </div>
+      </div>
+    `;
   } else {
     // Default to update
-    subject = `UPDATE: ${typeName} Session Details Changed`;
-    text = `Hello,\n\nThe details for the ${typeName} session scheduled for ${dateString} have been updated (Time, Duration, or Capacity).\n\nPlease log in to your dashboard to view the changes.`;
+    subject = `📅 ${typeName} Session Updated`;
+    text = `Hello,\n\nThe details for your registered ${typeName} session have been updated.\n\nSession Details:\n- Type: ${typeName}\n- Scheduled: ${dateString}\n${duration ? `- Duration: ${duration}\n` : ''}\nWhat Changed:\nThe session time, duration, or other details have been modified by the Events Office.\n\nPlease log in to your dashboard to view the complete updated information.\n\nBest regards,\nEvent Horizon Team`;
+    
+    html = `
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; background-color: #f9f9f9;">
+        <div style="background-color: #7c3aed; color: white; padding: 20px; border-radius: 8px 8px 0 0;">
+          <h2 style="margin: 0;">📅 Gym Session Updated</h2>
+        </div>
+        <div style="background-color: white; padding: 20px; border-radius: 0 0 8px 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
+          <p>Hello,</p>
+          <p>The details for your registered <strong>${typeName}</strong> session have been <strong style="color: #7c3aed;">updated</strong>.</p>
+          <div style="background-color: #f3e8ff; border-left: 4px solid #7c3aed; padding: 15px; margin: 20px 0;">
+            <h3 style="margin-top: 0; color: #6d28d9;">Session Details:</h3>
+            <ul style="margin: 10px 0; padding-left: 20px;">
+              <li><strong>Type:</strong> ${typeName}</li>
+              <li><strong>Scheduled:</strong> ${dateString}</li>
+              ${duration ? `<li><strong>Duration:</strong> ${duration}</li>` : ''}
+            </ul>
+          </div>
+          <div style="background-color: #fffbeb; border-left: 4px solid #f59e0b; padding: 15px; margin: 20px 0;">
+            <p style="margin: 0;"><strong>What Changed:</strong></p>
+            <p style="margin: 5px 0 0 0;">The session time, duration, or other details have been modified by the Events Office.</p>
+          </div>
+          <p>Please log in to your dashboard to view the complete updated information.</p>
+          <hr style="border: none; border-top: 1px solid #e5e5e5; margin: 20px 0;">
+          <p style="color: #666; font-size: 14px;">Best regards,<br><strong>Event Horizon Team</strong></p>
+        </div>
+      </div>
+    `;
   }
 
   // 4. Development / No-SMTP Fallback
@@ -281,6 +347,7 @@ export async function sendSessionNotification(participants, actionType, sessionD
     console.log(`[mailer] Action: ${actionType}`);
     console.log(`[mailer] To (BCC): ${recipients.join(', ')}`);
     console.log(`[mailer] Subject: ${subject}`);
+    console.log(`[mailer] Text: ${text}`);
     return;
   }
 
@@ -290,7 +357,8 @@ export async function sendSessionNotification(participants, actionType, sessionD
       from: process.env.SMTP_FROM || smtpUser,
       bcc: recipients, // Use BCC so students don't see each other's emails (Privacy)
       subject,
-      text
+      text,
+      html
     };
 
     console.log(`[mailer] sending session ${actionType} notification to ${recipients.length} users`);
