@@ -216,15 +216,102 @@ export async function markAllAsRead(req, res, next) {
 
 export async function triggerReminderCreation(req, res, next) {
   try {
-    res.json({ message: 'Reminder creation triggered' });
+    console.log('🔔 Manually triggering reminder creation...');
+    await createEventReminders();
+    res.json({ message: 'Reminder creation triggered successfully' });
   } catch (error) {
+    console.error('Error triggering reminders:', error);
     next(error);
   }
 }
 
 // Create event reminders (called by scheduler)
 export async function createEventReminders() {
-  // Placeholder implementation - reminders are created by the scheduler
-  // This can be implemented to check upcoming events and create notifications
-  return;
+  try {
+    const { Event } = await import('../models/Event.js');
+    const now = new Date();
+    
+    // Calculate time windows
+    const oneDayFromNow = new Date(now.getTime() + 24 * 60 * 60 * 1000);
+    const oneHourFromNow = new Date(now.getTime() + 60 * 60 * 1000);
+    const twentyThreeHoursFromNow = new Date(now.getTime() + 23 * 60 * 60 * 1000);
+    const fiftyNineMinutesFromNow = new Date(now.getTime() + 59 * 60 * 1000);
+
+    // Find events that need 1-day reminders (between 23-24 hours from now)
+    const eventsFor1DayReminder = await Event.find({
+      startTime: { $gte: twentyThreeHoursFromNow, $lte: oneDayFromNow },
+      status: 'published',
+      archived: false
+    }).populate('participants');
+
+    // Find events that need 1-hour reminders (between 59-60 minutes from now)
+    const eventsFor1HourReminder = await Event.find({
+      startTime: { $gte: fiftyNineMinutesFromNow, $lte: oneHourFromNow },
+      status: 'published',
+      archived: false
+    }).populate('participants');
+
+    // Process 1-day reminders
+    for (const event of eventsFor1DayReminder) {
+      if (event.participants && event.participants.length > 0) {
+        for (const participant of event.participants) {
+          // Check if reminder already sent
+          const existingReminder = await Notification.findOne({
+            user: participant._id,
+            event: event._id,
+            type: 'event_reminder_1day'
+          });
+
+          if (!existingReminder) {
+            await Notification.create({
+              user: participant._id,
+              event: event._id,
+              eventName: event.eventName,
+              eventType: event.eventType,
+              eventStartTime: event.startTime,
+              type: 'event_reminder_1day',
+              message: `Reminder: "${event.eventName}" starts tomorrow at ${event.startTime.toLocaleString()}`,
+              isRead: false
+            });
+          }
+        }
+      }
+    }
+
+    // Process 1-hour reminders
+    for (const event of eventsFor1HourReminder) {
+      if (event.participants && event.participants.length > 0) {
+        for (const participant of event.participants) {
+          // Check if reminder already sent
+          const existingReminder = await Notification.findOne({
+            user: participant._id,
+            event: event._id,
+            type: 'event_reminder_1hour'
+          });
+
+          if (!existingReminder) {
+            await Notification.create({
+              user: participant._id,
+              event: event._id,
+              eventName: event.eventName,
+              eventType: event.eventType,
+              eventStartTime: event.startTime,
+              type: 'event_reminder_1hour',
+              message: `Reminder: "${event.eventName}" starts in 1 hour at ${event.startTime.toLocaleString()}`,
+              isRead: false
+            });
+          }
+        }
+      }
+    }
+
+    const total1DayReminders = eventsFor1DayReminder.reduce((sum, e) => sum + (e.participants?.length || 0), 0);
+    const total1HourReminders = eventsFor1HourReminder.reduce((sum, e) => sum + (e.participants?.length || 0), 0);
+    
+    if (total1DayReminders > 0 || total1HourReminders > 0) {
+      console.log(`✅ Created reminders - 1-day: ${total1DayReminders}, 1-hour: ${total1HourReminders}`);
+    }
+  } catch (error) {
+    console.error('❌ Error creating event reminders:', error);
+  }
 }

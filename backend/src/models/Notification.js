@@ -45,5 +45,7 @@ notificationSchema.index({ user: 1, isRead: 1, createdAt: -1 });
 notificationSchema.index({ event: 1, type: 1 });
 notificationSchema.index({ vendorRequest: 1 });
 notificationSchema.index({ loyaltyProgramId: 1 });
+// Compound index to prevent duplicate reminders
+notificationSchema.index({ user: 1, event: 1, type: 1 }, { unique: true, sparse: true });
 
 export const Notification = mongoose.model('Notification', notificationSchema);

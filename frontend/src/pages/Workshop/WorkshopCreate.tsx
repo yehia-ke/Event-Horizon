@@ -222,9 +222,9 @@ const WorkshopCreate = () => {
                             </label>
                             <div className="flex gap-4">
                                 <label className="block flex-1">
-                                    <span className="text-sm font-medium text-gray-300">Start Date *</span>
+                                    <span className="text-sm font-medium text-gray-300">Start Date & Time *</span>
                                     <input
-                                        type="date"
+                                        type="datetime-local"
                                         name="startDate"
                                         value={formData.startDate}
                                         onChange={handleChange}
@@ -233,9 +233,9 @@ const WorkshopCreate = () => {
                                     />
                                 </label>
                                 <label className="block flex-1">
-                                    <span className="text-sm font-medium text-gray-300">End Date *</span>
+                                    <span className="text-sm font-medium text-gray-300">End Date & Time *</span>
                                     <input
-                                        type="date"
+                                        type="datetime-local"
                                         name="endDate"
                                         value={formData.endDate}
                                         onChange={handleChange}
@@ -374,7 +374,7 @@ const WorkshopCreate = () => {
                                 <label className="block flex-1">
                                     <span className="text-sm font-medium text-gray-300">Registration Deadline *</span>
                                     <input
-                                        type="date"
+                                        type="datetime-local"
                                         name="registrationDeadline"
                                         value={formData.registrationDeadline}
                                         onChange={handleChange}

@@ -154,11 +154,11 @@ export default function EditBazaar() {
 
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-gray-300 mb-1">Start Date</label>
+              <label className="block text-gray-300 mb-1">Start Date & Time</label>
               <input
-                type="date"
+                type="datetime-local"
                 name="startDate"
-                value={formData.startDate ? formData.startDate.split("T")[0] : ""}
+                value={formData.startDate ? new Date(formData.startDate).toISOString().slice(0, 16) : ""}
                 onChange={handleChange}
                 className="w-full px-4 py-2 rounded-md bg-[#271E37] text-white"
                 required
@@ -166,11 +166,11 @@ export default function EditBazaar() {
             </div>
 
             <div>
-              <label className="block text-gray-300 mb-1">End Date</label>
+              <label className="block text-gray-300 mb-1">End Date & Time</label>
               <input
-                type="date"
+                type="datetime-local"
                 name="endDate"
-                value={formData.endDate ? formData.endDate.split("T")[0] : ""}
+                value={formData.endDate ? new Date(formData.endDate).toISOString().slice(0, 16) : ""}
                 onChange={handleChange}
                 className="w-full px-4 py-2 rounded-md bg-[#271E37] text-white"
                 required
@@ -181,9 +181,9 @@ export default function EditBazaar() {
           <div>
             <label className="block text-gray-300 mb-1">Registration Deadline</label>
             <input
-              type="date"
+              type="datetime-local"
               name="registrationDeadline"
-              value={formData.registrationDeadline ? formData.registrationDeadline.split("T")[0] : ""}
+              value={formData.registrationDeadline ? new Date(formData.registrationDeadline).toISOString().slice(0, 16) : ""}
               onChange={handleChange}
               className="w-full px-4 py-2 rounded-md bg-[#271E37] text-white"
               required
