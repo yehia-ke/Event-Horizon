@@ -104,7 +104,7 @@ export default function NotificationCenter() {
     }
   }
 
-  async function handleNotificationClick(notification: Notification) {
+      async function handleNotificationClick(notification: Notification) {
     try {
       console.log('🖱️ Notification clicked:', {
         id: notification._id,
@@ -128,29 +128,38 @@ export default function NotificationCenter() {
       }
       
       // Navigate based on notification type
-      const shouldNavigate = notification.type.includes('event_reminder') || 
-                             notification.type === 'new_event_created' ||
-                             notification.type.includes('workshop')
+      const isEventNotification = notification.type.includes('event_reminder') || 
+                                  notification.type === 'new_event_created' ||
+                                  notification.type.includes('workshop')
       
-      console.log('🔍 Should navigate?', shouldNavigate, {
-        includesEventReminder: notification.type.includes('event_reminder'),
-        isNewEvent: notification.type === 'new_event_created',
-        includesWorkshop: notification.type.includes('workshop')
+      const isVendorNotification = notification.type.startsWith('vendor_request_')
+      
+      console.log('🔍 Should navigate?', {
+        isEventNotification,
+        isVendorNotification,
+        type: notification.type
       })
       
-      if (shouldNavigate) {
+      if (isEventNotification) {
         console.log('📍 Navigating to /events')
         setShowDropdown(false)
         navigate('/events')
+      } else if (isVendorNotification) {
+        console.log('📍 Navigating to vendor requests')
+        setShowDropdown(false)
+        // Navigate based on user role
+        if (currentUserRole === 'admin') {
+          navigate('/admin/vendor-requests')
+        } else if (currentUserRole === 'events_office') {
+          navigate('/events-office/vendor-requests')
+        }
       } else {
         console.log('⏸️ Not navigating for this notification type')
       }
     } catch (error) {
       console.error('❌ Error handling notification click:', error)
     }
-  }
-
-  async function handleDelete(notificationId: string) {
+  }  async function handleDelete(notificationId: string) {
     try {
       await deleteNotification(notificationId)
       loadNotifications()

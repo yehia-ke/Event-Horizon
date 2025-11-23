@@ -191,7 +191,7 @@ export default function Events() {
 
   // Load sales report when switching to reports view
   useEffect(() => {
-    if (showReports && currentUserType === 'events_office') {
+    if (showReports && (currentUserType === 'events_office' || currentUserType === 'admin')) {
       loadSalesReport()
     }
   }, [showReports, filterEventType, startDateFilter, endDateFilter, sortBy])
@@ -423,8 +423,8 @@ export default function Events() {
           </button>
         </div>
 
-        {/* Events Office Reports Toggle */}
-        {currentUserType === 'events_office' && (
+        {/* Admin & Events Office Reports Toggle */}
+        {(currentUserType === 'events_office' || currentUserType === 'admin') && (
           <div className="bg-[#1a1629] rounded-xl p-4 mb-6 border border-[#271E37]">
             <div className="flex gap-2">
               <button
@@ -462,7 +462,7 @@ export default function Events() {
         )}
 
         {/* Sales Summary (only when in sales report view) */}
-        {showReports && reportView === 'sales' && currentUserType === 'events_office' && (
+        {showReports && reportView === 'sales' && (currentUserType === 'events_office' || currentUserType === 'admin') && (
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
             <div className="bg-[#1a1629] border border-[#271E37] rounded-xl p-4">
               <p className="text-gray-400 text-sm">Total Revenue</p>
@@ -617,8 +617,8 @@ export default function Events() {
             </svg>
             {error}
           </div>
-        ) : showReports && currentUserType === 'events_office' ? (
-          // Reports View for Events Office
+        ) : showReports && (currentUserType === 'events_office' || currentUserType === 'admin') ? (
+          // Reports View for Events Office and Admin
           <div className="bg-[#1a1629] rounded-xl border border-[#271E37] overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full">

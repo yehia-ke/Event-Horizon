@@ -1,7 +1,8 @@
-# Event Reminder Testing Guide
+# Event Reminder & Admin Notification Testing Guide
 
 ## ✅ Completed Implementation
 
+### 1. Event DateTime Support
 All event creation and edit forms now support **datetime-local** inputs, allowing users to specify exact times (not just dates) for events. This enables proper testing of the event reminder notification system.
 
 ### Forms Updated:
@@ -12,9 +13,17 @@ All event creation and edit forms now support **datetime-local** inputs, allowin
 - ✅ **MyConferences.tsx** - Already had datetime-local support
 - ✅ **SessionManagement.tsx** - Already had datetime-local support
 
+### 2. Admin Notification System
+- ✅ **Admin Dashboard** - Now includes NotificationCenter component
+- ✅ **Vendor Request Notifications** - Admins receive notifications for pending vendor booth/bazaar requests
+- ✅ **Auto-Navigation** - Clicking vendor notifications navigates to `/admin/vendor-requests`
+- ✅ **Badge Count** - Shows combined count of event reminders + vendor requests + loyalty programs
+
 ---
 
-## 📋 Testing the Reminder System
+## 📋 Testing the Systems
+
+### System 1: Event Reminder Notifications
 
 The reminder system creates notifications for registered users at:
 - **1 day before** event start (23-24 hours)
@@ -106,12 +115,84 @@ The reminder system creates notifications for registered users at:
 
 ---
 
+### System 2: Admin Vendor Notification System
+
+The admin notification system creates notifications for admin users when:
+- **New vendor booth/bazaar requests** are submitted
+
+**Step 1: Login as Admin**
+1. Login with admin credentials
+2. Navigate to Admin Dashboard
+3. Verify NotificationCenter (bell icon) appears in header
+
+**Step 2: Create Bazaar Event (as Events Office)**
+1. Login as **Events Office** user
+2. Navigate to "Create Bazaar"
+3. Create a bazaar event:
+   - **Event Name**: "Test Bazaar"
+   - **Start Date & Time**: Tomorrow at 2:00 PM
+   - **End Date & Time**: Tomorrow at 6:00 PM
+   - **Location**: "Main Hall"
+   - **Registration Deadline**: Tomorrow at 12:00 PM
+4. Click **Create Bazaar**
+
+**Step 3: Submit Vendor Request (as Vendor)**
+1. Logout and visit vendor application page: `http://localhost:5173/vendor/apply`
+2. Fill in vendor application:
+   - **Company Name**: "Test Vendor Co"
+   - **Email**: "vendor@test.com"
+   - **Contact Phone**: "123-456-7890"
+   - **Booth Size**: 2x2 or 4x4
+   - **Event**: Select "Test Bazaar"
+   - **Attendees**: Add at least one attendee with name, email, phone
+3. Submit application
+
+**Step 4: Check Admin Notifications**
+1. Login as **Admin** user
+2. Check notification bell in dashboard
+3. You should see:
+   - Badge showing **1 unread notification**
+   - Notification: "New vendor participation request from Test Vendor Co for Test Bazaar"
+   - Type: `vendor_request_pending`
+   - Yellow badge labeled "🏪 Vendor Booth Request"
+
+**Step 5: Test Notification Actions**
+1. Click on the vendor notification
+2. Verify:
+   - ✅ Notification marked as read (badge count decreases)
+   - ✅ Navigates to `/admin/vendor-requests` page
+   - ✅ Vendor request visible in the list
+
+**Step 6: Test Filter Tab**
+1. Click notification bell again
+2. Click "Vendor Booths" filter tab
+3. Verify:
+   - ✅ Only vendor request notifications shown
+   - ✅ Count displayed next to tab label
+
+**Expected Results:**
+- ✅ Admin receives notification immediately when vendor submits request
+- ✅ Badge shows correct count
+- ✅ Click marks as read and navigates to vendor requests page
+- ✅ Separate filter tab for vendor notifications
+- ✅ All active admin users receive the notification
+
+---
+
 ## 🔍 Debugging
 
 ### Check Backend Logs
+
+**Event Reminders:**
 Look for these messages in the backend console:
 ```
 ✅ Created reminders - 1-day: X, 1-hour: Y
+```
+
+**Vendor Notifications:**
+Look for these messages when vendor submits request:
+```
+Created N vendor request notifications for vendor_request_pending
 ```
 
 ### Check MongoDB Directly
@@ -119,9 +200,14 @@ Look for these messages in the backend console:
 // Connect to MongoDB
 use event_horizon_db
 
-// Check notifications
+// Check event reminder notifications
 db.notifications.find({
   type: { $in: ['event_reminder_1day', 'event_reminder_1hour'] }
+}).pretty()
+
+// Check vendor request notifications
+db.notifications.find({
+  type: { $in: ['vendor_request_pending', 'vendor_request_approved', 'vendor_request_rejected'] }
 }).pretty()
 
 // Check for duplicates
@@ -144,7 +230,8 @@ Check browser console for:
 ```
 Badge count loaded: X
 Notification clicked: {...}
-Navigating to: /events
+Navigating to: /events (for event reminders)
+Navigating to: /admin/vendor-requests (for vendor notifications)
 ```
 
 ---
@@ -156,11 +243,23 @@ Navigating to: /events
 - **Fix**: Verify `notificationController.js` returns `{ unreadCount: count }`
 - **Fix**: Frontend accesses `result.unreadCount` not `result.count`
 
+### Issue: Admin Not Seeing Notifications
+- **Check**: User role is 'admin' in database
+- **Check**: User status is 'active' (not 'blocked')
+- **Check**: Backend logs show "Created N vendor request notifications"
+- **Fix**: Verify `User.find({ role: { $in: ['admin', 'events_office'] }, status: 'active' })` returns admin users
+
 ### Issue: No Reminders Created
 - **Check**: Backend logs show scheduler running?
 - **Check**: Event `startTime` is within time window?
 - **Check**: Event `status` is 'published' and `archived` is false?
 - **Check**: User is in `event.participants` array?
+
+### Issue: Admin Can't Navigate to Vendor Requests
+- **Check**: Route `/admin/vendor-requests` exists in `routes/index.tsx`
+- **Check**: `VendorRequests` component imported properly
+- **Check**: `RequireAdmin` wrapper applied to route
+- **Fix**: Verify `navigate('/admin/vendor-requests')` is called on click
 
 ### Issue: Duplicate Reminders
 - **Check**: MongoDB has unique index on `{user, event, type}`
@@ -197,20 +296,31 @@ Navigating to: /events
 
 ## ✅ Verification Checklist
 
+### Event Reminder System
 - [ ] All event forms use `type="datetime-local"` inputs
 - [ ] Can create events with specific hours and minutes
 - [ ] Scheduler logs show "✅ Created reminders" messages
 - [ ] Notification badge shows correct unread count
 - [ ] Clicking notification marks it as read
-- [ ] Clicking notification navigates to `/events`
+- [ ] Clicking event notification navigates to `/events`
 - [ ] No duplicate reminders created (unique index enforced)
 - [ ] 1-hour reminder test completes in ~6 minutes
 - [ ] 1-day reminder test completes in ~10 minutes
+
+### Admin Notification System
+- [ ] Admin dashboard shows NotificationCenter component
+- [ ] Vendor request notifications appear for admin users
+- [ ] Badge count includes vendor requests
+- [ ] Clicking vendor notification marks it as read
+- [ ] Clicking vendor notification navigates to `/admin/vendor-requests`
+- [ ] Notification filter shows "Vendor Booths" tab
+- [ ] New vendor requests trigger notifications immediately
 
 ---
 
 ## 🎯 Success Criteria
 
+### Event Reminder System
 The reminder system is working correctly when:
 1. ✅ Events can be created with precise times (hours + minutes)
 2. ✅ Users registered for events receive timely notifications
@@ -220,6 +330,15 @@ The reminder system is working correctly when:
 6. ✅ No duplicate reminders are created for the same user+event+type
 7. ✅ System scales to handle multiple events and users
 
+### Admin Notification System
+The admin notification system is working correctly when:
+1. ✅ Admins can see notification bell in dashboard
+2. ✅ New vendor booth/bazaar requests create notifications for all active admin users
+3. ✅ Badge shows count of unread vendor requests
+4. ✅ Clicking vendor notification navigates to vendor requests page
+5. ✅ Notifications marked as read when clicked
+6. ✅ Filter tabs allow viewing vendor requests separately
+
 ---
 
 ## 📝 Notes
@@ -228,6 +347,7 @@ The reminder system is working correctly when:
 - **Court Schedules**: Uses separate `type="date"` and `type="time"` inputs, which is fine for that use case
 - **Backward Compatibility**: Editing existing events without times will default to midnight (00:00) if not specified
 - **Timezone**: All times are in local timezone of the browser/server
+- **Admin Scope**: Admins only receive vendor request notifications, not event reminders (those go to users registered for events)
 
 ---
 
