@@ -123,19 +123,20 @@ export async function updateSession(req, res, next) {
       session.duration = duration;
     }
 
-
-
     await session.save();
 
-    const updateSession = await Session.findById(sessionId).populate('participants');
-    sendSessionNotification(updateSession.participants, 'update', updateSession);
+    // Send notification to all participants about the update
+    const updatedSession = await Session.findById(sessionId).populate('participants');
+    if (updatedSession.participants.length > 0) {
+      await sendSessionNotification(updatedSession.participants, 'update', updatedSession);
+    }
 
-    const updatedSession = await Session.findById(sessionId)
+    const populatedSession = await Session.findById(sessionId)
       .populate('participants', 'firstName lastName email gucId');
 
     res.json({
-      message: 'Session updated successfully',
-      session: updatedSession
+      message: 'Session updated successfully and participants notified',
+      session: populatedSession
     });
 
   } catch (error) {
@@ -149,23 +150,19 @@ export async function deleteSession(req, res, next) {
   try {
     const { sessionId } = req.params;
 
-    const session = await Session.findById(sessionId);
+    const session = await Session.findById(sessionId).populate('participants');
     if (!session) {
       return res.status(404).json({ message: 'Session not found' });
     }
 
-    // Check if session has participants
+    // Send notification to all participants before deleting
     if (session.participants.length > 0) {
-      return res.status(400).json({ 
-        message: 'Cannot delete session with registered participants. Please remove all participants first.' 
-      });
+      await sendSessionNotification(session.participants, 'delete', session);
     }
-
-    sendSessionNotification(session.participants, 'delete', session);
 
     await Session.findByIdAndDelete(sessionId);
 
-    res.json({ message: 'Session deleted successfully' });
+    res.json({ message: 'Session deleted successfully and participants notified' });
 
   } catch (error) {
     console.error('Error deleting session:', error);
