@@ -241,6 +241,11 @@ export async function registerForEvent(req, res, next) {
       return res.status(400).json({ success: false, message: 'Registration not supported for this event type' });
     }
 
+    // Check if registration deadline has passed
+    if (event.registrationDeadline && new Date() > new Date(event.registrationDeadline)) {
+      return res.status(400).json({ success: false, message: 'Registration deadline has passed for this event' });
+    }
+
     // Check if already registered
     if (event.participants.some(id => id.equals(userId))) {
       return res.status(400).json({ success: false, message: 'You are already registered for this event' });
@@ -840,6 +845,17 @@ export async function updateConference(req, res, next) {
     // Check if user is the owner of the conference
     if (conference.ownerId.toString() !== userId.toString()) {
       return res.status(403).json({ success: false, message: 'You are not authorized to update this conference' });
+    }
+
+    // Validate registration deadline is before start time (considering both new and existing values)
+    const newDeadline = value.registrationDeadline ? new Date(value.registrationDeadline) : new Date(conference.registrationDeadline);
+    const newStartTime = value.startTime ? new Date(value.startTime) : new Date(conference.startTime);
+    
+    if (newDeadline >= newStartTime) {
+      return res.status(400).json({ 
+        success: false, 
+        message: 'Registration deadline must be before the event start time' 
+      });
     }
 
     // Update conference fields
