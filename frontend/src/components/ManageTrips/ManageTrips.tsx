@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { updateTrip, createEvent } from '../../api/events';
 import type { Trip } from '../../api/events';
+import { getAllUsers, type User } from '../../api/users';
 
 type ManageTripsProps = {
   isOpen: boolean
@@ -13,6 +14,9 @@ export function ManageTrips({ isOpen, onClose, selectedTrip }: ManageTripsProps)
   const [editingId, setEditingId] = useState<string | null>(null);
   const [message, setMessage] = useState<string>("");
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [users, setUsers] = useState<User[]>([]);
+  const [usersLoading, setUsersLoading] = useState(false);
+  const [userSearch, setUserSearch] = useState('');
 
   useEffect(() => {
     if (!isOpen) return
@@ -44,6 +48,47 @@ export function ManageTrips({ isOpen, onClose, selectedTrip }: ManageTripsProps)
       setFormData({})
     }
   }, [isOpen, selectedTrip])
+
+  function toggleExcludedRole(role: string) {
+    setFormData(prev => {
+      const arr = (prev.excludedUserTypes as string[]) || []
+      const exists = arr.includes(role)
+      return { ...prev, excludedUserTypes: exists ? arr.filter(r => r !== role) : [...arr, role] }
+    })
+  }
+
+  function toggleAllowedUser(userId: string) {
+    setFormData(prev => {
+      const arr = (prev.allowedUserIds as string[]) || []
+      const exists = arr.includes(userId)
+      return { ...prev, allowedUserIds: exists ? arr.filter(id => id !== userId) : [...arr, userId] }
+    })
+  }
+
+  useEffect(() => {
+    if (!isOpen) return
+    // Fetch users for the selector
+    let mounted = true;
+    async function loadUsers() {
+      setUsersLoading(true);
+      try {
+        const res: any = await getAllUsers();
+        if (!mounted) return;
+        if (res && typeof res === 'object' && 'users' in res) {
+          setUsers(Array.isArray(res.users) ? res.users : []);
+        } else {
+          setUsers([]);
+        }
+      } catch (err) {
+        console.error('Failed to load users for allowedUserIds selector', err);
+        setUsers([]);
+      } finally {
+        setUsersLoading(false);
+      }
+    }
+    loadUsers();
+    return () => { mounted = false }
+  }, [isOpen]);
 
 
 
@@ -126,7 +171,7 @@ export function ManageTrips({ isOpen, onClose, selectedTrip }: ManageTripsProps)
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center">
       <div className="absolute inset-0 bg-black opacity-50" onClick={onClose}></div>
-      <div className="relative w-full max-w-3xl bg-[#1a1629] rounded-xl p-6 border border-[#271E37] shadow-lg mx-4">
+      <div className="relative w-full max-w-3xl bg-[#1a1629] rounded-xl p-6 border border-[#271E37] shadow-lg mx-4 max-h-[90vh] overflow-y-auto">
         <div className="flex justify-between items-center mb-4">
           <h3 className="text-xl font-semibold text-[#a78bfa]">Trip Management</h3>
           <button onClick={onClose} className="text-gray-300 hover:text-white">Close</button>
@@ -200,6 +245,45 @@ export function ManageTrips({ isOpen, onClose, selectedTrip }: ManageTripsProps)
             className={`w-full bg-[#1a1629] border rounded-lg p-2 text-gray-200 ${errors.capacity ? 'border-red-500' : 'border-[#3b2f52]'}`}
           />
           {errors.capacity && <p className="text-xs text-red-400">{errors.capacity}</p>}
+          <div>
+            <label className="block text-gray-300 mb-2">Exclude User Types (they won't see this trip)</label>
+            <div className="flex flex-wrap gap-3 mb-2">
+              {['student','staff','professor','ta','vendor','events_office','admin'].map(role => (
+                <label key={role} className="inline-flex items-center gap-2 bg-[#1a1629] px-3 py-2 rounded-md border border-[#271E37]">
+                  <input type="checkbox" checked={((formData.excludedUserTypes as string[])||[]).includes(role)} onChange={() => toggleExcludedRole(role)} />
+                  <span className="text-gray-300 text-sm">{role}</span>
+                </label>
+              ))}
+            </div>
+            <p className="text-gray-400 text-sm">Selected roles will not see this trip in the events listings.</p>
+          </div>
+          <div>
+            <label className="block text-gray-300 mb-2">Restrict To Specific Users (whitelist)</label>
+            <input
+              type="text"
+              placeholder="Search users by email or name"
+              value={userSearch}
+              onChange={(e) => setUserSearch(e.target.value)}
+              className="w-full bg-[#1a1629] border border-[#3b2f52] rounded-lg p-2 text-gray-200 mb-2"
+            />
+            <div className="max-h-40 overflow-y-auto border border-[#3b2f52] rounded-md p-2 bg-[#121018]">
+              {usersLoading ? (
+                <p className="text-gray-400">Loading users...</p>
+              ) : (
+                (users.filter(u => {
+                  const q = userSearch.trim().toLowerCase();
+                  if (!q) return true;
+                  return (u.email || '').toLowerCase().includes(q) || (u.name || '').toLowerCase().includes(q);
+                }).slice(0, 100)).map(u => (
+                  <label key={u._id} className="flex items-center gap-2 p-1 hover:bg-[#1a1629] rounded">
+                    <input type="checkbox" checked={((formData.allowedUserIds as string[])||[]).includes(u._id)} onChange={() => toggleAllowedUser(u._id)} />
+                    <span className="text-gray-300 text-sm">{u.email} {u.name ? `(${u.name})` : ''}</span>
+                  </label>
+                ))
+              )}
+            </div>
+            <p className="text-gray-400 text-sm mt-1">If you select users here, only those users (plus admins/events_office and the owner) will see this trip.</p>
+          </div>
           <div className="flex items-center gap-3">
             <button
               type="submit"

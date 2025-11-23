@@ -13,6 +13,7 @@ import ProfessorHome from '../pages/Professor/ProfessorHome'
 import TAHome from '../pages/TA/TAHome'
 import EventsOfficeHome from '../pages/EventsOffice/EventsOfficeHome'
 import SessionManagement from '../pages/EventsOffice/SessionManagement'
+import Documents from '../pages/EventsOffice/Documents'
 import VendorBazaarsList from '../pages/Vendor/VendorBazaarsList'
 import VendorRequests from '../pages/VendorRequests/VendorRequests'
 import MyConferences from '../pages/EventsOffice/MyConferences'
@@ -22,13 +23,15 @@ import Unauthorized from '../pages/Unauthorized/Unauthorized'
 import NotFound from '../pages/NotFound/NotFound'
 import WorkshopCreate from '../pages/Workshop/WorkshopCreate.tsx'
 import CourtSchedule from '../pages/CourtSchedules/CourtSchedule'
+import CourtDayAvailability from '../pages/CourtSchedules/CourtDayAvailability'
 import CreateBazaar from '../pages/Bazaar/CreateBazaar'
 import EditBazaar from '../pages/EditBazaar/editBazaar';
 import VendorApplyPage from "../pages/Vendorapply/VendorApply";
-import ViewApplicants from "../pages/EventsOffice/ViewApplicants";
 import Profile from '../pages/Profile/Profile'
 import LoyaltyPartners from "../pages/LoyaltyPartners/LoyaltyPartners";
 import LoyaltyProgramRequests from "../pages/LoyaltyProgramRequests/LoyaltyProgramRequests";
+import Polls from '../pages/EventsOffice/Polls'
+import VendorPolls from '../pages/VendorPolls/VendorPolls'
 
 // Components
 import RequireAdmin from '../components/RequireAdmin/RequireAdmin'
@@ -55,7 +58,9 @@ const AppRoutes: React.FC = () => {
       {/* Events Office Protected Routes */}
       <Route path="/events-office/bazaars/new" element={<ProtectedRoute allowedRoles={['events_office']}><CreateBazaar /></ProtectedRoute>} />
       <Route path="/events-office/bazaars/edit/:id" element={<ProtectedRoute allowedRoles={['events_office']}><EditBazaar /></ProtectedRoute>} />
-      <Route path="/events-office/applicants" element={<ProtectedRoute allowedRoles={['events_office']}><ViewApplicants /></ProtectedRoute>} />
+      
+      <Route path="/events-office/polls" element={<ProtectedRoute allowedRoles={['events_office']}><Polls /></ProtectedRoute>} />
+      <Route path="/vendor-polls" element={<ProtectedRoute allowedRoles={['student','staff','professor','ta','admin']}><VendorPolls /></ProtectedRoute>} />
 
       {/* Profile Route - accessible to all authenticated users */}
       <Route path="/profile" element={<ProtectedRoute allowedRoles={['student', 'staff', 'professor', 'ta', 'admin', 'events_office', 'vendor']}><Profile /></ProtectedRoute>} />
@@ -73,6 +78,7 @@ const AppRoutes: React.FC = () => {
       <Route path="/events-office/loyalty-requests" element={<ProtectedRoute allowedRoles={['events_office']}><LoyaltyProgramRequests /></ProtectedRoute>} />
       <Route path="/events-office/sessions" element={<ProtectedRoute allowedRoles={['events_office']}><SessionManagement /></ProtectedRoute>} />
       <Route path="/events-office" element={<ProtectedRoute allowedRoles={['events_office']}><EventsOfficeHome /></ProtectedRoute>} />
+      <Route path="/events-office/documents" element={<ProtectedRoute allowedRoles={['events_office','admin']}><Documents /></ProtectedRoute>} />
       <Route path="/my-conferences" element={<ProtectedRoute allowedRoles={['events_office']}><MyConferences /></ProtectedRoute>} />
       <Route
         path="/events"
@@ -94,9 +100,10 @@ const AppRoutes: React.FC = () => {
 
       <Route path="/vendor" element={<ProtectedRoute allowedRoles={['vendor']}><VendorHome /></ProtectedRoute>} />
       <Route path="/workshops/create" element={<ProtectedRoute allowedRoles={['professor']}><WorkshopCreate /></ProtectedRoute>} />
-      <Route path="/court-schedules" element={<ProtectedRoute allowedRoles={['student']}><CourtSchedule /></ProtectedRoute>} />
-      <Route path="/gym-schedule" element={<ProtectedRoute allowedRoles={['student','staff','ta','professor','events_office']}><GymSchedule /></ProtectedRoute>}></Route>
-      <Route path="/loyalty-partners" element={<ProtectedRoute allowedRoles={['student','staff','ta','professor','events_office','admin']}><LoyaltyPartners /></ProtectedRoute>}></Route>
+      <Route path="/court-schedules" element={<ProtectedRoute allowedRoles={['student','staff','professor','ta']}><CourtSchedule /></ProtectedRoute>} />
+      <Route path="/courts/day/:date" element={<ProtectedRoute allowedRoles={['student','staff','professor','ta']}><CourtDayAvailability /></ProtectedRoute>} />
+      <Route path="/gym-schedule" element={<ProtectedRoute allowedRoles={['student','staff','ta','professor','events_office']}><GymSchedule /></ProtectedRoute>} />
+      <Route path="/loyalty-partners" element={<ProtectedRoute allowedRoles={['student','staff','ta','professor','events_office','admin']}><LoyaltyPartners /></ProtectedRoute>} />
 
       <Route path="*" element={<NotFound />} />
     </Routes>

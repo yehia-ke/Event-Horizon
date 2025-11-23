@@ -1,5 +1,8 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom'
+import GymCalendar from '../../components/GymCalendar/GymCalendar';
+import { isoDateLocal } from '../../utils/date';
+import { getAllSessions } from '../../api/sessions';
 
 interface Session {
   _id: string;
@@ -74,10 +77,9 @@ const GymSchedule: React.FC = () => {
       const data: unknown = await response.json();
       let sessionsData: Session[] = []
       if (Array.isArray(data)) {
-        sessionsData = data as Session[]
+        sessionsData = data as Session[];
       } else if (data && typeof data === 'object' && 'sessions' in data) {
-        const d = data as { sessions?: unknown }
-        if (Array.isArray(d.sessions)) sessionsData = d.sessions as Session[]
+        if (Array.isArray((data as any).sessions)) sessionsData = (data as any).sessions as Session[];
       }
       
       // Filter sessions by selected month

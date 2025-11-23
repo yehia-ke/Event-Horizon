@@ -328,6 +328,10 @@ export default function Events() {
     if (useServerFilters && showUpcomingOnly) {
       if (new Date(event.startTime) <= new Date()) return false
     }
+
+    // Respect per-event exclusion lists so certain user roles don't see the event
+    const excludedList = 'excludedUserTypes' in event && Array.isArray((event as any).excludedUserTypes) ? (event as any).excludedUserTypes as string[] : []
+    if (currentUserType && excludedList.length > 0 && excludedList.includes(currentUserType)) return false
     
     // Check if user is owner or participant of this workshop (for professors)
     const ownerIdString = typeof event.ownerId === 'string' 
@@ -603,6 +607,15 @@ export default function Events() {
             </svg>
             Refresh Events
           </button>
+
+          {(currentUserType === 'events_office' || currentUserType === 'eventsoffice') && (
+            <button
+              onClick={() => navigate('/my-conferences')}
+              className="px-4 py-2 rounded-lg font-medium bg-[#7c3aed] text-white hover:bg-[#6d28d9] transition-colors duration-200"
+            >
+              My Conferences
+            </button>
+          )}
         </div>
 
         {loading ? (

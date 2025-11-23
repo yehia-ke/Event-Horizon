@@ -55,6 +55,12 @@ export default function EventsOfficeHome() {
               My Conferences
             </button>
             <button
+              onClick={() => navigate('/events-office/documents')}
+              className="bg-[#7c3aed] hover:bg-[#6d28d9] text-white px-4 py-2 rounded-lg transition-colors duration-200 font-medium"
+            >
+              Documents
+            </button>
+            <button
               onClick={handleLogout}
               className="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg transition-colors duration-200 font-medium"
             >
@@ -89,6 +95,16 @@ export default function EventsOfficeHome() {
                 />
               </svg>
               <span>Vendor Requests</span>
+            </button>
+            <button
+              onClick={() => navigate('/events-office/polls')}
+              className="flex items-center gap-2 bg-[#271E37] bg-opacity-60 hover:bg-opacity-80 text-white px-4 py-2 rounded-lg transition-colors duration-200 border border-gray-600 hover:border-[#a78bfa]"
+            >
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4" />
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14 4h6v6" />
+              </svg>
+              <span>Poll Page</span>
             </button>
             <button
               onClick={() => navigate('/events-office/sessions')}

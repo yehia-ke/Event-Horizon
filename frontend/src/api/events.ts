@@ -51,6 +51,8 @@ export interface BaseEvent {
   startTime: string
   endTime: string
   registrationDeadline: string
+  excludedUserTypes?: string[]
+  allowedUserIds?: string[]
   createdAt: string
   updatedAt: string
   archived?: boolean
@@ -83,6 +85,7 @@ export interface Trip extends BaseEvent {
   price: number
   capacity: number
   participants: string[]
+  excludedUserTypes?: string[]
 }
 
 export interface Bazaar extends BaseEvent {
@@ -281,6 +284,16 @@ export async function getRegisteredUsersForExport(eventId: string) {
     return api<{ eventId: string; eventName: string; eventType: string; users: RegisteredUser[] }>(`/api/events/${eventId}/registered-users`, { method: 'GET' })
   } catch (error) {
     console.error('Error fetching registered users:', error)
+    throw error
+  }
+}
+
+export async function getBazaarQRCode(bazaarId: string): Promise<{ qrDataUrl: string; targetUrl?: string }> {
+  try {
+    const response = await api<{ success: boolean; qrDataUrl: string; targetUrl?: string }>(`/api/bazaars/${bazaarId}/qr`, { method: 'POST' })
+    return { qrDataUrl: response.qrDataUrl, targetUrl: response.targetUrl }
+  } catch (error) {
+    console.error('Error fetching bazaar QR code:', error)
     throw error
   }
 }

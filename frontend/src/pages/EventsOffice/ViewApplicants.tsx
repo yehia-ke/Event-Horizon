@@ -1,40 +1,12 @@
-import { useEffect, useState } from "react";
-import axios from "axios";
+import { useEffect } from 'react'
+import { useNavigate } from 'react-router-dom'
 
-interface VendorApp {
-  _id: string;
-  eventType: string;
-  status: string;
-  
-  // Event details (populated)
-  eventId?: {
-    eventName: string;
-    eventType: string;
-    location: string;
-    startTime: string;
-    endTime: string;
-  };
-  
-  // Vendor details (populated)
-  vendorId?: {
-    email: string;
-    firstName: string;
-    lastName: string;
-    contactPhone: string;
-    businessDescription: string;
-  };
-  
-  // Application-specific fields
-  boothSize?: string;
-  requestedSize?: string;
-  durationWeeks?: number;
-  location?: string; // For booth applications
-  specialRequirements?: string;
-  requestMessage?: string;
-  attendees: Array<{
-    name: string;
-    email: string;
-  }>;
+// Page removed — redirect to Events Office home
+export default function ViewApplicants() {
+  const navigate = useNavigate()
+  useEffect(() => { navigate('/events-office') }, [navigate])
+  return null
+}
   
   // Auto-populated vendor information
   companyName: string;
@@ -60,6 +32,8 @@ interface VendorApp {
 export default function ViewApplicants() {
   const [applications, setApplications] = useState<VendorApp[]>([]);
   const [loading, setLoading] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const navigate = useNavigate();
 
   useEffect(() => {
     const fetchApps = async () => {
@@ -113,6 +87,35 @@ export default function ViewApplicants() {
       <div className="max-w-7xl mx-auto">
         <div className="flex justify-between items-center mb-8">
           <h1 className="text-3xl font-bold text-[#a78bfa]">Vendor Applications</h1>
+          <div className="flex space-x-3">
+            <button
+              onClick={async () => {
+                try {
+                  setCreating(true);
+                  // Create polls by auto-grouping pending booth applications
+                  await api('/api/polls/create-from-apps', { method: 'POST' });
+                  // After creation, redirect to polls view
+                  navigate('/events-office/polls');
+                } catch (err) {
+                  console.error('Error creating polls:', err);
+                  alert('Error creating polls: ' + (err as Error).message);
+                } finally {
+                  setCreating(false);
+                }
+              }}
+              className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded"
+              disabled={creating}
+            >
+              {creating ? 'Creating...' : 'Create Polls'}
+            </button>
+
+            <button
+              onClick={() => navigate('/events-office/polls')}
+              className="px-4 py-2 bg-gray-700 hover:bg-gray-800 text-white rounded"
+            >
+              View Polls
+            </button>
+          </div>
         </div>
 
         <div className="bg-[#1a1629] bg-opacity-95 rounded-xl shadow-xl p-6 border border-[#271E37]">

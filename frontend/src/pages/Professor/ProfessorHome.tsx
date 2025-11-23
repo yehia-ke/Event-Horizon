@@ -35,6 +35,12 @@ export default function ProfessorHome() {
               Profile
             </button>
             <button
+              onClick={() => navigate('/vendor-polls')}
+              className="bg-[#06b6d4] hover:bg-[#0891b2] text-white px-4 py-2 rounded-lg transition-colors duration-200 font-medium"
+            >
+              Vendor Vote
+            </button>
+            <button
               onClick={handleLogout}
               className="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg transition-colors duration-200 font-medium"
             >

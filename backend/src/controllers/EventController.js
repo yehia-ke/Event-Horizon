@@ -73,6 +73,10 @@ const createEventSchema = Joi.object({
   startTime: Joi.date().required(),
   endTime: Joi.date().required(),
   registrationDeadline: Joi.date().required(),
+  // Optional list of user roles that should NOT see this event
+  excludedUserTypes: Joi.array().items(Joi.string().valid('student','staff','professor','ta','events_office','admin','vendor')).optional(),
+  // Optional whitelist of user ids that are allowed to see this event
+  allowedUserIds: Joi.array().items(Joi.string().hex().length(24)).optional(),
   
   // Workshop-specific fields
   fullAgenda: Joi.when('eventType', { is: 'workshop', then: Joi.string().required(), otherwise: Joi.forbidden() }),
@@ -153,8 +157,13 @@ export async function createEvent(req, res, next) {
       description,
       startTime: start,
       endTime: end,
-      registrationDeadline: deadline
+      registrationDeadline: deadline,
+      excludedUserTypes: value.excludedUserTypes || []
     };
+    // Only attach allowedUserIds if a non-empty array was provided
+    if (Array.isArray(value.allowedUserIds) && value.allowedUserIds.length > 0) {
+      baseEventData.allowedUserIds = value.allowedUserIds;
+    }
 
     let newEvent;
 
@@ -283,6 +292,24 @@ export async function registerForEvent(req, res, next) {
     // Only allow registration for events with capacity and participants (workshop/trip/conference)
     if (!('capacity' in event) || !('participants' in event)) {
       return res.status(400).json({ success: false, message: 'Registration not supported for this event type' });
+    }
+
+    // Visibility checks: ensure the requesting user is allowed to see / interact with this event
+    const userRole = req.user?.role;
+    const userIdCheck = req.user?.id;
+    // If the event explicitly excludes this user's role, deny access
+    if (userRole && Array.isArray(event.excludedUserTypes) && event.excludedUserTypes.includes(userRole)) {
+      return res.status(403).json({ success: false, message: 'You are not authorized to access this event' });
+    }
+
+    // If allowedUserIds is present and non-empty, enforce whitelist unless user is admin/events_office or owner
+    if (Array.isArray(event.allowedUserIds) && event.allowedUserIds.length > 0) {
+      const bypassRoles = ['admin', 'events_office'];
+      const isOwner = event.ownerId && event.ownerId.toString() === String(userIdCheck);
+      const isWhitelisted = event.allowedUserIds.some(id => id.toString() === String(userIdCheck));
+      if (!(isOwner || isWhitelisted || (userRole && bypassRoles.includes(userRole)))) {
+        return res.status(403).json({ success: false, message: 'You are not authorized to access this event' });
+      }
     }
 
     // Check if registration deadline has passed
@@ -452,8 +479,36 @@ export async function getAllEvents(req, res, next) {
       sortOrder = { startTime: 1 };
     }
 
+    // Visibility filtering: hide events that explicitly exclude the requesting user's role
+    const userRole = req.user?.role;
+    const userId = req.user?.id;
+    const bypassRoles = ['admin', 'events_office']; // roles that bypass allowedUserIds whitelist
+
+    // Build role-exclusion filter
+    const roleExclusionFilter = userRole
+      ? { $or: [ { excludedUserTypes: { $exists: false } }, { excludedUserTypes: { $nin: [userRole] } } ] }
+      : { $or: [ { excludedUserTypes: { $exists: false } }, { excludedUserTypes: { $size: 0 } } ] };
+
+    // Build allowedUserIds filter: if an event has a non-empty allowedUserIds array, only allow access
+    // to users in that array unless they have a bypass role (admin/events_office) or are the owner.
+    let allowedUsersFilter = null;
+    if (userId && !bypassRoles.includes(userRole)) {
+      allowedUsersFilter = { $or: [ { allowedUserIds: { $exists: false } }, { allowedUserIds: { $size: 0 } }, { allowedUserIds: userId }, { ownerId: userId } ] };
+    } else {
+      // For anonymous or bypass roles, don't enforce whitelist
+      allowedUsersFilter = { $or: [ { allowedUserIds: { $exists: false } }, { allowedUserIds: { $size: 0 } } ] };
+    }
+
+    // Combine filters
+    const conditions = [];
+    if (Object.keys(filter).length > 0) conditions.push(filter);
+    if (roleExclusionFilter) conditions.push(roleExclusionFilter);
+    if (allowedUsersFilter) conditions.push(allowedUsersFilter);
+
+    const finalFilter = conditions.length === 0 ? {} : conditions.length === 1 ? conditions[0] : { $and: conditions };
+
     // Populate owner data (User) for each event
-    const events = await Event.find(filter).sort(sortOrder).populate('ownerId').lean();
+    const events = await Event.find(finalFilter).sort(sortOrder).populate('ownerId').lean();
 
     res.json({ events });
   } catch (err) {
@@ -815,6 +870,10 @@ const createConferenceSchema = Joi.object({
   budget: Joi.number().min(0).required(),
   fundingSource: Joi.string().valid('external', 'GUC').required(),
   extraResources: Joi.string().allow('').optional(),
+  // Optional roles to exclude from seeing this conference
+  excludedUserTypes: Joi.array().items(Joi.string().valid('student','staff','professor','ta','events_office','admin','vendor')).optional(),
+  // Optional whitelist of user ids that are allowed to see this conference
+  allowedUserIds: Joi.array().items(Joi.string().hex().length(24)).optional(),
   registrationDeadline: Joi.date().iso().required(),
   capacity: Joi.number().min(1).required(),
   professorParticipants: Joi.array().items(Joi.string()).optional()
@@ -831,6 +890,7 @@ const updateConferenceSchema = Joi.object({
   budget: Joi.number().min(0).optional(),
   fundingSource: Joi.string().valid('external', 'GUC').optional(),
   extraResources: Joi.string().allow('').optional(),
+  excludedUserTypes: Joi.array().items(Joi.string().valid('student','staff','professor','ta','events_office','admin','vendor')).optional(),
   registrationDeadline: Joi.date().iso().optional(),
   capacity: Joi.number().min(1).optional(),
   professorParticipants: Joi.array().items(Joi.string()).optional()
@@ -1073,9 +1133,26 @@ export async function getConferenceById(req, res, next) {
       return res.status(404).json({ success: false, message: 'Conference not found' });
     }
 
-    // Check if user is the owner of the conference
-    if (conference.ownerId._id.toString() !== userId.toString()) {
+    const userRole = req.user?.role;
+    const bypassRoles = ['admin', 'events_office'];
+
+    // If conference excludes this user's role, forbid
+    if (userRole && Array.isArray(conference.excludedUserTypes) && conference.excludedUserTypes.includes(userRole)) {
       return res.status(403).json({ success: false, message: 'You are not authorized to view this conference' });
+    }
+
+    // If allowedUserIds whitelist exists, enforce it (allow owner and bypass roles)
+    if (Array.isArray(conference.allowedUserIds) && conference.allowedUserIds.length > 0) {
+      const isOwner = conference.ownerId && conference.ownerId._id.toString() === String(userId);
+      const isWhitelisted = userId && conference.allowedUserIds.some(id => id.toString() === String(userId));
+      if (!(isOwner || isWhitelisted || (userRole && bypassRoles.includes(userRole)))) {
+        return res.status(403).json({ success: false, message: 'You are not authorized to view this conference' });
+      }
+    } else {
+      // No whitelist: require owner or bypass role to view (preserve previous behavior)
+      if (!(conference.ownerId._id.toString() === String(userId) || (userRole && bypassRoles.includes(userRole)))) {
+        return res.status(403).json({ success: false, message: 'You are not authorized to view this conference' });
+      }
     }
 
     res.json({ success: true, conference });
