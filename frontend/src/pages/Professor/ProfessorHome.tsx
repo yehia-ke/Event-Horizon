@@ -1,7 +1,7 @@
 import { useNavigate } from 'react-router-dom';
 import { logout } from '../../api/auth';
 import MyFavorites from '../../components/MyFavorites/MyFavorites';
-import NotificationBell from '../../components/NotificationBell/NotificationBell';
+import NotificationCenter from '../../components/NotificationCenter/NotificationCenter';
 
 export default function ProfessorHome() {
   const navigate = useNavigate();
@@ -21,7 +21,7 @@ export default function ProfessorHome() {
         <div className="flex justify-between items-center mb-8">
           <h1 className="text-3xl font-bold text-[#a78bfa]">Professor Dashboard</h1>
           <div className="flex gap-3 items-center">
-            <NotificationBell />
+            <NotificationCenter />
             <button
               onClick={() => navigate('/events')}
               className="bg-[#7c3aed] hover:bg-[#6d28d9] text-white px-4 py-2 rounded-lg transition-colors duration-200 font-medium"
@@ -49,7 +49,7 @@ export default function ProfessorHome() {
             This is your professor dashboard. Here you can view and register for events, 
             manage your registrations, and access professor-specific features.
           </p>
-          <div className="flex gap-3">
+          <div className="flex flex-wrap gap-3">
             <button 
               onClick={() => navigate("/gym-schedule")} 
               className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg transition-colors duration-200 font-medium"
@@ -61,6 +61,12 @@ export default function ProfessorHome() {
               className="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg transition-colors duration-200 font-medium"
             >
               Create Workshop
+            </button>
+            <button
+              onClick={() => navigate('/loyalty-partners')}
+              className="bg-[#f59e0b] hover:bg-[#d97706] text-white px-6 py-3 rounded-lg transition-all duration-200 font-medium"
+            >
+              🎁 Loyalty Partners
             </button>
           </div>
         </div>

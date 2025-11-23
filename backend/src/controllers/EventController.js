@@ -1,3 +1,44 @@
+import mongoose from 'mongoose';
+import Joi from 'joi';
+import { Event, Workshop, Trip, Bazaar, Booth, Conference } from '../models/Event.js';
+import { User } from '../models/User.js';
+import { sendCommentDeletionWarning, sendCertificateEmail } from '../utils/mailer.js';
+import { Notification } from '../models/Notification.js';
+
+// Helper function to create notifications for new events
+async function createNewEventNotifications(event) {
+  try {
+    // Find all users who should receive notifications
+    // Students, Staff, TA, Professor, and Events Office
+    const targetRoles = ['student', 'staff', 'ta', 'professor', 'events_office'];
+    const users = await User.find({ role: { $in: targetRoles } }).select('_id');
+    
+    // Create notification message
+    const message = `New ${event.eventType} added: "${event.eventName}" starting on ${new Date(event.startTime).toLocaleDateString()}`;
+    
+    // Create notifications for all users
+    const notifications = users.map(user => ({
+      user: user._id,
+      event: event._id,
+      eventName: event.eventName,
+      eventType: event.eventType,
+      eventStartTime: event.startTime,
+      message,
+      type: 'new_event_created',
+      isRead: false
+    }));
+    
+    // Bulk insert notifications
+    if (notifications.length > 0) {
+      await Notification.insertMany(notifications);
+      console.log(`Created ${notifications.length} notifications for new event: ${event.eventName}`);
+    }
+  } catch (error) {
+    console.error('Error creating new event notifications:', error);
+    // Don't throw error - notifications are not critical for event creation
+  }
+}
+
 // Archive an event (Events Office only)
 export async function archiveEvent(req, res, next) {
   try {
@@ -8,12 +49,6 @@ export async function archiveEvent(req, res, next) {
     next(err);
   }
 }
-import mongoose from 'mongoose';
-import Joi from 'joi';
-import { Event, Workshop, Trip, Bazaar, Booth, Conference } from '../models/Event.js';
-import { User } from '../models/User.js';
-import { sendCommentDeletionWarning, sendCertificateEmail } from '../utils/mailer.js';
-import { createNotificationForEventsOffice } from './NotificationController.js';
 
 // Joi schema for optional query parameters (eventType, ownerId, q, professorName)
 const getEventsSchema = Joi.object({
@@ -184,6 +219,9 @@ export async function createEvent(req, res, next) {
 
     // Save the event
     await newEvent.save();
+
+    // Create notifications for all eligible users about the new event
+    await createNewEventNotifications(newEvent);
 
     // If it's a workshop, update participating professors' participatingWorkshops array
     if (eventType === 'workshop' && typeSpecificData.professorParticipants) {
@@ -637,6 +675,9 @@ export async function publishWorkshop(req, res, next) {
       console.error('❌ Failed to send published notification:', notificationError);
       // Don't fail the request if notification fails
     }
+
+    // Create notifications for all eligible users about the newly published workshop
+    await createNewEventNotifications(event);
     
     res.json({ message: 'Workshop published successfully', event });
   } catch (err) {
@@ -1218,12 +1259,34 @@ export async function editTrip(req, res, next) {
 
     // Requirement 34 - Prevent editing if the trip has already started
     const now = new Date();
+    
+    // Use the NEW startTime if provided, otherwise use the existing one
+    const startTimeToCheck = req.body.startTime ? new Date(req.body.startTime) : new Date(trip.startTime);
+    const deadlineToCheck = req.body.registrationDeadline ? new Date(req.body.registrationDeadline) : new Date(trip.registrationDeadline);
+    
     if (new Date(trip.startTime) <= now) {
       return res.status(400).json({ message: 'Cannot edit a trip that has already started' });
     }
 
     if (new Date(trip.registrationDeadline) <= now) {
       return res.status(400).json({ message: 'Cannot edit trip — registration deadline has passed' });
+    }
+    
+    // Validate the new dates if they're being updated
+    if (req.body.startTime || req.body.endTime || req.body.registrationDeadline) {
+      const newStartTime = req.body.startTime ? new Date(req.body.startTime) : new Date(trip.startTime);
+      const newEndTime = req.body.endTime ? new Date(req.body.endTime) : new Date(trip.endTime);
+      const newDeadline = req.body.registrationDeadline ? new Date(req.body.registrationDeadline) : new Date(trip.registrationDeadline);
+      
+      if (newStartTime >= newEndTime) {
+        return res.status(400).json({ message: 'Start time must be before end time' });
+      }
+      if (newDeadline >= newStartTime) {
+        return res.status(400).json({ message: 'Registration deadline must be before start time' });
+      }
+      if (newDeadline <= now) {
+        return res.status(400).json({ message: 'Registration deadline must be in the future' });
+      }
     }
 
     const updatedTrip = await Trip.findByIdAndUpdate(req.params.id, req.body, { new: true });

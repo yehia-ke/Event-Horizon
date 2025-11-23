@@ -175,7 +175,11 @@ export async function getAllEvents(params?: {
 
 // Update an existing trip by ID api
 export const updateTrip = (id: string, tripData: Partial<Trip>) => 
-  api<{ trip: Trip }>(`/api/events/trips/${id}`, { method: 'PUT', body: JSON.stringify(tripData) });
+  api<{ trip: Trip }>(`/api/events/trips/${id}`, { 
+    method: 'PUT', 
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(tripData) 
+  });
 
 export async function createEvent(eventData: Omit<Trip, '_id' | 'eventType'>) {
   return api('/api/events', {
@@ -207,6 +211,15 @@ export async function cancelRegistration(registrationId: string) {
   return api(`/api/events/registrations/${registrationId}/cancel`, {
     method: 'DELETE'
   })
+}
+
+export async function getEventAttendeesCount(eventId: string) {
+  try {
+    return api<{ eventId: string; eventName: string; eventType: string; registrationCount: number; participantsCount: number; uniqueAttendees: number }>(`/api/events/${eventId}/attendees-count`, { method: 'GET' })
+  } catch (error) {
+    console.error('Error fetching attendees count:', error)
+    throw error
+  }
 }
 
 export async function getEventComments(eventId: string) {
@@ -252,6 +265,22 @@ export async function sendWorkshopCertificates(workshopId: string) {
     return response
   } catch (error) {
     console.error('Error sending certificates:', error)
+    throw error
+  }
+}
+
+export interface RegisteredUser {
+  name: string;
+  email: string;
+  role: string;
+  gucId: string;
+}
+
+export async function getRegisteredUsersForExport(eventId: string) {
+  try {
+    return api<{ eventId: string; eventName: string; eventType: string; users: RegisteredUser[] }>(`/api/events/${eventId}/registered-users`, { method: 'GET' })
+  } catch (error) {
+    console.error('Error fetching registered users:', error)
     throw error
   }
 }

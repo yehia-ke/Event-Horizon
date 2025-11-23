@@ -9,8 +9,11 @@ export async function api<T = unknown>(path: string, options: ReqOptions = {}): 
     'Accept': 'application/json',
   }
 
-  // Only set Content-Type to JSON if not FormData
-  if (!(options && options.headers) && !(options.body instanceof FormData)) {
+  // Only set default Content-Type if not already provided
+  const hasContentType = options.headers && Object.keys(options.headers).some(
+    key => key.toLowerCase() === 'content-type'
+  )
+  if (!hasContentType) {
     headers['Content-Type'] = 'application/json'
   }
 

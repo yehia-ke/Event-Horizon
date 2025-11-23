@@ -339,6 +339,39 @@ export async function getEventRegistrations(req, res) {
   }
 }
 
+// Report: total attendees for an event (registrations, participants, and unique attendees)
+export async function getEventAttendeesCount(req, res) {
+  try {
+    const { eventId } = req.params;
+
+    // Find the event
+    const event = await Event.findById(eventId).lean();
+    if (!event) return res.status(404).json({ message: 'Event not found' });
+
+    // Count registration records that match the event by name and type
+    const registrations = await EventRegistration.find({ eventName: event.eventName, eventType: event.eventType }).select('user');
+
+    // Collect user IDs from registrations and event participants
+    const registrationUserIds = registrations.map(r => (r.user ? r.user.toString() : null)).filter(Boolean);
+    const participantIds = (event.participants || []).map(p => p.toString());
+
+    // Compute unique attendees (union of both sets)
+    const uniqueSet = new Set([...registrationUserIds, ...participantIds]);
+
+    res.json({
+      eventId: event._id,
+      eventName: event.eventName,
+      eventType: event.eventType,
+      registrationCount: registrations.length,
+      participantsCount: participantIds.length,
+      uniqueAttendees: uniqueSet.size
+    });
+  } catch (error) {
+    console.error('Error fetching attendees count:', error);
+    res.status(500).json({ message: 'Server error', error: error.message });
+  }
+}
+
 // Delete a specific registration (Admin only)
 export async function deleteRegistration(req, res) {
   try {
@@ -351,6 +384,75 @@ export async function deleteRegistration(req, res) {
 
     res.json({ message: 'Registration deleted successfully' });
   } catch (error) {
+    res.status(500).json({ message: 'Server error', error: error.message });
+  }
+}
+
+// Get registered users with details for export (Admin/Events Office only)
+export async function getRegisteredUsersForExport(req, res) {
+  try {
+    const { eventId } = req.params;
+
+    // Find the event
+    const event = await Event.findById(eventId).populate('participants', 'firstName lastName email role gucId').lean();
+    if (!event) {
+      return res.status(404).json({ message: 'Event not found' });
+    }
+
+    // Don't allow export for conferences
+    if (event.eventType === 'conference') {
+      return res.status(400).json({ message: 'Export not available for conferences' });
+    }
+
+    // Get registrations from EventRegistration model
+    const registrations = await EventRegistration.find({ 
+      eventName: event.eventName, 
+      eventType: event.eventType 
+    }).populate('user', 'firstName lastName email role gucId').lean();
+
+    // Collect user details from both sources
+    const userMap = new Map();
+
+    // Add users from participants
+    if (event.participants && event.participants.length > 0) {
+      event.participants.forEach(user => {
+        if (user && user._id) {
+          userMap.set(user._id.toString(), {
+            name: `${user.firstName || ''} ${user.lastName || ''}`.trim(),
+            email: user.email || '',
+            role: user.role || '',
+            gucId: user.gucId || ''
+          });
+        }
+      });
+    }
+
+    // Add users from registrations
+    registrations.forEach(reg => {
+      if (reg.user && reg.user._id) {
+        const userId = reg.user._id.toString();
+        if (!userMap.has(userId)) {
+          userMap.set(userId, {
+            name: `${reg.user.firstName || ''} ${reg.user.lastName || ''}`.trim(),
+            email: reg.user.email || '',
+            role: reg.user.role || '',
+            gucId: reg.user.gucId || ''
+          });
+        }
+      }
+    });
+
+    // Convert map to array
+    const users = Array.from(userMap.values());
+
+    res.json({
+      eventId: event._id,
+      eventName: event.eventName,
+      eventType: event.eventType,
+      users
+    });
+  } catch (error) {
+    console.error('Error fetching registered users for export:', error);
     res.status(500).json({ message: 'Server error', error: error.message });
   }
 }

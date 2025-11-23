@@ -3,6 +3,7 @@ import morgan from 'morgan';
 import cors from 'cors';
 import path from 'path';
 import { fileURLToPath } from 'url';
+
 import { dirname } from 'path';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -22,7 +23,8 @@ import vendorRoutes from './routes/vendorRoutes.js';
 import favoriteRoutes from './routes/favoriteRoutes.js';
 import paymentRoutes from './routes/payment.js';
 import notificationRoutes from './routes/notifications.js';
-// ...existing code...
+import loyaltyProgramRoutes from './routes/loyaltyProgram.js';
+import salesRoutes from './routes/sales.js';
 
 const app = express();
 
@@ -50,9 +52,12 @@ app.use('/api/favorites', favoriteRoutes);
 
 app.use('/api/bazaars', bazaarRoutes);
 app.use("/api/vendors", vendorRoutes);
+app.use('/api/favorites', favoriteRoutes);
 app.use('/api/payments', paymentRoutes);
 app.use("/api/vendorapplications", vendorApplicationRoutes);
 app.use('/api/notifications', notificationRoutes);
+app.use('/api/loyalty-program', loyaltyProgramRoutes);
+app.use('/api/sales', salesRoutes);
 
 // Not found
 app.use((req, res, next) => {

@@ -54,6 +54,7 @@ export function ManageTrips({ isOpen, onClose, selectedTrip }: ManageTripsProps)
     const validationErrors: Record<string, string> = {};
     const name = (formData.eventName || '').toString().trim();
     const location = (formData.location || '').toString().trim();
+    const description = (formData.description || '').toString().trim();
     const price = Number(formData.price ?? 0); // Default to 0 (free) if not provided
     const capacity = Number(formData.capacity ?? NaN);
     const start = formData.startTime ? new Date(formData.startTime) : null;
@@ -62,6 +63,7 @@ export function ManageTrips({ isOpen, onClose, selectedTrip }: ManageTripsProps)
 
     if (!name) validationErrors.eventName = 'Event name is required';
     if (!location) validationErrors.location = 'Location is required';
+    if (!description) validationErrors.description = 'Description is required';
     if (!formData.startTime) validationErrors.startTime = 'Start time is required';
     if (!formData.endTime) validationErrors.endTime = 'End time is required';
     if (!formData.registrationDeadline) validationErrors.registrationDeadline = 'Registration deadline is required';
@@ -160,8 +162,10 @@ export function ManageTrips({ isOpen, onClose, selectedTrip }: ManageTripsProps)
             id="description"
             value={formData.description || ""}
             onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-            className="w-full bg-[#1a1629] border border-[#3b2f52] rounded-lg p-2 text-gray-200"
+            aria-invalid={!!errors.description}
+            className={`w-full bg-[#1a1629] border rounded-lg p-2 text-gray-200 ${errors.description ? 'border-red-500' : 'border-[#3b2f52]'}`}
           />
+          {errors.description && <p className="text-xs text-red-400">{errors.description}</p>}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
             <label htmlFor="start-time" className="text-xs text-gray-400">Start Time</label>
             <input id="start-time" type="datetime-local" placeholder="Start Time"

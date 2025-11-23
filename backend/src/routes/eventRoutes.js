@@ -4,10 +4,12 @@ import {
   getMyEventRegistrations,
   getMyRegisteredEvents,
   getAllRegistrations,
+  getEventAttendeesCount,
   getEventRegistrations,
   deleteRegistration,
   debugUserEventState,
-  cancelRegistration
+  cancelRegistration,
+  getRegisteredUsersForExport
 } from '../controllers/eventRegistrationController.js';
 import { authenticateToken, requireAdmin, requireAdminOrEventsOffice, requireEventsOffice, requireProfessorOrEventsOffice } from '../middleware/auth.js';
 import { 
@@ -48,6 +50,11 @@ router.delete('/:eventId/comments/:commentId', authenticateToken, deleteEventCom
 // Create event - Professors can only create workshops, Events Office can create all event types
 router.post('/', authenticateToken, requireProfessorOrEventsOffice, createEvent);
 
+/* ----------------------------- SPECIFIC ROUTES (must come before generic :eventId routes) ----------------------------- */
+// Edit routes - specific routes first
+router.put('/trips/:id', authenticateToken, isEventsOffice, editTrip);
+router.put('/workshops/:workshopId', authenticateToken, updateWorkshopEvent);
+
 /* ----------------------------- EVENTS OFFICE ROUTES ----------------------------- */
 // Workshop management routes
 router.post('/:eventId/approve', authenticateToken, requireEventsOffice, approveWorkshop);
@@ -61,9 +68,11 @@ router.post('/:eventId/unrequest-edit', authenticateToken, requireEventsOffice, 
 // Send certificates for completed workshops
 router.post('/:workshopId/send-certificates', authenticateToken, requireEventsOffice, sendWorkshopCertificates);
 
-// Edit routes - specific routes first
-router.put('/trips/:id', authenticateToken, isEventsOffice, editTrip);
-router.put('/workshops/:workshopId', authenticateToken, updateWorkshopEvent);
+// Report: attendees count for an event (admin or events office)
+router.get('/:eventId/attendees-count', authenticateToken, requireAdminOrEventsOffice, getEventAttendeesCount);
+
+// Export: get registered users with details for Excel export (admin or events office)
+router.get('/:eventId/registered-users', authenticateToken, requireAdminOrEventsOffice, getRegisteredUsersForExport);
 
 // Delete event route (admin or events office)
 router.delete('/:eventId', authenticateToken, requireAdminOrEventsOffice, deleteEvent);

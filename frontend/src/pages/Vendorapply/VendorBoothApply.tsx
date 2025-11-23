@@ -17,11 +17,25 @@ export default function VendorBoothApplyPage({ onSuccess }: VendorBoothApplyPage
   const [boothSize, setBoothSize] = useState("2x2");
   const [durationWeeks, setDurationWeeks] = useState(1);
   const [location, setLocation] = useState("");
+  const [clickPosition, setClickPosition] = useState<{ x: number; y: number } | null>(null);
   const [attendees, setAttendees] = useState<Attendee[]>([{ name: "", email: "", idDocument: null }]);
   const [specialRequirements, setSpecialRequirements] = useState("");
   const [requestMessage, setRequestMessage] = useState("");
   const [statusMessage, setStatusMessage] = useState("");
   const [loading, setLoading] = useState(false);
+
+  const handleMapClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    
+    // Calculate relative position (0-1 range)
+    const relativeX = (x / rect.width * 100).toFixed(2);
+    const relativeY = (y / rect.height * 100).toFixed(2);
+    
+    setClickPosition({ x, y });
+    setLocation(`X${relativeX}Y${relativeY}`);
+  };
 
   const handleAttendeeChange = (index: number, field: "name" | "email", value: string) => {
     const updated = [...attendees];
@@ -202,37 +216,66 @@ export default function VendorBoothApplyPage({ onSuccess }: VendorBoothApplyPage
      
           <div>
             <label className="block mb-2 text-sm font-medium text-gray-300">Booth Location *</label>
-            <p className="text-xs text-gray-400 mb-3">Select your preferred location on the platform map</p>
+            <p className="text-xs text-gray-400 mb-3">Click on the map to select your preferred booth location</p>
             <div className="bg-[#1a1629] border border-[#3b2a5e] rounded-lg p-4">
-              <div className="grid grid-cols-5 gap-2 mb-3">
-                {Array.from({ length: 25 }).map((_, i) => {
-                  const row = Math.floor(i / 5) + 1;
-                  const col = (i % 5) + 1;
-                  const cellId = `R${row}C${col}`;
-                  return (
-                    <button
-                      key={cellId}
-                      type="button"
-                      onClick={() => setLocation(cellId)}
-                      className={`w-12 h-12 flex items-center justify-center border rounded-lg cursor-pointer text-xs font-medium transition-all
-                        ${location === cellId 
-                          ? "bg-[#a78bfa] text-white border-[#a78bfa] shadow-lg" 
-                          : "bg-[#2a2440] text-gray-300 border-[#3b2a5e] hover:bg-[#3b2a5e] hover:text-white"
-                        }`}
-                    >
-                      {cellId}
-                    </button>
-                  );
-                })}
+              <div 
+                className="relative cursor-crosshair border-2 border-[#3b2a5e] rounded-lg overflow-hidden"
+                onClick={handleMapClick}
+                style={{ 
+                  backgroundImage: 'url(/map-of-platform.png)',
+                  backgroundSize: 'contain',
+                  backgroundRepeat: 'no-repeat',
+                  backgroundPosition: 'center',
+                  minHeight: '400px',
+                  maxHeight: '600px',
+                  aspectRatio: 'auto'
+                }}
+              >
+                <img 
+                  src="/map-of-platform.png" 
+                  alt="Platform Map" 
+                  className="w-full h-auto opacity-0 pointer-events-none"
+                  style={{ minHeight: '400px' }}
+                />
+                
+                {/* Marker for selected position */}
+                {clickPosition && (
+                  <div
+                    className="absolute w-6 h-6 -ml-3 -mt-3 pointer-events-none"
+                    style={{ 
+                      left: `${clickPosition.x}px`, 
+                      top: `${clickPosition.y}px` 
+                    }}
+                  >
+                    <div className="relative w-full h-full">
+                      <div className="absolute inset-0 bg-[#a78bfa] rounded-full animate-ping opacity-75"></div>
+                      <div className="absolute inset-0 bg-[#a78bfa] rounded-full border-2 border-white"></div>
+                    </div>
+                  </div>
+                )}
               </div>
+              
               {location && (
-                <p className="text-center text-[#a78bfa] font-medium">
-                  ✅ Selected Location: <strong>{location}</strong>
-                </p>
+                <div className="mt-3 p-3 bg-[#2a2440] rounded-lg border border-[#a78bfa]">
+                  <p className="text-center text-[#a78bfa] font-medium">
+                    ✅ Selected Location: <strong>{location}</strong>
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLocation("");
+                      setClickPosition(null);
+                    }}
+                    className="mt-2 w-full text-sm text-gray-400 hover:text-white transition-colors"
+                  >
+                    Clear Selection
+                  </button>
+                </div>
               )}
+              
               {!location && (
-                <p className="text-center text-gray-400 text-sm">
-                  Click on a cell to select your booth location
+                <p className="mt-3 text-center text-gray-400 text-sm">
+                  Click anywhere on the map to select your booth location
                 </p>
               )}
             </div>

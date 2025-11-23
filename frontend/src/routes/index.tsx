@@ -13,6 +13,7 @@ import ProfessorHome from '../pages/Professor/ProfessorHome'
 import TAHome from '../pages/TA/TAHome'
 import EventsOfficeHome from '../pages/EventsOffice/EventsOfficeHome'
 import SessionManagement from '../pages/EventsOffice/SessionManagement'
+import EventAttendeesReport from '../pages/EventsOffice/EventAttendeesReport'
 import VendorBazaarsList from '../pages/Vendor/VendorBazaarsList'
 import VendorRequests from '../pages/VendorRequests/VendorRequests'
 import MyConferences from '../pages/EventsOffice/MyConferences'
@@ -27,11 +28,9 @@ import EditBazaar from '../pages/EditBazaar/editBazaar';
 import VendorApplyPage from "../pages/Vendorapply/VendorApply";
 import ViewApplicants from "../pages/EventsOffice/ViewApplicants";
 import Profile from '../pages/Profile/Profile'
-
-
-
-
-
+import LoyaltyPartners from "../pages/LoyaltyPartners/LoyaltyPartners";
+import LoyaltyProgramRequests from "../pages/LoyaltyProgramRequests/LoyaltyProgramRequests";
+import SalesReport from "../pages/SalesReport/SalesReport";
 
 // Components
 import RequireAdmin from '../components/RequireAdmin/RequireAdmin'
@@ -66,13 +65,18 @@ const AppRoutes: React.FC = () => {
       
       {/* Protected Role-based Routes */}
       <Route path="/admin/vendor-requests" element={<RequireAdmin><VendorRequests /></RequireAdmin>} />
+      <Route path="/admin/loyalty-requests" element={<RequireAdmin><LoyaltyProgramRequests /></RequireAdmin>} />
       <Route path="/admin" element={<RequireAdmin><AdminDashboard /></RequireAdmin>} />
       <Route path="/student" element={<ProtectedRoute allowedRoles={['student']}><StudentHome /></ProtectedRoute>} />
       <Route path="/staff" element={<ProtectedRoute allowedRoles={['staff']}><StaffHome /></ProtectedRoute>} />
       <Route path="/professor" element={<ProtectedRoute allowedRoles={['professor']}><ProfessorHome /></ProtectedRoute>} />
       <Route path="/ta" element={<ProtectedRoute allowedRoles={['ta']}><TAHome /></ProtectedRoute>} />
       <Route path="/events-office/vendor-requests" element={<ProtectedRoute allowedRoles={['events_office']}><VendorRequests /></ProtectedRoute>} />
+      <Route path="/events-office/loyalty-requests" element={<ProtectedRoute allowedRoles={['events_office']}><LoyaltyProgramRequests /></ProtectedRoute>} />
       <Route path="/events-office/sessions" element={<ProtectedRoute allowedRoles={['events_office']}><SessionManagement /></ProtectedRoute>} />
+  <Route path="/events-office/reports/attendees" element={<ProtectedRoute allowedRoles={['events_office','admin']}><EventAttendeesReport /></ProtectedRoute>} />
+  <Route path="/events-office/reports/sales" element={<ProtectedRoute allowedRoles={['events_office','admin']}><SalesReport /></ProtectedRoute>} />
+  <Route path="/admin/reports/sales" element={<RequireAdmin><SalesReport /></RequireAdmin>} />
       <Route path="/events-office" element={<ProtectedRoute allowedRoles={['events_office']}><EventsOfficeHome /></ProtectedRoute>} />
       <Route path="/my-conferences" element={<ProtectedRoute allowedRoles={['events_office']}><MyConferences /></ProtectedRoute>} />
       <Route
@@ -97,6 +101,7 @@ const AppRoutes: React.FC = () => {
       <Route path="/workshops/create" element={<ProtectedRoute allowedRoles={['professor']}><WorkshopCreate /></ProtectedRoute>} />
       <Route path="/court-schedules" element={<ProtectedRoute allowedRoles={['student']}><CourtSchedule /></ProtectedRoute>} />
       <Route path="/gym-schedule" element={<ProtectedRoute allowedRoles={['student','staff','ta','professor','events_office']}><GymSchedule /></ProtectedRoute>}></Route>
+      <Route path="/loyalty-partners" element={<ProtectedRoute allowedRoles={['student','staff','ta','professor','events_office','admin']}><LoyaltyPartners /></ProtectedRoute>}></Route>
 
       <Route path="*" element={<NotFound />} />
     </Routes>
