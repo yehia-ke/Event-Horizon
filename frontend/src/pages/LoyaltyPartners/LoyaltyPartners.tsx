@@ -35,11 +35,20 @@ export default function LoyaltyPartners() {
     setLoading(true);
     try {
       const result = await getAllActiveLoyaltyPrograms();
+      console.log('Loyalty programs API response:', result);
+      console.log('Is array?', Array.isArray(result));
+      console.log('Type:', typeof result);
+      
       if (Array.isArray(result)) {
         setPartners(result);
+        console.log('Set partners:', result.length, 'programs');
+      } else {
+        console.warn('Result is not an array:', result);
+        setPartners([]);
       }
     } catch (error) {
       console.error('Error loading loyalty partners:', error);
+      setPartners([]);
     } finally {
       setLoading(false);
     }

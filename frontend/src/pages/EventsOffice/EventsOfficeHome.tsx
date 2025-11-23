@@ -3,7 +3,6 @@ import { logout } from '../../api/auth';
 import { ManageTrips } from '../../components/ManageTrips/ManageTrips';
 import { useState, useEffect } from 'react';
 import { getAllEvents, type Trip, type Event } from '../../api/events';
-import { Link } from 'react-router-dom';
 import NotificationCenter from '../../components/NotificationCenter/NotificationCenter';
 
 export default function EventsOfficeHome() {
@@ -139,49 +138,6 @@ export default function EventsOfficeHome() {
               ➕ Create Bazaar
             </button>
 
-            {/* NEW BUTTON FOR ATTENDEES REPORT */}
-            <Link
-              to="/events-office/reports/attendees"
-              className="flex items-center gap-2 bg-[#3a7ced] bg-opacity-60 hover:bg-opacity-80 text-white px-4 py-2 rounded-lg transition-colors duration-200 border border-gray-600 hover:border-[#a78bfa]"
-            >
-              <svg
-                className="w-4 h-4"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M9 17v2m-3-6v6m-3-2v2m9-2v2m-6-2v2m-6-2v2M9 13H3c-.552 0-1-.448-1-1s.448-1 1-1h6V7c0-1.105.895-2 2-2s2 .895 2 2v4h6c.552 0 1 .448 1 1s-.448 1-1 1h-6v6c0 1.105-.895 2-2 2s-2-.895-2-2v-6z"
-                />
-              </svg>
-              <span>Attendees Report</span>
-            </Link>
-            
-            {/* SALES REPORT BUTTON */}
-            <Link
-              to="/events-office/reports/sales"
-              className="flex items-center gap-2 bg-green-600 bg-opacity-60 hover:bg-opacity-80 text-white px-4 py-2 rounded-lg transition-colors duration-200 border border-gray-600 hover:border-green-400"
-            >
-              <svg
-                className="w-4 h-4"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-                />
-              </svg>
-              <span>💰 Sales Report</span>
-            </Link>
-            {/* END SALES REPORT BUTTON */}
-            
             <button
               onClick={() => navigate('/events-office/loyalty-requests')}
               className="flex items-center gap-2 bg-[#f59e0b] bg-opacity-60 hover:bg-opacity-80 text-white px-4 py-2 rounded-lg transition-colors duration-200 border border-gray-600 hover:border-[#f59e0b]"

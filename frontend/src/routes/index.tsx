@@ -13,7 +13,6 @@ import ProfessorHome from '../pages/Professor/ProfessorHome'
 import TAHome from '../pages/TA/TAHome'
 import EventsOfficeHome from '../pages/EventsOffice/EventsOfficeHome'
 import SessionManagement from '../pages/EventsOffice/SessionManagement'
-import EventAttendeesReport from '../pages/EventsOffice/EventAttendeesReport'
 import VendorBazaarsList from '../pages/Vendor/VendorBazaarsList'
 import VendorRequests from '../pages/VendorRequests/VendorRequests'
 import MyConferences from '../pages/EventsOffice/MyConferences'
@@ -30,7 +29,6 @@ import ViewApplicants from "../pages/EventsOffice/ViewApplicants";
 import Profile from '../pages/Profile/Profile'
 import LoyaltyPartners from "../pages/LoyaltyPartners/LoyaltyPartners";
 import LoyaltyProgramRequests from "../pages/LoyaltyProgramRequests/LoyaltyProgramRequests";
-import SalesReport from "../pages/SalesReport/SalesReport";
 
 // Components
 import RequireAdmin from '../components/RequireAdmin/RequireAdmin'
@@ -74,9 +72,6 @@ const AppRoutes: React.FC = () => {
       <Route path="/events-office/vendor-requests" element={<ProtectedRoute allowedRoles={['events_office']}><VendorRequests /></ProtectedRoute>} />
       <Route path="/events-office/loyalty-requests" element={<ProtectedRoute allowedRoles={['events_office']}><LoyaltyProgramRequests /></ProtectedRoute>} />
       <Route path="/events-office/sessions" element={<ProtectedRoute allowedRoles={['events_office']}><SessionManagement /></ProtectedRoute>} />
-  <Route path="/events-office/reports/attendees" element={<ProtectedRoute allowedRoles={['events_office','admin']}><EventAttendeesReport /></ProtectedRoute>} />
-  <Route path="/events-office/reports/sales" element={<ProtectedRoute allowedRoles={['events_office','admin']}><SalesReport /></ProtectedRoute>} />
-  <Route path="/admin/reports/sales" element={<RequireAdmin><SalesReport /></RequireAdmin>} />
       <Route path="/events-office" element={<ProtectedRoute allowedRoles={['events_office']}><EventsOfficeHome /></ProtectedRoute>} />
       <Route path="/my-conferences" element={<ProtectedRoute allowedRoles={['events_office']}><MyConferences /></ProtectedRoute>} />
       <Route

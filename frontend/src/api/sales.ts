@@ -9,14 +9,18 @@ export interface SalesReportEvent {
   endTime: string;
   status: string;
   price: number;
-  attendeeCount: number;
-  revenue: number;
+  totalAttendeeCount: number;  // Total registered (paid + unpaid)
+  paidCount: number;            // How many actually paid
+  revenue: number;              // Actual revenue from completed payments
+  attendeeCount?: number;       // Deprecated, use totalAttendeeCount
 }
 
 export interface SalesReportSummary {
   totalEvents: number;
   totalRevenue: number;
-  totalAttendees: number;
+  totalPaidAttendees?: number;        // People who actually paid
+  totalRegisteredAttendees?: number;  // Total registrations (includes unpaid)
+  totalAttendees?: number;            // Deprecated, use totalRegisteredAttendees
   averageRevenuePerEvent: number;
 }
 

@@ -1,8 +1,10 @@
 import { useNavigate } from 'react-router-dom'
 import { useEffect, useState } from 'react'
 import type { Event } from '../../api/events'
-import { getAllEvents, archiveEvent } from '../../api/events'
+import { getAllEvents, archiveEvent, getEventAttendeesCount, getRegisteredUsersForExport } from '../../api/events'
 import EventCard from '../../components/EventCard/EventCard'
+import { getSalesReport, type SalesReportEvent } from '../../api/sales'
+import ExcelJS from 'exceljs'
 
 // Type for user objects that might be in ownerId
 interface UserReference {
@@ -34,6 +36,13 @@ export default function Events() {
   const [showArchived, setShowArchived] = useState(false)
   const [refreshTrigger, setRefreshTrigger] = useState(0)
   const useServerFilters = search.trim().length > 0 || professorFilter.trim().length > 0 || filterEventType !== '' || locationFilter.trim().length > 0 || startDateFilter !== '' || endDateFilter !== '' || sortBy !== ''
+
+  // Events Office Reports State
+  const [showReports, setShowReports] = useState(false)
+  const [reportView, setReportView] = useState<'sales' | 'attendees'>('sales')
+  const [salesData, setSalesData] = useState<SalesReportEvent[]>([])
+  const [salesSummary, setSalesSummary] = useState({ totalRevenue: 0, totalPaidAttendees: 0, totalRegisteredAttendees: 0 })
+  const [exportingEventId, setExportingEventId] = useState<string | null>(null)
 
   // Get current user info from JWT
   function getCurrentUserInfo() {
@@ -93,6 +102,99 @@ export default function Events() {
       setLoading(false)
     }
   }
+
+  // Load sales report for Events Office
+  const loadSalesReport = async () => {
+    try {
+      const data = await getSalesReport({
+        eventType: filterEventType || undefined,
+        startDate: startDateFilter || undefined,
+        endDate: endDateFilter || undefined,
+        sortBy: sortBy === 'date:asc' ? 'asc' : sortBy === 'date:desc' ? 'desc' : undefined
+      })
+      if (data.success) {
+        setSalesData(data.events)
+        setSalesSummary({
+          totalRevenue: data.summary.totalRevenue,
+          totalPaidAttendees: data.summary.totalPaidAttendees || 0,
+          totalRegisteredAttendees: data.summary.totalRegisteredAttendees || data.summary.totalAttendees || 0
+        })
+      }
+    } catch (err) {
+      console.error('Error loading sales report:', err)
+    }
+  }
+
+  // Export attendees to Excel
+  const exportAttendees = async (eventId: string, eventName: string) => {
+    try {
+      setExportingEventId(eventId)
+      const response = await getRegisteredUsersForExport(eventId)
+      
+      // Handle response that might be wrapped in an object
+      const users = Array.isArray(response) ? response : response?.users || response?.data || []
+      
+      if (!users || users.length === 0) {
+        alert('No attendees found for this event')
+        return
+      }
+
+      const workbook = new ExcelJS.Workbook()
+      const worksheet = workbook.addWorksheet('Attendees')
+
+      worksheet.columns = [
+        { header: 'Name', key: 'name', width: 30 },
+        { header: 'Email', key: 'email', width: 35 },
+        { header: 'Student/Staff ID', key: 'studentOrStaffId', width: 20 },
+        { header: 'Registration Date', key: 'registrationDate', width: 20 },
+        { header: 'Payment Status', key: 'paymentStatus', width: 18 },
+        { header: 'Payment Method', key: 'paymentMethod', width: 18 },
+        { header: 'Amount Paid', key: 'amount', width: 15 }
+      ]
+
+      users.forEach((user: any) => {
+        worksheet.addRow({
+          name: user.name,
+          email: user.email,
+          studentOrStaffId: user.studentOrStaffId,
+          registrationDate: user.registrationDate ? new Date(user.registrationDate).toLocaleDateString() : 'N/A',
+          paymentStatus: user.paymentStatus || 'not_required',
+          paymentMethod: user.paymentMethod || 'none',
+          amount: user.amount ? `$${user.amount.toFixed(2)}` : '$0.00'
+        })
+      })
+
+      worksheet.getRow(1).font = { bold: true }
+      worksheet.getRow(1).fill = {
+        type: 'pattern',
+        pattern: 'solid',
+        fgColor: { argb: 'FFD3D3D3' }
+      }
+
+      const buffer = await workbook.xlsx.writeBuffer()
+      const blob = new Blob([buffer], {
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+      })
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `${eventName.replace(/[^a-z0-9]/gi, '_')}_attendees.xlsx`
+      a.click()
+      URL.revokeObjectURL(url)
+    } catch (err) {
+      console.error('Export error:', err)
+      alert('Failed to export attendees')
+    } finally {
+      setExportingEventId(null)
+    }
+  }
+
+  // Load sales report when switching to reports view
+  useEffect(() => {
+    if (showReports && currentUserType === 'events_office') {
+      loadSalesReport()
+    }
+  }, [showReports, filterEventType, startDateFilter, endDateFilter, sortBy])
 
   useEffect(() => {
     // Validate date range before fetching
@@ -320,6 +422,62 @@ export default function Events() {
             Back to Dashboard
           </button>
         </div>
+
+        {/* Events Office Reports Toggle */}
+        {currentUserType === 'events_office' && (
+          <div className="bg-[#1a1629] rounded-xl p-4 mb-6 border border-[#271E37]">
+            <div className="flex gap-2">
+              <button
+                onClick={() => setShowReports(false)}
+                className={`px-4 py-2 rounded-lg transition-colors ${
+                  !showReports
+                    ? 'bg-[#7c3aed] text-white'
+                    : 'bg-[#271E37] text-gray-300 hover:bg-[#3d2b5a]'
+                }`}
+              >
+                📋 Events List
+              </button>
+              <button
+                onClick={() => {setShowReports(true); setReportView('sales')}}
+                className={`px-4 py-2 rounded-lg transition-colors ${
+                  showReports && reportView === 'sales'
+                    ? 'bg-[#7c3aed] text-white'
+                    : 'bg-[#271E37] text-gray-300 hover:bg-[#3d2b5a]'
+                }`}
+              >
+                💰 Sales Report
+              </button>
+              <button
+                onClick={() => {setShowReports(true); setReportView('attendees')}}
+                className={`px-4 py-2 rounded-lg transition-colors ${
+                  showReports && reportView === 'attendees'
+                    ? 'bg-[#7c3aed] text-white'
+                    : 'bg-[#271E37] text-gray-300 hover:bg-[#3d2b5a]'
+                }`}
+              >
+                👥 Attendees Report
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Sales Summary (only when in sales report view) */}
+        {showReports && reportView === 'sales' && currentUserType === 'events_office' && (
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+            <div className="bg-[#1a1629] border border-[#271E37] rounded-xl p-4">
+              <p className="text-gray-400 text-sm">Total Revenue</p>
+              <p className="text-2xl font-bold text-green-400 mt-1">${salesSummary.totalRevenue.toFixed(2)}</p>
+            </div>
+            <div className="bg-[#1a1629] border border-[#271E37] rounded-xl p-4">
+              <p className="text-gray-400 text-sm">Paid Attendees</p>
+              <p className="text-2xl font-bold text-blue-400 mt-1">{salesSummary.totalPaidAttendees}</p>
+            </div>
+            <div className="bg-[#1a1629] border border-[#271E37] rounded-xl p-4">
+              <p className="text-gray-400 text-sm">Total Registered</p>
+              <p className="text-2xl font-bold text-purple-400 mt-1">{salesSummary.totalRegisteredAttendees}</p>
+            </div>
+          </div>
+        )}
         
         <div className="mb-8 flex items-center gap-3 flex-wrap">
           <input
@@ -458,6 +616,101 @@ export default function Events() {
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
             </svg>
             {error}
+          </div>
+        ) : showReports && currentUserType === 'events_office' ? (
+          // Reports View for Events Office
+          <div className="bg-[#1a1629] rounded-xl border border-[#271E37] overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full">
+                <thead className="bg-[#271E37]">
+                  <tr>
+                    <th className="px-6 py-4 text-left text-sm font-semibold text-[#a78bfa]">Event Name</th>
+                    <th className="px-6 py-4 text-left text-sm font-semibold text-[#a78bfa]">Type</th>
+                    <th className="px-6 py-4 text-left text-sm font-semibold text-[#a78bfa]">Date</th>
+                    {reportView === 'sales' ? (
+                      <>
+                        <th className="px-6 py-4 text-right text-sm font-semibold text-[#a78bfa]">Price</th>
+                        <th className="px-6 py-4 text-right text-sm font-semibold text-[#a78bfa]">Paid</th>
+                        <th className="px-6 py-4 text-right text-sm font-semibold text-[#a78bfa]">Revenue</th>
+                      </>
+                    ) : (
+                      <>
+                        <th className="px-6 py-4 text-right text-sm font-semibold text-[#a78bfa]">Registered</th>
+                        <th className="px-6 py-4 text-center text-sm font-semibold text-[#a78bfa]">Actions</th>
+                      </>
+                    )}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#271E37]">
+                  {reportView === 'sales' ? (
+                    salesData.map((sale) => (
+                      <tr key={sale.eventId} className="hover:bg-[#271E37] transition-colors">
+                        <td className="px-6 py-4">
+                          <div>
+                            <p className="text-white font-medium">{sale.eventName}</p>
+                            <p className="text-sm text-gray-400">{sale.location || 'N/A'}</p>
+                          </div>
+                        </td>
+                        <td className="px-6 py-4">
+                          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-[#7c3aed] bg-opacity-20 text-[#a78bfa] capitalize">
+                            {sale.eventType}
+                          </span>
+                        </td>
+                        <td className="px-6 py-4 text-gray-300">
+                          {new Date(sale.startTime).toLocaleDateString()}
+                        </td>
+                        <td className="px-6 py-4 text-right text-gray-300">
+                          ${sale.price.toFixed(2)}
+                        </td>
+                        <td className="px-6 py-4 text-right text-gray-300">
+                          {sale.paidCount}
+                        </td>
+                        <td className="px-6 py-4 text-right font-semibold text-green-400">
+                          ${sale.revenue.toFixed(2)}
+                        </td>
+                      </tr>
+                    ))
+                  ) : (
+                    events.map((event) => (
+                      <tr key={event._id} className="hover:bg-[#271E37] transition-colors">
+                        <td className="px-6 py-4">
+                          <div>
+                            <p className="text-white font-medium">{event.eventName}</p>
+                            <p className="text-sm text-gray-400">{event.location || 'N/A'}</p>
+                          </div>
+                        </td>
+                        <td className="px-6 py-4">
+                          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-[#7c3aed] bg-opacity-20 text-[#a78bfa] capitalize">
+                            {event.eventType}
+                          </span>
+                        </td>
+                        <td className="px-6 py-4 text-gray-300">
+                          {new Date(event.startTime).toLocaleDateString()}
+                        </td>
+                        <td className="px-6 py-4 text-right text-gray-300">
+                          {(event.participants?.length || 0)}
+                        </td>
+                        <td className="px-6 py-4 text-center">
+                          <button
+                            onClick={() => exportAttendees(event._id, event.eventName)}
+                            disabled={exportingEventId === event._id}
+                            className="bg-[#7c3aed] hover:bg-[#6d28d9] text-white px-4 py-1 rounded text-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                          >
+                            {exportingEventId === event._id ? 'Exporting...' : '📥 Export'}
+                          </button>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+            
+            {((reportView === 'sales' && salesData.length === 0) || (reportView === 'attendees' && events.length === 0)) && (
+              <div className="text-center py-12">
+                <p className="text-gray-400">No data available</p>
+              </div>
+            )}
           </div>
         ) : (
           <>

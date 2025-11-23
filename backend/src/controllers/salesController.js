@@ -1,10 +1,13 @@
 import { Event } from '../models/Event.js';
 import { EventRegistration } from '../models/EventRegistration.js';
+import { Payment } from '../models/Payment.js';
+import { VendorApplicationRequest } from '../models/VendorApplicationRequest.js';
 
 /**
- * Get sales report with revenue from all events
- * Supports filtering by event type and date range
- * Supports sorting by revenue
+ * Get sales report with ACTUAL revenue from completed payments
+ * Tracks:
+ * - Student/staff payments for trips and workshops (from Payment model)
+ * - Vendor participation fees for bazaars and booths (from VendorApplicationRequest)
  * 
  * Query parameters:
  * - eventType: Filter by event type (workshop, trip, bazaar, booth, conference)
@@ -38,28 +41,52 @@ export async function getSalesReport(req, res) {
     // Fetch all events matching the filter
     const events = await Event.find(filter).lean();
 
-    // Calculate revenue for each event
+    // Calculate ACTUAL revenue for each event from completed payments
     const salesData = await Promise.all(events.map(async (event) => {
       let revenue = 0;
-      let attendeeCount = 0;
+      let paidCount = 0;
+      let totalAttendeeCount = 0;
 
-      // Calculate revenue based on event type
-      if (event.eventType === 'trip' && event.price) {
-        // For trips, revenue = price * number of participants
-        const participants = event.participants || [];
-        attendeeCount = participants.length;
-        revenue = event.price * attendeeCount;
-      } else if (event.eventType === 'workshop' || event.eventType === 'conference') {
-        // For workshops and conferences, check registrations or participants
-        const participants = event.participants || [];
-        attendeeCount = participants.length;
-        // Workshops and conferences might be free, but we track attendees
-        revenue = 0; // Set to 0 unless there's a price field
-      } else if (event.eventType === 'bazaar' || event.eventType === 'booth') {
-        // For bazaars and booths, we might calculate based on vendor participation
-        // For now, we'll set revenue to 0 as there's no price model defined
-        revenue = 0;
-        attendeeCount = 0;
+      // For trips, workshops, and conferences: Get actual payments from Payment model
+      if (event.eventType === 'trip' || event.eventType === 'workshop' || event.eventType === 'conference') {
+        // Count total registered attendees (paid + unpaid)
+        totalAttendeeCount = (event.participants || []).length;
+
+        // Calculate ACTUAL revenue from completed payments only
+        const completedPayments = await Payment.find({
+          event: event._id,
+          paymentStatus: 'completed'
+        }).lean();
+
+        paidCount = completedPayments.length;
+        revenue = completedPayments.reduce((sum, payment) => sum + (payment.amount || 0), 0);
+
+        // Alternative check: Count registrations with completed payment status
+        const paidRegistrations = await EventRegistration.countDocuments({
+          eventName: event.eventName,
+          eventType: event.eventType,
+          paymentStatus: 'completed'
+        });
+
+        // Use the higher count (in case of data inconsistencies)
+        paidCount = Math.max(paidCount, paidRegistrations);
+      }
+
+      // For bazaars and booths: Get vendor participation fees
+      if (event.eventType === 'bazaar' || event.eventType === 'booth') {
+        // Count vendor participants
+        const vendorCount = (event.companies || []).length + (event.vendorParticipants || []).length;
+        totalAttendeeCount = vendorCount;
+
+        // Calculate revenue from PAID vendor applications
+        const paidVendorApplications = await VendorApplicationRequest.find({
+          eventId: event._id,
+          status: 'accepted',
+          paymentStatus: 'paid'
+        }).lean();
+
+        paidCount = paidVendorApplications.length;
+        revenue = paidVendorApplications.reduce((sum, app) => sum + (app.feeAmount || 0), 0);
       }
 
       return {
@@ -71,8 +98,9 @@ export async function getSalesReport(req, res) {
         endTime: event.endTime,
         status: event.status,
         price: event.price || 0,
-        attendeeCount,
-        revenue
+        totalAttendeeCount,    // Total registered (paid + unpaid)
+        paidCount,             // How many actually paid
+        revenue                // Actual revenue from completed payments
       };
     }));
 
@@ -85,14 +113,16 @@ export async function getSalesReport(req, res) {
 
     // Calculate totals
     const totalRevenue = salesData.reduce((sum, item) => sum + item.revenue, 0);
-    const totalAttendees = salesData.reduce((sum, item) => sum + item.attendeeCount, 0);
+    const totalPaidAttendees = salesData.reduce((sum, item) => sum + item.paidCount, 0);
+    const totalRegisteredAttendees = salesData.reduce((sum, item) => sum + item.totalAttendeeCount, 0);
 
     res.json({
       success: true,
       summary: {
         totalEvents: salesData.length,
         totalRevenue,
-        totalAttendees,
+        totalPaidAttendees,         // People who actually paid
+        totalRegisteredAttendees,   // Total registrations (includes unpaid)
         averageRevenuePerEvent: salesData.length > 0 ? totalRevenue / salesData.length : 0
       },
       events: salesData

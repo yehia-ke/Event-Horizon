@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { getMyNotifications, getUnreadCount, getVendorRequestNotifications, getUnreadVendorRequestCount, getLoyaltyProgramNotifications, getUnreadLoyaltyProgramCount, markNotificationAsRead, markAllNotificationsAsRead, deleteNotification, type Notification } from '../../api/notifications'
 
 export default function NotificationCenter() {
+  const navigate = useNavigate()
   const [notifications, setNotifications] = useState<Notification[]>([])
   const [unreadCount, setUnreadCount] = useState(0)
   const [vendorRequestCount, setVendorRequestCount] = useState(0)
@@ -11,6 +13,16 @@ export default function NotificationCenter() {
   const [filter, setFilter] = useState<'all' | 'unread' | 'vendor_requests' | 'loyalty_programs'>('all')
   const [currentUserRole, setCurrentUserRole] = useState<string | null>(null)
 
+  // Debug: Log whenever unread counts change
+  useEffect(() => {
+    console.log('🔔 Notification counts updated:', {
+      unreadCount,
+      vendorRequestCount,
+      loyaltyProgramCount,
+      total: unreadCount + vendorRequestCount + loyaltyProgramCount
+    })
+  }, [unreadCount, vendorRequestCount, loyaltyProgramCount])
+
   useEffect(() => {
     // Get user role from localStorage or context
     const user = localStorage.getItem('user')
@@ -18,10 +30,15 @@ export default function NotificationCenter() {
       try {
         const userData = JSON.parse(user)
         setCurrentUserRole(userData.role)
+        console.log('👤 User role loaded:', userData.role)
       } catch (e) {
         console.error('Error parsing user data:', e)
       }
     }
+    
+    // Initial load
+    console.log('🔄 NotificationCenter mounted - loading initial data')
+    loadUnreadCount()
   }, [])
 
   useEffect(() => {
@@ -67,16 +84,17 @@ export default function NotificationCenter() {
   async function loadUnreadCount() {
     try {
       const result = await getUnreadCount()
-      setUnreadCount(result.count)
+      console.log('Unread count API response:', result)
+      setUnreadCount(result.unreadCount || 0)
       
       // Also load vendor request count if user is admin or events_office
       if (currentUserRole === 'admin' || currentUserRole === 'events_office') {
         try {
           const vendorResult = await getUnreadVendorRequestCount()
-          setVendorRequestCount(vendorResult.count)
+          setVendorRequestCount(vendorResult.count || 0)
           
           const loyaltyResult = await getUnreadLoyaltyProgramCount()
-          setLoyaltyProgramCount(loyaltyResult.count)
+          setLoyaltyProgramCount(loyaltyResult.count || 0)
         } catch (error) {
           console.error('Error loading vendor/loyalty request counts:', error)
         }
@@ -86,23 +104,49 @@ export default function NotificationCenter() {
     }
   }
 
-  async function handleMarkAsRead(notificationId: string) {
+  async function handleNotificationClick(notification: Notification) {
     try {
-      await markNotificationAsRead(notificationId)
-      loadNotifications()
-      loadUnreadCount()
+      console.log('🖱️ Notification clicked:', {
+        id: notification._id,
+        type: notification.type,
+        isRead: notification.isRead,
+        message: notification.message
+      })
+      
+      // Mark as read when clicked
+      if (!notification.isRead) {
+        console.log('📝 Marking notification as read...')
+        await markNotificationAsRead(notification._id)
+        // Update local state immediately
+        setNotifications(prev => 
+          prev.map(n => n._id === notification._id ? { ...n, isRead: true } : n)
+        )
+        setUnreadCount(prev => Math.max(0, prev - 1))
+        console.log('✅ Marked as read')
+      } else {
+        console.log('ℹ️ Notification already read')
+      }
+      
+      // Navigate based on notification type
+      const shouldNavigate = notification.type.includes('event_reminder') || 
+                             notification.type === 'new_event_created' ||
+                             notification.type.includes('workshop')
+      
+      console.log('🔍 Should navigate?', shouldNavigate, {
+        includesEventReminder: notification.type.includes('event_reminder'),
+        isNewEvent: notification.type === 'new_event_created',
+        includesWorkshop: notification.type.includes('workshop')
+      })
+      
+      if (shouldNavigate) {
+        console.log('📍 Navigating to /events')
+        setShowDropdown(false)
+        navigate('/events')
+      } else {
+        console.log('⏸️ Not navigating for this notification type')
+      }
     } catch (error) {
-      console.error('Error marking notification as read:', error)
-    }
-  }
-
-  async function handleMarkAllAsRead() {
-    try {
-      await markAllNotificationsAsRead()
-      loadNotifications()
-      loadUnreadCount()
-    } catch (error) {
-      console.error('Error marking all as read:', error)
+      console.error('❌ Error handling notification click:', error)
     }
   }
 
@@ -143,7 +187,7 @@ export default function NotificationCenter() {
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
         </svg>
         {(unreadCount + vendorRequestCount + loyaltyProgramCount) > 0 && (
-          <span className="absolute top-0 right-0 inline-flex items-center justify-center px-2 py-1 text-xs font-bold leading-none text-white transform translate-x-1/2 -translate-y-1/2 bg-red-600 rounded-full">
+          <span className="absolute top-0 right-0 inline-flex items-center justify-center min-w-[20px] h-5 px-2 py-0.5 text-xs font-bold leading-none text-white transform translate-x-1/2 -translate-y-1/2 bg-red-600 rounded-full border-2 border-[#1a1629] shadow-lg z-10">
             {(unreadCount + vendorRequestCount + loyaltyProgramCount) > 99 ? '99+' : (unreadCount + vendorRequestCount + loyaltyProgramCount)}
           </span>
         )}
@@ -162,17 +206,7 @@ export default function NotificationCenter() {
           <div className="absolute right-0 mt-2 w-96 bg-[#1a1629] border border-[#271E37] rounded-lg shadow-xl z-20 max-h-[500px] overflow-hidden flex flex-col">
             {/* Header */}
             <div className="p-4 border-b border-[#271E37]">
-              <div className="flex items-center justify-between mb-3">
-                <h3 className="text-lg font-semibold text-[#a78bfa]">Notifications</h3>
-                {unreadCount > 0 && (
-                  <button
-                    onClick={handleMarkAllAsRead}
-                    className="text-sm text-[#a78bfa] hover:text-[#8b5cf6] transition-colors"
-                  >
-                    Mark all read
-                  </button>
-                )}
-              </div>
+              <h3 className="text-lg font-semibold text-[#a78bfa] mb-3">Notifications</h3>
               
               {/* Filter Tabs */}
               <div className="flex gap-2">
@@ -241,7 +275,8 @@ export default function NotificationCenter() {
                   {notifications.map((notification) => (
                     <div
                       key={notification._id}
-                      className={`p-4 hover:bg-[#271E37] transition-colors ${
+                      onClick={() => handleNotificationClick(notification)}
+                      className={`p-4 hover:bg-[#271E37] transition-colors cursor-pointer ${
                         !notification.isRead ? 'bg-[#271E37] bg-opacity-50' : ''
                       }`}
                     >
@@ -310,13 +345,14 @@ export default function NotificationCenter() {
                           {/* View Vendor Request Button for vendor request notifications */}
                           {notification.type.startsWith('vendor_request_') && notification.vendorRequest && (
                             <button
-                              onClick={() => {
+                              onClick={(e) => {
+                                e.stopPropagation()
                                 setShowDropdown(false)
                                 // Navigate to vendor requests page based on role
                                 if (currentUserRole === 'admin') {
-                                  window.location.href = 'http://localhost:5000/admin/vendor-requests'
+                                  navigate('/admin/vendor-requests')
                                 } else if (currentUserRole === 'events_office') {
-                                  window.location.href = 'http://localhost:5000/events-office/vendor-requests'
+                                  navigate('/events-office/vendor-requests')
                                 }
                               }}
                               className="mt-2 text-xs text-[#a78bfa] hover:text-[#8b5cf6] transition-colors"
@@ -328,9 +364,10 @@ export default function NotificationCenter() {
                           {/* View Loyalty Partners Link for new_loyalty_partner notifications */}
                           {notification.type === 'new_loyalty_partner' && (
                             <button
-                              onClick={() => {
+                              onClick={(e) => {
+                                e.stopPropagation()
                                 setShowDropdown(false)
-                                window.location.href = 'http://localhost:5000/loyalty-partners'
+                                navigate('/loyalty-partners')
                               }}
                               className="mt-2 text-xs text-[#a78bfa] hover:text-[#8b5cf6] transition-colors"
                             >
@@ -341,13 +378,14 @@ export default function NotificationCenter() {
                           {/* View Loyalty Program Request for loyalty_program notifications (admin/events office) */}
                           {notification.type.startsWith('loyalty_program_') && notification.loyaltyProgramId && (currentUserRole === 'admin' || currentUserRole === 'events_office') && (
                             <button
-                              onClick={() => {
+                              onClick={(e) => {
+                                e.stopPropagation()
                                 setShowDropdown(false)
                                 // Navigate to loyalty program review page
                                 if (currentUserRole === 'admin') {
-                                  window.location.href = 'http://localhost:5000/admin/loyalty-requests'
+                                  navigate('/admin/loyalty-requests')
                                 } else if (currentUserRole === 'events_office') {
-                                  window.location.href = 'http://localhost:5000/events-office/loyalty-requests'
+                                  navigate('/events-office/loyalty-requests')
                                 }
                               }}
                               className="mt-2 text-xs text-[#a78bfa] hover:text-[#8b5cf6] transition-colors"
@@ -357,21 +395,13 @@ export default function NotificationCenter() {
                           )}
                         </div>
 
-                        {/* Actions */}
+                        {/* Actions - Only delete button */}
                         <div className="flex gap-1">
-                          {!notification.isRead && (
-                            <button
-                              onClick={() => handleMarkAsRead(notification._id)}
-                              className="p-1 text-gray-400 hover:text-[#a78bfa] transition-colors"
-                              title="Mark as read"
-                            >
-                              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                              </svg>
-                            </button>
-                          )}
                           <button
-                            onClick={() => handleDelete(notification._id)}
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              handleDelete(notification._id)
+                            }}
                             className="p-1 text-gray-400 hover:text-red-400 transition-colors"
                             title="Delete"
                           >

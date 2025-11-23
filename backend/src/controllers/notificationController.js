@@ -5,12 +5,13 @@ import { User } from '../models/User.js';
 export async function createNotification(userId, type, title, message, relatedId = null, relatedModel = null) {
   try {
     const notification = await Notification.create({
-      userId,
+      user: userId,
       type,
       title,
       message,
       relatedId,
-      relatedModel
+      relatedModel,
+      isRead: false
     });
     return notification;
   } catch (error) {
@@ -59,21 +60,24 @@ export async function createNotificationForEventsOffice(type, title, message, re
 // Get all notifications for a user
 export async function getUserNotifications(req, res, next) {
   try {
-    const userId = req.user.id; // Changed from req.user.userId to req.user.id
+    const userId = req.user.id;
     const { unreadOnly } = req.query;
     
     console.log(`📬 Getting notifications for user: ${userId}`);
     
-    const query = { userId };
+    let query = { user: userId };
     if (unreadOnly === 'true') {
-      query.read = false;
+      query.isRead = false;
     }
     
     const notifications = await Notification.find(query)
       .sort({ createdAt: -1 })
       .limit(50);
     
-    const unreadCount = await Notification.countDocuments({ userId, read: false });
+    const unreadCount = await Notification.countDocuments({ 
+      user: userId,
+      isRead: false
+    });
     
     console.log(`Found ${notifications.length} notifications, ${unreadCount} unread`);
     
@@ -90,11 +94,11 @@ export async function getUserNotifications(req, res, next) {
 export async function markNotificationAsRead(req, res, next) {
   try {
     const { notificationId } = req.params;
-    const userId = req.user.id; // Changed from req.user.userId to req.user.id
+    const userId = req.user.id;
     
     const notification = await Notification.findOneAndUpdate(
-      { _id: notificationId, userId },
-      { read: true },
+      { _id: notificationId, user: userId },
+      { isRead: true },
       { new: true }
     );
     
@@ -111,11 +115,11 @@ export async function markNotificationAsRead(req, res, next) {
 // Mark all notifications as read
 export async function markAllNotificationsAsRead(req, res, next) {
   try {
-    const userId = req.user.id; // Changed from req.user.userId to req.user.id
+    const userId = req.user.id;
     
     await Notification.updateMany(
-      { userId, read: false },
-      { read: true }
+      { user: userId },
+      { isRead: true }
     );
     
     res.json({ message: 'All notifications marked as read' });
@@ -128,11 +132,11 @@ export async function markAllNotificationsAsRead(req, res, next) {
 export async function deleteNotification(req, res, next) {
   try {
     const { notificationId } = req.params;
-    const userId = req.user.id; // Changed from req.user.userId to req.user.id
+    const userId = req.user.id;
     
     const notification = await Notification.findOneAndDelete({
       _id: notificationId,
-      userId
+      $or: [{ user: userId }, { userId }]
     });
     
     if (!notification) {
@@ -148,11 +152,14 @@ export async function deleteNotification(req, res, next) {
 // Get unread count
 export async function getUnreadCount(req, res, next) {
   try {
-    const userId = req.user.id; // Changed from req.user.userId to req.user.id
+    const userId = req.user.id;
     
     console.log(`📊 Getting unread count for user: ${userId}`);
     
-    const count = await Notification.countDocuments({ userId, read: false });
+    const count = await Notification.countDocuments({ 
+      user: userId,
+      isRead: false
+    });
     
     console.log(`Found ${count} unread notifications`);
     
@@ -160,4 +167,64 @@ export async function getUnreadCount(req, res, next) {
   } catch (error) {
     next(error);
   }
+}
+
+// Placeholder functions for vendor request notifications
+export async function getVendorRequestNotifications(req, res, next) {
+  try {
+    res.json({ notifications: [] });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function getUnreadVendorRequestCount(req, res, next) {
+  try {
+    res.json({ count: 0 });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function getLoyaltyProgramNotifications(req, res, next) {
+  try {
+    res.json({ notifications: [] });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function getUnreadLoyaltyProgramCount(req, res, next) {
+  try {
+    res.json({ count: 0 });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function getMyNotifications(req, res, next) {
+  return getUserNotifications(req, res, next);
+}
+
+export async function markAsRead(req, res, next) {
+  return markNotificationAsRead(req, res, next);
+}
+
+export async function markAllAsRead(req, res, next) {
+  return markAllNotificationsAsRead(req, res, next);
+}
+
+export async function triggerReminderCreation(req, res, next) {
+  try {
+    res.json({ message: 'Reminder creation triggered' });
+  } catch (error) {
+    next(error);
+  }
+}
+
+// Create event reminders (called by scheduler)
+export async function createEventReminders() {
+  // Placeholder implementation - reminders are created by the scheduler
+  // This can be implemented to check upcoming events and create notifications
+  return;
 }

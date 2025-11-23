@@ -72,11 +72,11 @@ export default function NotificationBell() {
 
   const handleNotificationClick = async (notification: Notification) => {
     try {
-      if (!notification.read) {
+      if (!notification.isRead && !notification.read) {
         await markNotificationAsRead(notification._id)
         setUnreadCount(prev => Math.max(0, prev - 1))
         setNotifications(prev => 
-          prev.map(n => n._id === notification._id ? { ...n, read: true } : n)
+          prev.map(n => n._id === notification._id ? { ...n, isRead: true, read: true } : n)
         )
       }
 
@@ -94,7 +94,7 @@ export default function NotificationBell() {
     try {
       await markAllNotificationsAsRead()
       setUnreadCount(0)
-      setNotifications(prev => prev.map(n => ({ ...n, read: true })))
+      setNotifications(prev => prev.map(n => ({ ...n, isRead: true, read: true })))
     } catch (error) {
       console.error('Failed to mark all as read:', error)
     }
@@ -179,10 +179,10 @@ export default function NotificationBell() {
               notifications.map(notification => (
                 <div
                   key={notification._id}
-                  className={`notification-item ${!notification.read ? 'unread' : ''}`}
+                  className={`notification-item ${(!notification.isRead && !notification.read) ? 'unread' : ''}`}
                   onClick={() => handleNotificationClick(notification)}
                 >
-                  {!notification.read && <div className="unread-dot"></div>}
+                  {(!notification.isRead && !notification.read) && <div className="unread-dot"></div>}
                   <div className="notification-content">
                     <h4>{notification.title}</h4>
                     <p>{notification.message}</p>
