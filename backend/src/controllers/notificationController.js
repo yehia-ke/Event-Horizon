@@ -221,17 +221,11 @@ export async function createEventReminders() {
     const oneHourFromNowMin = new Date(now.getTime() + (60 * 60 * 1000) - (30 * 60 * 1000)); // 1 hour - 30 minutes
     const oneHourFromNowMax = new Date(now.getTime() + (60 * 60 * 1000) + (30 * 60 * 1000)); // 1 hour + 30 minutes
 
-    console.log(`[Reminder Check] Current time: ${now.toISOString()}`);
-    console.log(`[Reminder Check] Looking for 1-day reminders between: ${oneDayFromNowMin.toISOString()} and ${oneDayFromNowMax.toISOString()}`);
-    console.log(`[Reminder Check] Looking for 1-hour reminders between: ${oneHourFromNowMin.toISOString()} and ${oneHourFromNowMax.toISOString()}`);
-
     // Find events that start in approximately 1 day or 1 hour (within 25 hours from now)
     const maxWindow = new Date(now.getTime() + (25 * 60 * 60 * 1000));
     const upcomingEvents = await Event.find({
       startTime: { $gte: now, $lte: maxWindow }
     }).populate('participants');
-
-    console.log(`[Reminder Check] Found ${upcomingEvents.length} upcoming events`);
 
     for (const event of upcomingEvents) {
       const eventStartTime = new Date(event.startTime);
@@ -244,13 +238,11 @@ export async function createEventReminders() {
       if (eventStartTime >= oneDayFromNowMin && eventStartTime <= oneDayFromNowMax) {
         notificationType = 'event_reminder_1day';
         message = `Reminder: "${event.eventName}" starts in 1 day (${eventStartTime.toLocaleString()})`;
-        console.log(`[Reminder Check] Creating 1-day reminder for event: ${event.eventName} (starts at ${eventStartTime.toISOString()})`);
       }
       // Check for 1 hour reminder (1 hour ± 30 minutes)
       else if (eventStartTime >= oneHourFromNowMin && eventStartTime <= oneHourFromNowMax) {
         notificationType = 'event_reminder_1hour';
         message = `Reminder: "${event.eventName}" starts in 1 hour (${eventStartTime.toLocaleString()})`;
-        console.log(`[Reminder Check] Creating 1-hour reminder for event: ${event.eventName} (starts at ${eventStartTime.toISOString()})`);
       }
 
       if (!notificationType) continue;
@@ -277,8 +269,6 @@ export async function createEventReminders() {
         registeredUserIds.add(user._id.toString());
       });
 
-      console.log(`[Reminder Check] Event "${event.eventName}" has ${registeredUserIds.size} registered users`);
-
       // Create notifications for each registered user
       for (const userId of registeredUserIds) {
         // Check if notification already exists
@@ -298,14 +288,10 @@ export async function createEventReminders() {
             message,
             type: notificationType
           });
-          console.log(`[Reminder Check] Created ${notificationType} notification for user ${userId}`);
-        } else {
-          console.log(`[Reminder Check] Notification already exists for user ${userId}`);
         }
       }
     }
 
-    console.log(`Event reminders created at ${new Date().toISOString()}`);
     return { success: true, message: 'Event reminders created' };
   } catch (error) {
     console.error('Error creating event reminders:', error);

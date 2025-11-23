@@ -100,7 +100,6 @@ const loyaltyProgramSchema = new mongoose.Schema(
 
 // Index for faster queries
 loyaltyProgramSchema.index({ status: 1 });
-loyaltyProgramSchema.index({ promoCode: 1 });
 loyaltyProgramSchema.index({ vendorId: 1 });
 loyaltyProgramSchema.index({ vendorId: 1, status: 1 }); // Compound index for finding active programs per vendor
 

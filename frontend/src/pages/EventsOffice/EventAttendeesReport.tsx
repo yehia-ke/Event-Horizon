@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { getAllEvents, getEventAttendeesCount, getRegisteredUsersForExport } from '../../api/events'
-import * as XLSX from 'xlsx'
+import ExcelJS from 'exceljs'
 
 interface EventReport {
   eventId: string
@@ -80,28 +80,49 @@ export default function EventAttendeesReport() {
         return
       }
 
-      // Create worksheet data
-      const worksheetData = [
-        ['Name', 'Email', 'Role', 'GUC ID'], // Headers
-        ...data.users.map(user => [
-          user.name,
-          user.email,
-          user.role,
-          user.gucId
-        ])
+      // Create workbook and worksheet using ExcelJS
+      const workbook = new ExcelJS.Workbook()
+      const worksheet = workbook.addWorksheet('Attendees')
+
+      // Add headers
+      worksheet.columns = [
+        { header: 'Name', key: 'name', width: 30 },
+        { header: 'Email', key: 'email', width: 30 },
+        { header: 'Role', key: 'role', width: 15 },
+        { header: 'GUC ID', key: 'gucId', width: 15 }
       ]
 
-      // Create workbook and worksheet
-      const ws = XLSX.utils.aoa_to_sheet(worksheetData)
-      const wb = XLSX.utils.book_new()
-      XLSX.utils.book_append_sheet(wb, ws, 'Attendees')
+      // Add data rows
+      data.users.forEach(user => {
+        worksheet.addRow({
+          name: user.name,
+          email: user.email,
+          role: user.role,
+          gucId: user.gucId
+        })
+      })
+
+      // Style the header row
+      worksheet.getRow(1).font = { bold: true }
+      worksheet.getRow(1).fill = {
+        type: 'pattern',
+        pattern: 'solid',
+        fgColor: { argb: 'FFE0E0E0' }
+      }
 
       // Generate filename
       const sanitizedEventName = eventName.replace(/[^a-z0-9]/gi, '_')
       const filename = `${sanitizedEventName}_Attendees.xlsx`
 
       // Download file
-      XLSX.writeFile(wb, filename)
+      const buffer = await workbook.xlsx.writeBuffer()
+      const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
+      const url = window.URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = filename
+      link.click()
+      window.URL.revokeObjectURL(url)
     } catch (err) {
       console.error('Export error:', err)
       alert('Failed to export attendees. Please try again.')
