@@ -9,6 +9,12 @@ import ListItem from '@mui/material/ListItem';
 import ListItemButton from '@mui/material/ListItemButton';
 import ListItemIcon from '@mui/material/ListItemIcon';
 import ListItemText from '@mui/material/ListItemText';
+import Avatar from '@mui/material/Avatar';
+import IconButton from '@mui/material/IconButton';
+import Menu from '@mui/material/Menu';
+import MenuItem from '@mui/material/MenuItem';
+import Typography from '@mui/material/Typography';
+import Divider from '@mui/material/Divider';
 import HomeIcon from '@mui/icons-material/Home';
 import EventIcon from '@mui/icons-material/Event';
 import PersonIcon from '@mui/icons-material/Person';
@@ -17,6 +23,9 @@ import FitnessCenterIcon from '@mui/icons-material/FitnessCenter';
 import SportsBasketballIcon from '@mui/icons-material/SportsBasketball';
 import CardGiftcardIcon from '@mui/icons-material/CardGiftcard';
 import LogoutIcon from '@mui/icons-material/Logout';
+import MoreVertIcon from '@mui/icons-material/MoreVert';
+import HelpOutlineIcon from '@mui/icons-material/HelpOutline';
+import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
 import { matchPath, useLocation, useNavigate } from 'react-router-dom';
 import DashboardSidebarContext from './DashboardSidebarContext';
 import { DRAWER_WIDTH, MINI_DRAWER_WIDTH } from './constants';
@@ -27,6 +36,7 @@ import {
   getDrawerWidthTransitionMixin,
 } from './mixins';
 import { logout } from '../../../api/auth';
+import { getCurrentUser, type CurrentUser } from '../../../api/user';
 
 export interface DashboardSidebarProps {
   expanded?: boolean;
@@ -50,6 +60,21 @@ export default function DashboardSidebar({
 
   const [isFullyExpanded, setIsFullyExpanded] = React.useState(expanded);
   const [isFullyCollapsed, setIsFullyCollapsed] = React.useState(!expanded);
+  const [user, setUser] = React.useState<CurrentUser | null>(null);
+  const [profileMenuAnchor, setProfileMenuAnchor] = React.useState<null | HTMLElement>(null);
+
+  // Fetch user data
+  React.useEffect(() => {
+    const fetchUser = async () => {
+      try {
+        const userData = await getCurrentUser();
+        setUser(userData);
+      } catch (error) {
+        console.error('Failed to fetch user data:', error);
+      }
+    };
+    fetchUser();
+  }, []);
 
   React.useEffect(() => {
     if (expanded) {
@@ -105,6 +130,63 @@ export default function DashboardSidebar({
     navigate('/login');
   }, [navigate]);
 
+  const handleProfileMenuOpen = React.useCallback((event: React.MouseEvent<HTMLElement>) => {
+    setProfileMenuAnchor(event.currentTarget);
+  }, []);
+
+  const handleProfileMenuClose = React.useCallback(() => {
+    setProfileMenuAnchor(null);
+  }, []);
+
+  const handleProfileClick = React.useCallback(() => {
+    navigate('/profile');
+    handleProfileMenuClose();
+  }, [navigate, handleProfileMenuClose]);
+
+  const handleLogoutClick = React.useCallback(() => {
+    handleProfileMenuClose();
+    handleLogout();
+  }, [handleLogout, handleProfileMenuClose]);
+
+  // Get user initials for avatar
+  const getUserInitials = React.useCallback(() => {
+    if (!user) return 'U';
+    if (user.firstName && user.lastName) {
+      return `${user.firstName[0]}${user.lastName[0]}`.toUpperCase();
+    }
+    if (user.name) {
+      const nameParts = user.name.split(' ');
+      if (nameParts.length >= 2) {
+        return `${nameParts[0][0]}${nameParts[1][0]}`.toUpperCase();
+      }
+      return user.name[0].toUpperCase();
+    }
+    if (user.email) {
+      return user.email[0].toUpperCase();
+    }
+    return 'U';
+  }, [user]);
+
+  // Get display name
+  const getDisplayName = React.useCallback(() => {
+    if (!user) return 'User';
+    if (user.firstName && user.lastName) {
+      return `${user.firstName} ${user.lastName}`;
+    }
+    if (user.name) return user.name;
+    if (user.companyName) return user.companyName;
+    return 'User';
+  }, [user]);
+
+  // Get display email
+  const getDisplayEmail = React.useCallback(() => {
+    if (!user || !user.email) return '';
+    if (user.email.length > 25) {
+      return user.email.substring(0, 22) + '...';
+    }
+    return user.email;
+  }, [user]);
+
   const getDrawerContent = React.useCallback(
     (viewport: 'phone' | 'tablet' | 'desktop') => (
       <React.Fragment>
@@ -133,7 +215,6 @@ export default function DashboardSidebar({
               width: mini ? MINI_DRAWER_WIDTH : 'auto',
             }}
           >
-            <DashboardSidebarHeaderItem>Main</DashboardSidebarHeaderItem>
             <ListItem disablePadding sx={{ display: 'block', py: 0, px: 1 }}>
               <ListItemButton 
                 selected={pathname === '/student'}
@@ -156,19 +237,7 @@ export default function DashboardSidebar({
                 {!mini && <ListItemText primary="Events" />}
               </ListItemButton>
             </ListItem>
-            <ListItem disablePadding sx={{ display: 'block', py: 0, px: 1 }}>
-              <ListItemButton 
-                selected={!!matchPath('/profile', pathname)}
-                onClick={() => navigate('/profile')}
-              >
-                <ListItemIcon>
-                  <PersonIcon />
-                </ListItemIcon>
-                {!mini && <ListItemText primary="Profile" />}
-              </ListItemButton>
-            </ListItem>
             <DashboardSidebarDividerItem />
-            <DashboardSidebarHeaderItem>Activities</DashboardSidebarHeaderItem>
             <ListItem disablePadding sx={{ display: 'block', py: 0, px: 1 }}>
               <ListItemButton 
                 selected={!!matchPath('/vendor-polls', pathname)}
@@ -214,21 +283,139 @@ export default function DashboardSidebar({
               </ListItemButton>
             </ListItem>
           </List>
-          <List dense sx={{ padding: mini ? 0 : 0.5, pb: 2 }}>
-            <DashboardSidebarDividerItem />
-            <ListItem disablePadding sx={{ display: 'block', py: 0, px: 1 }}>
-              <ListItemButton onClick={handleLogout}>
-                <ListItemIcon>
-                  <LogoutIcon />
-                </ListItemIcon>
-                {!mini && <ListItemText primary="Logout" />}
-              </ListItemButton>
-            </ListItem>
-          </List>
+          
+          {/* Profile Section at Bottom */}
+          <Box sx={{ mt: 'auto', pb: 2 }}>
+            <Divider sx={{ mb: 2 }} />
+            
+            {/* About and Feedback buttons - only show when expanded */}
+            {!mini && (
+              <List dense sx={{ px: 1, py: 0 }}>
+                <ListItem disablePadding>
+                  <ListItemButton 
+                    sx={{ 
+                      borderRadius: 1,
+                      py: 1,
+                      '&:hover': {
+                        bgcolor: 'action.hover',
+                      }
+                    }}
+                  >
+                    <ListItemIcon sx={{ minWidth: 36 }}>
+                      <InfoOutlinedIcon fontSize="small" />
+                    </ListItemIcon>
+                    <ListItemText 
+                      primary="About" 
+                      primaryTypographyProps={{ 
+                        variant: 'body2',
+                        color: 'text.secondary'
+                      }} 
+                    />
+                  </ListItemButton>
+                </ListItem>
+                <ListItem disablePadding>
+                  <ListItemButton 
+                    sx={{ 
+                      borderRadius: 1,
+                      py: 1,
+                      '&:hover': {
+                        bgcolor: 'action.hover',
+                      }
+                    }}
+                  >
+                    <ListItemIcon sx={{ minWidth: 36 }}>
+                      <HelpOutlineIcon fontSize="small" />
+                    </ListItemIcon>
+                    <ListItemText 
+                      primary="Feedback" 
+                      primaryTypographyProps={{ 
+                        variant: 'body2',
+                        color: 'text.secondary'
+                      }} 
+                    />
+                  </ListItemButton>
+                </ListItem>
+              </List>
+            )}
+
+            {/* Profile Card */}
+            <Box sx={{ px: 1.5, pt: mini ? 0 : 2 }}>
+              <Box
+                sx={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: mini ? 0 : 1.5,
+                  p: mini ? 1 : 1.5,
+                  borderRadius: 2,
+                  bgcolor: 'action.hover',
+                  cursor: 'pointer',
+                  transition: 'background-color 0.2s',
+                  justifyContent: mini ? 'center' : 'flex-start',
+                  '&:hover': {
+                    bgcolor: 'action.selected',
+                  },
+                }}
+              >
+                <Avatar
+                  sx={{
+                    width: mini ? 32 : 40,
+                    height: mini ? 32 : 40,
+                    bgcolor: 'primary.main',
+                    fontSize: mini ? '0.875rem' : '1rem',
+                    fontWeight: 600,
+                  }}
+                >
+                  {getUserInitials()}
+                </Avatar>
+                {!mini && (
+                  <Box sx={{ flexGrow: 1, minWidth: 0 }}>
+                    <Typography
+                      variant="body2"
+                      sx={{
+                        fontWeight: 600,
+                        color: 'text.primary',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {getDisplayName()}
+                    </Typography>
+                    <Typography
+                      variant="caption"
+                      sx={{
+                        color: 'text.secondary',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                        display: 'block',
+                      }}
+                    >
+                      {getDisplayEmail()}
+                    </Typography>
+                  </Box>
+                )}
+                {!mini && (
+                  <IconButton
+                    size="small"
+                    onClick={handleProfileMenuOpen}
+                    sx={{
+                      color: 'text.secondary',
+                      '&:hover': {
+                        bgcolor: 'action.hover',
+                      },
+                    }}
+                  >
+                    <MoreVertIcon fontSize="small" />
+                  </IconButton>
+                )}
+              </Box>
+            </Box>
+          </Box>
         </Box>
       </React.Fragment>
     ),
-    [mini, hasDrawerTransitions, isFullyExpanded, pathname, handleLogout, navigate],
+    [mini, hasDrawerTransitions, isFullyExpanded, pathname, navigate, user, getUserInitials, getDisplayName, getDisplayEmail, handleProfileMenuOpen],
   );
 
   const getDrawerSharedSx = React.useCallback(
@@ -315,6 +502,41 @@ export default function DashboardSidebar({
       >
         {getDrawerContent('desktop')}
       </Drawer>
+      
+      {/* Profile Menu */}
+      <Menu
+        anchorEl={profileMenuAnchor}
+        open={Boolean(profileMenuAnchor)}
+        onClose={handleProfileMenuClose}
+        anchorOrigin={{
+          vertical: 'top',
+          horizontal: 'right',
+        }}
+        transformOrigin={{
+          vertical: 'bottom',
+          horizontal: 'right',
+        }}
+        PaperProps={{
+          sx: {
+            minWidth: 200,
+            mt: -1,
+          },
+        }}
+      >
+        <MenuItem onClick={handleProfileClick}>
+          <ListItemIcon>
+            <PersonIcon fontSize="small" />
+          </ListItemIcon>
+          <ListItemText primary="Profile" />
+        </MenuItem>
+        <Divider />
+        <MenuItem onClick={handleLogoutClick}>
+          <ListItemIcon>
+            <LogoutIcon fontSize="small" />
+          </ListItemIcon>
+          <ListItemText primary="Logout" />
+        </MenuItem>
+      </Menu>
     </DashboardSidebarContext.Provider>
   );
 }
