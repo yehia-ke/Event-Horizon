@@ -1,86 +1,140 @@
-import { useNavigate } from 'react-router-dom'
-import { logout } from '../../api/auth'
-import MyFavorites from '../../components/MyFavorites/MyFavorites'
-import NotificationCenter from '../../components/NotificationCenter/NotificationCenter'
+import * as React from 'react';
+import { useNavigate } from 'react-router-dom';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
+import Grid from '@mui/material/Grid2';
+import Stack from '@mui/material/Stack';
+import Typography from '@mui/material/Typography';
+import EventIcon from '@mui/icons-material/Event';
+import PersonIcon from '@mui/icons-material/Person';
+import PollIcon from '@mui/icons-material/Poll';
+import FitnessCenterIcon from '@mui/icons-material/FitnessCenter';
+import SportsBasketballIcon from '@mui/icons-material/SportsBasketball';
+import CardGiftcardIcon from '@mui/icons-material/CardGiftcard';
+import PageContainer from './components/PageContainer';
+import MyFavorites from '../../components/MyFavorites/MyFavorites';
 
 export default function StudentHome() {
-  const navigate = useNavigate()
+  const navigate = useNavigate();
 
-  function handleLogout() {
-    logout()
-    navigate('/login')
-  }
+  const quickActions = [
+    {
+      title: 'View Events',
+      description: 'Browse and register for upcoming campus events',
+      icon: <EventIcon fontSize="large" />,
+      path: '/events',
+      color: 'primary',
+    },
+    {
+      title: 'My Profile',
+      description: 'Manage your account and preferences',
+      icon: <PersonIcon fontSize="large" />,
+      path: '/profile',
+      color: 'success',
+    },
+    {
+      title: 'Vendor Polls',
+      description: 'Vote for your favorite campus vendors',
+      icon: <PollIcon fontSize="large" />,
+      path: '/vendor-polls',
+      color: 'info',
+    },
+    {
+      title: 'Gym Schedule',
+      description: 'Check gym availability and hours',
+      icon: <FitnessCenterIcon fontSize="large" />,
+      path: '/gym-schedule',
+      color: 'secondary',
+    },
+    {
+      title: 'Court Schedules',
+      description: 'Reserve sports courts for activities',
+      icon: <SportsBasketballIcon fontSize="large" />,
+      path: '/court-schedules',
+      color: 'warning',
+    },
+    {
+      title: 'Loyalty Partners',
+      description: 'Explore rewards and discounts',
+      icon: <CardGiftcardIcon fontSize="large" />,
+      path: '/loyalty-partners',
+      color: 'error',
+    },
+  ];
 
-  
   return (
-    <div className="min-h-screen bg-gradient-to-br from-[#271E37] to-[#1a1629] p-6">
-      <div className="max-w-7xl mx-auto">
-        <div className="flex justify-between items-center mb-8">
-          <h1 className="text-3xl font-bold text-[#a78bfa]">Student Dashboard</h1>
-          <div className="flex gap-3 items-center">
-            <NotificationCenter />
-            <button
-              onClick={() => navigate('/events')}
-              className="bg-[#7c3aed] hover:bg-[#6d28d9] text-white px-4 py-2 rounded-lg transition-colors duration-200 font-medium"
-            >
-              View Events
-            </button>
-            <button
-              onClick={() => navigate('/profile')}
-              className="bg-[#10b981] hover:bg-[#059669] text-white px-4 py-2 rounded-lg transition-colors duration-200 font-medium"
-            >
-              Profile
-            </button>
-            <button
-              onClick={() => navigate('/vendor-polls')}
-              className="bg-[#06b6d4] hover:bg-[#0891b2] text-white px-4 py-2 rounded-lg transition-colors duration-200 font-medium"
-            >
-              Vendor Vote
-            </button>
-            <button
-              onClick={handleLogout}
-              className="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg transition-colors duration-200 font-medium"
-            >
-              Logout
-            </button>
-          </div>
-        </div>
-        
-        <div className="bg-[#1a1629] bg-opacity-95 rounded-xl shadow-xl p-6 border border-[#271E37]">
-          <h2 className="text-2xl font-semibold text-[#a78bfa] mb-6">Welcome, Student!</h2>
-          <p className="text-gray-300 mb-6">
-            This is your student dashboard. Here you can view and register for events, 
-            manage your registrations, and access student-specific features.
-          </p>
-          
-          <div className="flex flex-wrap gap-3">
-            <button 
-              onClick={() => navigate("/gym-schedule")} 
-              className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg transition-colors duration-200 font-medium"
-            >
-              View Gym Schedule
-            </button>
-            
-            <button
-              onClick={() => navigate('/court-schedules')}
-              className="bg-[#a78bfa] hover:bg-[#8b5cf6] text-white px-6 py-3 rounded-lg transition-all duration-200 font-medium"
-            >
-              View Available Courts
-            </button>
-            
-            <button
-              onClick={() => navigate('/loyalty-partners')}
-              className="bg-[#f59e0b] hover:bg-[#d97706] text-white px-6 py-3 rounded-lg transition-all duration-200 font-medium"
-            >
-              🎁 Loyalty Partners
-            </button>
-          </div>
-        </div>
-        
-        <MyFavorites />
+    <PageContainer
+      title="Student Dashboard"
+      breadcrumbs={[{ title: 'Dashboard' }]}
+    >
+      <Stack spacing={2}>
+        <Card>
+          <CardContent>
+            <Typography variant="h5" gutterBottom>
+              Welcome, Student!
+            </Typography>
+            <Typography variant="body1" color="text.secondary">
+              This is your student dashboard. Here you can view and register for events, 
+              manage your registrations, and access student-specific features.
+            </Typography>
+          </CardContent>
+        </Card>
 
-  {/* Registration is handled on the Events page via individual event cards */}
-      </div>
-    </div>
-  )
+        <Box>
+          <Typography variant="h6" gutterBottom sx={{ mb: 2 }}>
+            Quick Actions
+          </Typography>
+          <Grid container spacing={2}>
+            {quickActions.map((action) => (
+              <Grid size={{ xs: 12, sm: 6, md: 4 }} key={action.title}>
+                <Card 
+                  sx={{ 
+                    height: '100%',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    cursor: 'pointer',
+                    transition: 'transform 0.2s, box-shadow 0.2s',
+                    '&:hover': {
+                      transform: 'translateY(-4px)',
+                      boxShadow: 4,
+                    },
+                  }}
+                  onClick={() => navigate(action.path)}
+                >
+                  <CardContent sx={{ flexGrow: 1 }}>
+                    <Stack spacing={2}>
+                      <Box
+                        sx={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          width: 56,
+                          height: 56,
+                          borderRadius: 2,
+                          bgcolor: `${action.color}.main`,
+                          color: 'white',
+                        }}
+                      >
+                        {action.icon}
+                      </Box>
+                      <Typography variant="h6" component="div">
+                        {action.title}
+                      </Typography>
+                      <Typography variant="body2" color="text.secondary">
+                        {action.description}
+                      </Typography>
+                    </Stack>
+                  </CardContent>
+                </Card>
+              </Grid>
+            ))}
+          </Grid>
+        </Box>
+
+        <MyFavorites />
+      </Stack>
+    </PageContainer>
+  );
 }
