@@ -10,7 +10,7 @@ import MenuIcon from '@mui/icons-material/Menu';
 import MenuOpenIcon from '@mui/icons-material/MenuOpen';
 import Stack from '@mui/material/Stack';
 import { Link } from 'react-router-dom';
-import ThemeSwitcher from './ThemeSwitcher';
+import ColorModeIconDropdown from '../../../shared-theme/ColorModeIconDropdown';
 import NotificationCenter from '../../../components/NotificationCenter/NotificationCenter';
 
 const AppBar = styled(MuiAppBar)(({ theme }) => ({
@@ -115,7 +115,7 @@ export default function DashboardHeader({
             sx={{ marginLeft: 'auto' }}
           >
             <NotificationCenter />
-            <ThemeSwitcher />
+            <ColorModeIconDropdown />
           </Stack>
         </Stack>
       </Toolbar>

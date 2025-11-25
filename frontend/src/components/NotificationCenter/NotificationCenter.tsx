@@ -1,6 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { getMyNotifications, getUnreadCount, getVendorRequestNotifications, getUnreadVendorRequestCount, getLoyaltyProgramNotifications, getUnreadLoyaltyProgramCount, markNotificationAsRead, markAllNotificationsAsRead, deleteNotification, type Notification } from '../../api/notifications'
+import IconButton from '@mui/material/IconButton'
+import Paper from '@mui/material/Paper'
+// import MenuItem from '@mui/material/MenuItem' // no longer used
+import Button from '@mui/material/Button'
+import Typography from '@mui/material/Typography'
+import { useTheme } from '@mui/material/styles'
+import { getMyNotifications, getUnreadCount, getVendorRequestNotifications, getUnreadVendorRequestCount, getLoyaltyProgramNotifications, getUnreadLoyaltyProgramCount, markNotificationAsRead, deleteNotification, type Notification } from '../../api/notifications'
 
 export default function NotificationCenter() {
   const navigate = useNavigate()
@@ -12,6 +18,54 @@ export default function NotificationCenter() {
   const [loading, setLoading] = useState(false)
   const [filter, setFilter] = useState<'all' | 'unread' | 'vendor_requests' | 'loyalty_programs'>('all')
   const [currentUserRole, setCurrentUserRole] = useState<string | null>(null)
+
+  const loadNotifications = useCallback(async () => {
+    try {
+      setLoading(true)
+      
+      if (filter === 'vendor_requests') {
+        // Load vendor request notifications for admin/events_office
+        const result = await getVendorRequestNotifications()
+        setNotifications(result.notifications)
+      } else if (filter === 'loyalty_programs') {
+        // Load loyalty program notifications for admin/events_office
+        const result = await getLoyaltyProgramNotifications()
+        setNotifications(result.notifications)
+      } else {
+        // Load regular event notifications
+        const isRead = filter === 'unread' ? false : undefined
+        const result = await getMyNotifications(isRead)
+        setNotifications(result.notifications)
+      }
+    } catch (error) {
+      console.error('Error loading notifications:', error)
+    } finally {
+      setLoading(false)
+    }
+  }, [filter])
+
+  const loadUnreadCount = useCallback(async () => {
+    try {
+      const result = await getUnreadCount()
+      console.log('Unread count API response:', result)
+      setUnreadCount(result.unreadCount || 0)
+      
+      // Also load vendor request count if user is admin or events_office
+      if (currentUserRole === 'admin' || currentUserRole === 'events_office') {
+        try {
+          const vendorResult = await getUnreadVendorRequestCount()
+          setVendorRequestCount(vendorResult.count || 0)
+          
+          const loyaltyResult = await getUnreadLoyaltyProgramCount()
+          setLoyaltyProgramCount(loyaltyResult.count || 0)
+        } catch (error) {
+          console.error('Error loading vendor/loyalty request counts:', error)
+        }
+      }
+    } catch (error) {
+      console.error('Error loading unread count:', error)
+    }
+  }, [currentUserRole])
 
   // Debug: Log whenever unread counts change
   useEffect(() => {
@@ -37,9 +91,9 @@ export default function NotificationCenter() {
     }
     
     // Initial load
-    console.log('🔄 NotificationCenter mounted - loading initial data')
-    loadUnreadCount()
-  }, [])
+      console.log('🔄 NotificationCenter mounted - loading initial data')
+      loadUnreadCount()
+    }, [loadUnreadCount])
 
   useEffect(() => {
     loadNotifications()
@@ -54,55 +108,8 @@ export default function NotificationCenter() {
     }, 15000)
 
     return () => clearInterval(interval)
-  }, [filter, showDropdown])
+  }, [filter, showDropdown, loadNotifications, loadUnreadCount])
 
-  async function loadNotifications() {
-    try {
-      setLoading(true)
-      
-      if (filter === 'vendor_requests') {
-        // Load vendor request notifications for admin/events_office
-        const result = await getVendorRequestNotifications()
-        setNotifications(result.notifications)
-      } else if (filter === 'loyalty_programs') {
-        // Load loyalty program notifications for admin/events_office
-        const result = await getLoyaltyProgramNotifications()
-        setNotifications(result.notifications)
-      } else {
-        // Load regular event notifications
-        const isRead = filter === 'unread' ? false : undefined
-        const result = await getMyNotifications(isRead)
-        setNotifications(result.notifications)
-      }
-    } catch (error) {
-      console.error('Error loading notifications:', error)
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  async function loadUnreadCount() {
-    try {
-      const result = await getUnreadCount()
-      console.log('Unread count API response:', result)
-      setUnreadCount(result.unreadCount || 0)
-      
-      // Also load vendor request count if user is admin or events_office
-      if (currentUserRole === 'admin' || currentUserRole === 'events_office') {
-        try {
-          const vendorResult = await getUnreadVendorRequestCount()
-          setVendorRequestCount(vendorResult.count || 0)
-          
-          const loyaltyResult = await getUnreadLoyaltyProgramCount()
-          setLoyaltyProgramCount(loyaltyResult.count || 0)
-        } catch (error) {
-          console.error('Error loading vendor/loyalty request counts:', error)
-        }
-      }
-    } catch (error) {
-      console.error('Error loading unread count:', error)
-    }
-  }
 
       async function handleNotificationClick(notification: Notification) {
     try {
@@ -184,23 +191,67 @@ export default function NotificationCenter() {
     return date.toLocaleDateString()
   }
 
+  const theme = useTheme()
+
+  // Helper to compute badge colors based on notification type
+  const resolvePaletteColor = (pal: any) => {
+    // prefer lighter main color for light mode, and darker for dark mode
+    if (theme.palette.mode === 'dark') return pal.dark ?? pal.main
+    return pal.main ?? pal.light ?? pal.dark
+  }
+
+  const getBadgeStyle = (type: string) => {
+    switch (type) {
+      case 'event_reminder_1day':
+      case 'event_reminder_1hour': {
+        const bg = resolvePaletteColor(theme.palette.info)
+        return { background: bg, color: theme.palette.getContrastText(bg) }
+      }
+      case 'new_event_created': {
+        const bg = resolvePaletteColor(theme.palette.success)
+        return { background: bg, color: theme.palette.getContrastText(bg) }
+      }
+      case 'vendor_request_pending':
+      case 'vendor_request_approved':
+      case 'vendor_request_rejected': {
+        const bg = resolvePaletteColor(theme.palette.warning)
+        return { background: bg, color: theme.palette.getContrastText(bg) }
+      }
+      case 'loyalty_program_pending':
+      case 'loyalty_program_approved':
+      case 'loyalty_program_rejected':
+      case 'new_loyalty_partner': {
+        const bg = resolvePaletteColor(theme.palette.secondary)
+        return { background: bg, color: theme.palette.getContrastText(bg) }
+      }
+      default: {
+        const bg = theme.palette.mode === 'dark' ? theme.palette.grey[900] : theme.palette.grey[700]
+        return { background: bg, color: theme.palette.getContrastText(bg) }
+      }
+    }
+  }
+
   return (
     <div className="relative">
       {/* Notification Bell Button */}
-      <button
+      <IconButton
+        size="small"
         onClick={() => setShowDropdown(!showDropdown)}
-        className="relative p-2 text-gray-300 hover:text-white transition-colors"
         aria-label="Notifications"
+        sx={{ color: 'text.secondary', '&:hover': { color: 'primary.main' } }}
       >
         <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
         </svg>
         {(unreadCount + vendorRequestCount + loyaltyProgramCount) > 0 && (
-          <span className="absolute top-0 right-0 inline-flex items-center justify-center min-w-[20px] h-5 px-2 py-0.5 text-xs font-bold leading-none text-white transform translate-x-1/2 -translate-y-1/2 bg-red-600 rounded-full border-2 border-[#1a1629] shadow-lg z-10">
+          <span
+            className="absolute top-0 right-0 inline-flex items-center justify-center min-w-[20px] h-5 px-2 py-0.5 text-xs font-bold leading-none text-white transform translate-x-1/2 -translate-y-1/2 rounded-full border-2 shadow-lg z-10"
+            style={{ background: theme.palette.error.main, color: theme.palette.common.white, borderColor: theme.palette.background.paper }}
+          >
             {(unreadCount + vendorRequestCount + loyaltyProgramCount) > 99 ? '99+' : (unreadCount + vendorRequestCount + loyaltyProgramCount)}
           </span>
         )}
-      </button>
+      </IconButton>
 
       {/* Dropdown */}
       {showDropdown && (
@@ -212,142 +263,141 @@ export default function NotificationCenter() {
           />
           
           {/* Dropdown Content */}
-          <div className="absolute right-0 mt-2 w-96 bg-[#1a1629] border border-[#271E37] rounded-lg shadow-xl z-20 max-h-[500px] overflow-hidden flex flex-col">
+          <Paper
+            elevation={0}
+            sx={{
+              position: 'absolute',
+              right: 0,
+              mt: 2,
+              width: 380,
+              maxHeight: 500,
+              // ensure the Paper is a column flex container so inner part can scroll
+              display: 'flex',
+              flexDirection: 'column',
+              zIndex: 1200,
+              overflow: 'hidden',
+              borderRadius: 2,
+              backdropFilter: 'blur(12px)',
+              background: theme.palette.mode === 'dark'
+                ? 'rgba(25, 18, 38, 0.6)'
+                : 'rgba(255, 255, 255, 0.85)',
+              border: `1px solid ${theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.08)'}`,
+              boxShadow: theme.palette.mode === 'dark' ? '0 8px 32px rgba(0, 0, 0, 0.6)' : '0 8px 24px rgba(0, 0, 0, 0.08)',
+            }}
+          >
             {/* Header */}
-            <div className="p-4 border-b border-[#271E37]">
-              <h3 className="text-lg font-semibold text-[#a78bfa] mb-3">Notifications</h3>
+            <div className="p-4" style={{ borderBottom: `1px solid ${theme.palette.divider}`, flex: 'none' }}>
+              <Typography variant="h6" sx={{ color: 'primary.main', mb: 1 }}>{'Notifications'}</Typography>
               
               {/* Filter Tabs */}
               <div className="flex gap-2">
-                <button
-                  onClick={() => setFilter('all')}
-                  className={`px-3 py-1 rounded-lg text-sm transition-colors ${
-                    filter === 'all' 
-                      ? 'bg-[#7c3aed] text-white' 
-                      : 'bg-[#271E37] text-gray-400 hover:text-white'
-                  }`}
-                >
+                <Button variant={filter === 'all' ? 'contained' : 'outlined'} size="small" onClick={() => setFilter('all')} sx={{ mr: 1, borderRadius: 2 }}>
                   All
-                </button>
-                <button
-                  onClick={() => setFilter('unread')}
-                  className={`px-3 py-1 rounded-lg text-sm transition-colors ${
-                    filter === 'unread' 
-                      ? 'bg-[#7c3aed] text-white' 
-                      : 'bg-[#271E37] text-gray-400 hover:text-white'
-                  }`}
-                >
+                </Button>
+                <Button variant={filter === 'unread' ? 'contained' : 'outlined'} size="small" onClick={() => setFilter('unread')} sx={{ mr: 1, borderRadius: 2 }}>
                   Unread {unreadCount > 0 && `(${unreadCount})`}
-                </button>
+                </Button>
                 {(currentUserRole === 'admin' || currentUserRole === 'events_office') && (
                   <>
-                    <button
-                      onClick={() => setFilter('vendor_requests')}
-                      className={`px-3 py-1 rounded-lg text-sm transition-colors ${
-                        filter === 'vendor_requests' 
-                          ? 'bg-[#7c3aed] text-white' 
-                          : 'bg-[#271E37] text-gray-400 hover:text-white'
-                      }`}
-                    >
+                    <Button variant={filter === 'vendor_requests' ? 'contained' : 'outlined'} size="small" onClick={() => setFilter('vendor_requests')} sx={{ mr: 1, borderRadius: 2 }}>
                       Vendor Booths {vendorRequestCount > 0 && `(${vendorRequestCount})`}
-                    </button>
-                    <button
-                      onClick={() => setFilter('loyalty_programs')}
-                      className={`px-3 py-1 rounded-lg text-sm transition-colors ${
-                        filter === 'loyalty_programs' 
-                          ? 'bg-[#7c3aed] text-white' 
-                          : 'bg-[#271E37] text-gray-400 hover:text-white'
-                      }`}
-                    >
+                    </Button>
+                    <Button variant={filter === 'loyalty_programs' ? 'contained' : 'outlined'} size="small" onClick={() => setFilter('loyalty_programs')} sx={{ mr: 1, borderRadius: 2 }}>
                       Loyalty Programs {loyaltyProgramCount > 0 && `(${loyaltyProgramCount})`}
-                    </button>
+                    </Button>
                   </>
                 )}
               </div>
             </div>
 
             {/* Notifications List */}
-            <div className="overflow-y-auto flex-1">
+            <div className="overflow-y-auto flex-1" style={{ flex: 1, minHeight: 0 }}>
               {loading ? (
-                <div className="p-8 text-center text-gray-400">
-                  <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#a78bfa] mx-auto"></div>
+                <div className="p-8 text-center" style={{ color: theme.palette.text.secondary }}>
+                  <div className="animate-spin rounded-full h-8 w-8 mx-auto" style={{ borderBottom: `2px solid ${theme.palette.primary.main}` }}></div>
                 </div>
               ) : notifications.length === 0 ? (
-                <div className="p-8 text-center text-gray-400">
-                  <svg className="w-12 h-12 mx-auto mb-2 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <div className="p-8 text-center" style={{ color: theme.palette.text.secondary }}>
+                  <svg className="w-12 h-12 mx-auto mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" style={{ color: theme.palette.text.secondary }}>
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4" />
                   </svg>
-                  <p>No notifications</p>
+                  <p style={{ color: theme.palette.text.secondary }}>No notifications</p>
                 </div>
               ) : (
-                <div className="divide-y divide-[#271E37]">
+                <div>
                   {notifications.map((notification) => (
                     <div
                       key={notification._id}
                       onClick={() => handleNotificationClick(notification)}
-                      className={`p-4 hover:bg-[#271E37] transition-colors cursor-pointer ${
-                        !notification.isRead ? 'bg-[#271E37] bg-opacity-50' : ''
-                      }`}
+                      style={{
+                        padding: '1rem',
+                        cursor: 'pointer',
+                        borderBottom: `1px solid ${theme.palette.divider}`,
+                        background: !notification.isRead ? theme.palette.action.selected : 'transparent',
+                        transition: 'background 0.2s',
+                      }}
+                      onMouseEnter={(e) => { const el = e.currentTarget as HTMLDivElement; if (!notification.isRead) return; el.style.background = theme.palette.action.hover; }}
+                      onMouseLeave={(e) => { const el = e.currentTarget as HTMLDivElement; if (!notification.isRead) { el.style.background = theme.palette.action.selected; return; } el.style.background = 'transparent'; }}
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div className="flex-1 min-w-0">
                           {/* Type Badge */}
                           <div className="flex items-center gap-2 mb-1">
                             {notification.type === 'event_reminder_1day' ? (
-                              <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-blue-900 text-blue-200">
+                              <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium" style={{ ...getBadgeStyle('event_reminder_1day') }}>
                                 1 Day Reminder
                               </span>
                             ) : notification.type === 'event_reminder_1hour' ? (
-                              <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-orange-900 text-orange-200">
+                              <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium" style={{ ...getBadgeStyle('event_reminder_1hour') }}>
                                 1 Hour Reminder
                               </span>
                             ) : notification.type === 'new_event_created' ? (
-                              <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-green-900 text-green-200">
+                              <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium" style={{ ...getBadgeStyle('new_event_created') }}>
                                 🎉 New Event
                               </span>
                             ) : notification.type === 'vendor_request_pending' ? (
-                              <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-yellow-900 text-yellow-200">
+                              <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium" style={{ ...getBadgeStyle('vendor_request_pending') }}>
                                 🏪 Vendor Booth Request
                               </span>
                             ) : notification.type === 'vendor_request_approved' ? (
-                              <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-green-900 text-green-200">
+                              <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium" style={{ ...getBadgeStyle('vendor_request_approved') }}>
                                 ✓ Booth Approved
                               </span>
                             ) : notification.type === 'vendor_request_rejected' ? (
-                              <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-red-900 text-red-200">
+                              <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium" style={{ ...getBadgeStyle('vendor_request_rejected') }}>
                                 ✗ Booth Rejected
                               </span>
                             ) : notification.type === 'loyalty_program_pending' ? (
-                              <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-yellow-900 text-yellow-200">
+                              <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium" style={{ ...getBadgeStyle('loyalty_program_pending') }}>
                                 🎁 Loyalty Program Request
                               </span>
                             ) : notification.type === 'loyalty_program_approved' ? (
-                              <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-green-900 text-green-200">
+                              <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium" style={{ ...getBadgeStyle('loyalty_program_approved') }}>
                                 ✓ Loyalty Approved
                               </span>
                             ) : notification.type === 'loyalty_program_rejected' ? (
-                              <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-red-900 text-red-200">
+                              <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium" style={{ ...getBadgeStyle('loyalty_program_rejected') }}>
                                 ✗ Loyalty Rejected
                               </span>
                             ) : notification.type === 'new_loyalty_partner' ? (
-                              <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-purple-900 text-purple-200">
+                              <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium" style={{ ...getBadgeStyle('new_loyalty_partner') }}>
                                 ✨ New Partner
                               </span>
                             ) : (
-                              <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-gray-900 text-gray-200">
+                              <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium" style={{ background: theme.palette.grey[900], color: theme.palette.getContrastText(theme.palette.grey[900]) }}>
                                 Notification
                               </span>
                             )}
                             {!notification.isRead && (
-                              <span className="inline-block w-2 h-2 bg-[#a78bfa] rounded-full"></span>
+                              <span className="inline-block w-2 h-2 rounded-full" style={{ background: theme.palette.primary.main }}></span>
                             )}
                           </div>
                           
                           {/* Message */}
-                          <p className="text-sm text-gray-300 mb-1">{notification.message}</p>
+                          <p className="text-sm mb-1" style={{ color: theme.palette.text.primary }}>{notification.message}</p>
                           
                           {/* Event/Type Info */}
-                          <p className="text-xs text-gray-500">
+                          <p className="text-xs" style={{ color: theme.palette.text.secondary }}>
                             {notification.eventType || 'Notification'} • {formatTimeAgo(notification.createdAt)}
                           </p>
 
@@ -364,7 +414,8 @@ export default function NotificationCenter() {
                                   navigate('/events-office/vendor-requests')
                                 }
                               }}
-                              className="mt-2 text-xs text-[#a78bfa] hover:text-[#8b5cf6] transition-colors"
+                              className="mt-2 text-xs transition-colors"
+                              style={{ color: theme.palette.primary.main }}
                             >
                               View Vendor Booth Requests →
                             </button>
@@ -378,7 +429,10 @@ export default function NotificationCenter() {
                                 setShowDropdown(false)
                                 navigate('/loyalty-partners')
                               }}
-                              className="mt-2 text-xs text-[#a78bfa] hover:text-[#8b5cf6] transition-colors"
+                              className="mt-2 text-xs transition-colors"
+                              style={{ color: theme.palette.primary.main }}
+                              onMouseOver={(e) => { (e.currentTarget as HTMLButtonElement).style.color = theme.palette.primary.dark }}
+                              onMouseOut={(e) => { (e.currentTarget as HTMLButtonElement).style.color = theme.palette.primary.main }}
                             >
                               View All Partners →
                             </button>
@@ -397,7 +451,10 @@ export default function NotificationCenter() {
                                   navigate('/events-office/loyalty-requests')
                                 }
                               }}
-                              className="mt-2 text-xs text-[#a78bfa] hover:text-[#8b5cf6] transition-colors"
+                              className="mt-2 text-xs transition-colors"
+                              style={{ color: theme.palette.primary.main }}
+                              onMouseOver={(e) => { (e.currentTarget as HTMLButtonElement).style.color = theme.palette.primary.dark }}
+                              onMouseOut={(e) => { (e.currentTarget as HTMLButtonElement).style.color = theme.palette.primary.main }}
                             >
                               View Loyalty Requests →
                             </button>
@@ -411,7 +468,22 @@ export default function NotificationCenter() {
                               e.stopPropagation()
                               handleDelete(notification._id)
                             }}
-                            className="p-1 text-gray-400 hover:text-red-400 transition-colors"
+                            className="p-1 transition-colors"
+                            style={{
+                              color: theme.palette.text.secondary,
+                              background: theme.palette.mode === 'dark' ? 'transparent' : theme.palette.action.hover,
+                              borderRadius: 8,
+                              border: `1px solid ${theme.palette.divider}`,
+                              padding: '6px',
+                            }}
+                            onMouseOver={(e) => {
+                              (e.currentTarget as HTMLButtonElement).style.color = theme.palette.error.main
+                              ;(e.currentTarget as HTMLButtonElement).style.background = theme.palette.mode === 'dark' ? theme.palette.action.hover : theme.palette.action.selected
+                            }}
+                            onMouseOut={(e) => {
+                              (e.currentTarget as HTMLButtonElement).style.color = theme.palette.text.secondary
+                              ;(e.currentTarget as HTMLButtonElement).style.background = theme.palette.mode === 'dark' ? 'transparent' : theme.palette.action.hover
+                            }}
                             title="Delete"
                           >
                             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -425,7 +497,7 @@ export default function NotificationCenter() {
                 </div>
               )}
             </div>
-          </div>
+          </Paper>
         </>
       )}
     </div>

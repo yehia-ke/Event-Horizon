@@ -1,32 +1,31 @@
-import { useEffect } from 'react'
+import React, { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import axios from 'axios'
+import { api } from '../../api/client'
 
-// Page removed — redirect to Events Office home
-export default function ViewApplicants() {
-  const navigate = useNavigate()
-  useEffect(() => { navigate('/events-office') }, [navigate])
-  return null
-}
-  
-  // Auto-populated vendor information
-  companyName: string;
-  contactPerson: string;
-  contactEmail: string;
-  contactPhone: string;
-  businessDescription: string;
-  
-  // Admin response
-  responseMessage?: string;
-  reviewedBy?: {
-    email: string;
-    role: string;
-    adminName: string;
-  };
-  reviewedAt?: string;
-  
-  // Timestamps
-  createdAt: string;
-  updatedAt: string;
+// Typed Vendor Application shape used by the page
+interface VendorApp {
+  _id: string
+  companyName?: string
+  eventType?: string
+  eventId?: { eventName?: string; location?: string; startTime?: string; endTime?: string }
+  boothSize?: string
+  requestedSize?: string
+  durationWeeks?: number
+  location?: string
+  contactPerson?: string
+  contactEmail?: string
+  contactPhone?: string
+  attendees?: { name: string; email?: string }[]
+  specialRequirements?: string
+  requestMessage?: string
+  businessDescription?: string
+  responseMessage?: string
+  reviewedBy?: { email?: string; role?: string; adminName?: string }
+  reviewedAt?: string
+  createdAt?: string
+  updatedAt?: string
+  status?: string
 }
 
 export default function ViewApplicants() {
