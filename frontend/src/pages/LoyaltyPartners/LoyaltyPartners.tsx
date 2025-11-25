@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { getAllActiveLoyaltyPrograms } from '../../api/loyaltyProgram';
 import type { LoyaltyProgram } from '../../api/loyaltyProgram';
 import './LoyaltyPartners.css';
+import DashboardLayout from '../Student/components/DashboardLayout';
 
 export default function LoyaltyPartners() {
   const [partners, setPartners] = useState<LoyaltyProgram[]>([]);
@@ -76,8 +77,10 @@ export default function LoyaltyPartners() {
   }
 
   return (
-    <div className="loyalty-partners-container">
-      <div className="loyalty-partners-header">
+    <DashboardLayout>
+      <div className="max-w-7xl mx-auto p-6">
+        <div className="loyalty-partners-container">
+          <div className="loyalty-partners-header">
         <h1 className="page-title">🎁 GUC Loyalty Partners</h1>
         <p className="page-subtitle">
           Exclusive discounts and offers for GUC students and staff
@@ -193,6 +196,8 @@ export default function LoyaltyPartners() {
           ))}
         </div>
       )}
-    </div>
+        </div>
+      </div>
+    </DashboardLayout>
   );
 }

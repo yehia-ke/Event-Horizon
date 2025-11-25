@@ -2,6 +2,7 @@ import { useEffect, useState, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import CourtService, { CourtType } from '../../api/court';
 import { isoDateLocal, formatDateUTC } from '../../utils/date';
+import DashboardLayout from '../Student/components/DashboardLayout';
 
 export default function CourtDayAvailability() {
   const { date } = useParams<{ date: string }>(); // yyyy-mm-dd
@@ -108,8 +109,8 @@ export default function CourtDayAvailability() {
   }, [courts, date, reservations]);
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-[#271E37] to-[#1a1629] p-6">
-      <div className="max-w-4xl mx-auto">
+    <DashboardLayout>
+      <div className="max-w-4xl mx-auto p-6">
         <h1 className="text-3xl font-bold text-[#a78bfa] mb-6">Court Availability for {date}</h1>
         <button onClick={() => navigate(-1)} className="mb-4 bg-[#7c3aed] hover:bg-[#6d28d9] text-white px-4 py-2 rounded-lg">Back</button>
         {error && <div className="mb-4 text-red-400 text-sm">{error}</div>}
@@ -157,6 +158,6 @@ export default function CourtDayAvailability() {
           })}
         </div>
       </div>
-    </div>
+    </DashboardLayout>
   );
 }

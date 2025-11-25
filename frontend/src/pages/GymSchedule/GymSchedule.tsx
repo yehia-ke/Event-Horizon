@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import GymCalendar from '../../components/GymCalendar/GymCalendar';
 import { isoDateLocal } from '../../utils/date';
 import { getAllSessions } from '../../api/sessions';
+import DashboardLayout from '../Student/components/DashboardLayout'
 
 interface Session {
   _id: string;
@@ -192,8 +193,8 @@ const GymSchedule: React.FC = () => {
   useEffect(() => { fetchSessions(); }, [fetchSessions]);
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-[#271E37] to-[#1a1629] p-6">
-      <div className="max-w-7xl mx-auto">
+    <DashboardLayout>
+      <div className="max-w-7xl mx-auto p-6">
         {/* Header */}
         <div className="flex justify-between items-center mb-8">
           <h1 className="text-3xl font-bold text-[#a78bfa]">🏋️ Gym Schedule</h1>
@@ -351,7 +352,7 @@ const GymSchedule: React.FC = () => {
           </div>
         )}
       </div>
-    </div>
+    </DashboardLayout>
   );
 };
 

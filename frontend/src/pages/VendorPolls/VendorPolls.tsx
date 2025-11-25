@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react'
 import { api } from '../../api/client'
 import { useNavigate } from 'react-router-dom'
 import { getCurrentUser } from '../../api/auth'
+import DashboardLayout from '../Student/components/DashboardLayout'
 
 interface Poll {
   _id: string
@@ -98,8 +99,8 @@ export default function VendorPolls() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-[#271E37] to-[#1a1629] p-6">
-      <div className="max-w-7xl mx-auto">
+    <DashboardLayout>
+      <div className="max-w-7xl mx-auto p-6">
         <div className="flex justify-between items-center mb-8">
           <h1 className="text-3xl font-bold text-[#a78bfa]">Vendor Polls</h1>
           <div className="flex gap-3">
@@ -221,6 +222,6 @@ export default function VendorPolls() {
           )}
         </div>
       </div>
-    </div>
+    </DashboardLayout>
   )
 }

@@ -4,6 +4,7 @@ import type { CourtType } from "../../api/court";
 import { useNavigate } from 'react-router-dom'
 import CourtCalendar from "../../components/CourtCalendar/CourtCalendar";
 import { formatDateUTC, isoDateLocal } from '../../utils/date';
+import DashboardLayout from '../Student/components/DashboardLayout'
 
 export default function CourtSchedule() {
   const [courts, setCourts] = useState<CourtType[]>([]);
@@ -12,6 +13,26 @@ export default function CourtSchedule() {
   const [date, setDate] = useState("");
   const [time, setTime] = useState("");
   const navigate = useNavigate()
+
+  function getDashboardPath(): string {
+    const token = localStorage.getItem('token')
+    if (!token) return '/dashboard'
+    try {
+      const payload = JSON.parse(atob(token.split('.')[1]))
+      const userType = payload.role || payload.userType
+      switch (userType) {
+        case 'student': return '/student'
+        case 'staff': return '/staff'
+        case 'professor': return '/professor'
+        case 'ta': return '/ta'
+        case 'events_office': return '/events-office'
+        case 'admin': return '/admin'
+        default: return '/dashboard'
+      }
+    } catch {
+      return '/dashboard'
+    }
+  }
 
   // Fetch all courts
   useEffect(() => {
@@ -67,11 +88,11 @@ export default function CourtSchedule() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-[#271E37] to-[#1a1629] p-6">
-      <div className="max-w-7xl mx-auto">
+    <DashboardLayout>
+      <div className="max-w-7xl mx-auto p-6">
         <h1 className="text-3xl font-bold text-[#a78bfa] mb-8">Court Schedules</h1>
         <button
-              onClick={() => navigate('/dashboard')}
+              onClick={() => navigate(getDashboardPath())}
               className="bg-[#7c3aed] hover:bg-[#6d28d9] text-white px-4 py-2 rounded-lg transition-colors duration-200 font-medium"
             >
               Back to dashboard
@@ -179,6 +200,6 @@ export default function CourtSchedule() {
         </ul>
         </div>
       </div>
-    </div>
+    </DashboardLayout>
   );
 }

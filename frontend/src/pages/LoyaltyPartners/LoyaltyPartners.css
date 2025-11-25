@@ -1,7 +1,6 @@
 .loyalty-partners-container {
-  min-height: 100vh;
-  background: linear-gradient(135deg, #0f0a1e 0%, #1a1233 100%);
-  padding: 2rem;
+  /* Use the dashboard global layout for background; keep internal spacing only */
+  padding: 0.5rem 0;
 }
 
 .loyalty-partners-header {

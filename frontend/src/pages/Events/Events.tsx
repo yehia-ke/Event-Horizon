@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import type { Event } from '../../api/events'
 import { getAllEvents, archiveEvent, getEventAttendeesCount, getRegisteredUsersForExport } from '../../api/events'
 import EventCard from '../../components/EventCard/EventCard'
+import DashboardLayout from '../Student/components/DashboardLayout'
 import { getSalesReport, type SalesReportEvent } from '../../api/sales'
 import ExcelJS from 'exceljs'
 
@@ -404,8 +405,8 @@ export default function Events() {
   const pastCreatedWorkshops = myCreatedWorkshops.filter(event => new Date(event.startTime) <= new Date())
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-[#271E37] to-[#1a1629] p-6">
-      <div className="max-w-7xl mx-auto">
+    <DashboardLayout>
+      <div className="max-w-7xl mx-auto p-6">
         <div className="flex flex-col sm:flex-row justify-between items-center gap-4 mb-8">
           <div>
             <h1 className="text-3xl font-bold text-[#a78bfa] mb-2">Events</h1>
@@ -898,6 +899,6 @@ export default function Events() {
           </>
         )}
       </div>
-    </div>
+    </DashboardLayout>
   )
 }
