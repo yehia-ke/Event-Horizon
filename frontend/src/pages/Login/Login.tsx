@@ -1,110 +1,224 @@
-import { useState, useEffect } from 'react'
-import { useNavigate, useLocation } from 'react-router-dom'
-import { login as apiLogin } from '../../api/auth'
-import './App.css'
+import * as React from 'react';
+import { useNavigate, useLocation } from 'react-router-dom';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import MuiCard from '@mui/material/Card';
+import FormLabel from '@mui/material/FormLabel';
+import FormControl from '@mui/material/FormControl';
+import Link from '@mui/material/Link';
+import TextField from '@mui/material/TextField';
+import Typography from '@mui/material/Typography';
+import Stack from '@mui/material/Stack';
+import Alert from '@mui/material/Alert';
+import { styled } from '@mui/material/styles';
+import { login as apiLogin } from '../../api/auth';
+import ColorModeSelect from '../../shared-theme/ColorModeSelect';
+import { SitemarkIcon } from '../../components/sign-in/CustomIcons';
+
+const Card = styled(MuiCard)(({ theme }) => ({
+  display: 'flex',
+  flexDirection: 'column',
+  alignSelf: 'center',
+  width: '100%',
+  padding: theme.spacing(4),
+  gap: theme.spacing(2),
+  margin: 'auto',
+  [theme.breakpoints.up('sm')]: {
+    maxWidth: '450px',
+  },
+  boxShadow:
+    'hsla(220, 30%, 5%, 0.05) 0px 5px 15px 0px, hsla(220, 25%, 10%, 0.05) 0px 15px 35px -5px',
+  ...theme.applyStyles('dark', {
+    boxShadow:
+      'hsla(220, 30%, 5%, 0.5) 0px 5px 15px 0px, hsla(220, 25%, 10%, 0.08) 0px 15px 35px -5px',
+  }),
+}));
+
+const SignInContainer = styled(Stack)(({ theme }) => ({
+  height: 'calc((1 - var(--template-frame-height, 0)) * 100dvh)',
+  minHeight: '100%',
+  padding: theme.spacing(2),
+  [theme.breakpoints.up('sm')]: {
+    padding: theme.spacing(4),
+  },
+  '&::before': {
+    content: '""',
+    display: 'block',
+    position: 'absolute',
+    zIndex: -1,
+    inset: 0,
+    backgroundImage:
+      'radial-gradient(ellipse at 50% 50%, hsl(210, 100%, 97%), hsl(0, 0%, 100%))',
+    backgroundRepeat: 'no-repeat',
+    ...theme.applyStyles('dark', {
+      backgroundImage:
+        'radial-gradient(at 50% 50%, hsla(210, 100%, 16%, 0.5), hsl(220, 30%, 5%))',
+    }),
+  },
+}));
 
 function Login() {
-  const navigate = useNavigate()
-  const location = useLocation()
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
-  const [error, setError] = useState<string | null>(null)
-  const [successMessage, setSuccessMessage] = useState<string | null>(null)
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [email, setEmail] = React.useState('');
+  const [password, setPassword] = React.useState('');
+  const [emailError, setEmailError] = React.useState(false);
+  const [emailErrorMessage, setEmailErrorMessage] = React.useState('');
+  const [passwordError, setPasswordError] = React.useState(false);
+  const [passwordErrorMessage, setPasswordErrorMessage] = React.useState('');
+  const [error, setError] = React.useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = React.useState<string | null>(null);
 
-  useEffect(() => {
-    // Check if there's a success message from signup
+  React.useEffect(() => {
     if (location.state && typeof location.state === 'object' && 'message' in location.state) {
-      const message = (location.state as { message?: unknown }).message
+      const message = (location.state as { message?: unknown }).message;
       if (typeof message === 'string') {
-        setSuccessMessage(message)
-        // Clear the message from location state
-        window.history.replaceState({}, '', location.pathname)
+        setSuccessMessage(message);
+        window.history.replaceState({}, '', location.pathname);
       }
     }
-  }, [location])
+  }, [location]);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setError(null)
+  const validateInputs = () => {
+    let isValid = true;
+
+    if (!email || !/\S+@\S+\.\S+/.test(email)) {
+      setEmailError(true);
+      setEmailErrorMessage('Please enter a valid email address.');
+      isValid = false;
+    } else {
+      setEmailError(false);
+      setEmailErrorMessage('');
+    }
+
+    if (!password || password.length < 6) {
+      setPasswordError(true);
+      setPasswordErrorMessage('Password must be at least 6 characters long.');
+      isValid = false;
+    } else {
+      setPasswordError(false);
+      setPasswordErrorMessage('');
+    }
+
+    return isValid;
+  };
+
+  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!validateInputs()) {
+      return;
+    }
+    setError(null);
     try {
-      const res = await apiLogin({ email, password })
+      const res = await apiLogin({ email, password });
       if (res && res.token) {
-        localStorage.setItem('token', res.token)
-        navigate('/dashboard')
+        localStorage.setItem('token', res.token);
+        navigate('/dashboard');
       } else {
-        throw new Error('Login failed: No token received')
+        throw new Error('Login failed: No token received');
       }
     } catch (err: unknown) {
-      const msg = err && typeof err === 'object' && 'message' in err ? (err as { message?: unknown }).message : String(err)
-      setError(typeof msg === 'string' ? msg : String(msg) || 'Login failed')
+      const msg = err && typeof err === 'object' && 'message' in err ? (err as { message?: unknown }).message : String(err);
+      setError(typeof msg === 'string' ? msg : String(msg) || 'Login failed');
     }
-  }
+  };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-[#271E37] to-[#1a1629] flex items-center justify-center p-6">
-      <div className="w-full max-w-md">
-        <form onSubmit={handleSubmit} className="bg-[#1a1629] bg-opacity-95 rounded-xl shadow-xl p-8 border border-[#271E37]">
-          <h2 className="text-3xl font-bold text-[#a78bfa] mb-6 text-center">Welcome Back</h2>
-          
-          {successMessage && (
-            <div className="text-green-400 mb-4 p-3 bg-green-900 bg-opacity-30 rounded-lg border border-green-800">
-              {successMessage}
-            </div>
-          )}
-          
-          {error && (
-            <div className="text-red-400 mb-4 p-3 bg-red-900 bg-opacity-30 rounded-lg border border-red-800">
-              {error}
-            </div>
-          )}
-          
-          <div className="space-y-4">
-            <label className="block">
-              <span className="text-sm font-medium text-gray-300">Email</span>
-              <input 
-                type="email"
-                className="mt-1 block w-full rounded-lg p-3 bg-[#271E37] bg-opacity-60 border border-gray-600 text-white placeholder-gray-400 focus:border-[#a78bfa] focus:ring-1 focus:ring-[#a78bfa] focus:outline-none transition-colors" 
-                placeholder="Enter your email"
-                value={email} 
-                onChange={(e) => setEmail(e.target.value)} 
-                required
-              />
-            </label>
-            
-            <label className="block">
-              <span className="text-sm font-medium text-gray-300">Password</span>
-              <input 
-                type="password" 
-                className="mt-1 block w-full rounded-lg p-3 bg-[#271E37] bg-opacity-60 border border-gray-600 text-white placeholder-gray-400 focus:border-[#a78bfa] focus:ring-1 focus:ring-[#a78bfa] focus:outline-none transition-colors" 
-                placeholder="Enter your password"
-                value={password} 
-                onChange={(e) => setPassword(e.target.value)}
-                required
-              />
-            </label>
-          </div>
-          
-          <button 
-            type="submit" 
-            className="w-full mt-6 bg-[#a78bfa] hover:bg-[#9333ea] text-[#271E37] font-semibold px-4 py-3 rounded-lg transition-colors duration-200"
+    <SignInContainer direction="column" justifyContent="space-between">
+      <ColorModeSelect sx={{ position: 'fixed', top: '1rem', right: '1rem' }} />
+      <Card variant="outlined">
+        <SitemarkIcon />
+        <Typography
+          component="h1"
+          variant="h4"
+          sx={{ width: '100%', fontSize: 'clamp(2rem, 10vw, 2.15rem)' }}
+        >
+          Sign in
+        </Typography>
+        
+        {successMessage && (
+          <Alert severity="success" sx={{ mb: 2 }}>
+            {successMessage}
+          </Alert>
+        )}
+        
+        {error && (
+          <Alert severity="error" sx={{ mb: 2 }}>
+            {error}
+          </Alert>
+        )}
+        
+        <Box
+          component="form"
+          onSubmit={handleSubmit}
+          noValidate
+          sx={{
+            display: 'flex',
+            flexDirection: 'column',
+            width: '100%',
+            gap: 2,
+          }}
+        >
+          <FormControl>
+            <FormLabel htmlFor="email">Email</FormLabel>
+            <TextField
+              error={emailError}
+              helperText={emailErrorMessage}
+              id="email"
+              type="email"
+              name="email"
+              placeholder="your@email.com"
+              autoComplete="email"
+              autoFocus
+              required
+              fullWidth
+              variant="outlined"
+              color={emailError ? 'error' : 'primary'}
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+          </FormControl>
+          <FormControl>
+            <FormLabel htmlFor="password">Password</FormLabel>
+            <TextField
+              error={passwordError}
+              helperText={passwordErrorMessage}
+              name="password"
+              placeholder="••••••"
+              type="password"
+              id="password"
+              autoComplete="current-password"
+              required
+              fullWidth
+              variant="outlined"
+              color={passwordError ? 'error' : 'primary'}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+          </FormControl>
+          <Button
+            type="submit"
+            fullWidth
+            variant="contained"
           >
-            Sign In
-          </button>
-          
-          <div className="mt-6 text-center">
-            <span className="text-gray-400">Don't have an account? </span>
-            <button
-              type="button"
-              onClick={() => navigate('/signup')}
-              className="text-[#a78bfa] hover:text-[#9333ea] font-medium transition-colors"
-            >
-              Sign up
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
-  )
+            Sign in
+          </Button>
+        </Box>
+        <Typography sx={{ textAlign: 'center' }}>
+          Don&apos;t have an account?{' '}
+          <Link
+            component="button"
+            type="button"
+            onClick={() => navigate('/signup')}
+            variant="body2"
+            sx={{ alignSelf: 'center', cursor: 'pointer' }}
+          >
+            Sign up
+          </Link>
+        </Typography>
+      </Card>
+    </SignInContainer>
+  );
 }
 
-export default Login
+export default Login;
