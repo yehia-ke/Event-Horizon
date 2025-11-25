@@ -102,3 +102,13 @@ button:focus-visible {
     color: #271E37;
   }
 }
+
+/* Global drop shadow for SVG icons to make them stand out on translucent backgrounds */
+svg {
+  filter: drop-shadow(0 6px 12px rgba(0,0,0,0.12));
+}
+@media (prefers-color-scheme: dark) {
+  svg {
+    filter: drop-shadow(0 6px 16px rgba(0,0,0,0.6));
+  }
+}

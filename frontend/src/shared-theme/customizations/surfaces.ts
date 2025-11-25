@@ -88,6 +88,16 @@ export const surfacesCustomizations: Components<Theme> = {
       },
     },
   },
+  MuiSvgIcon: {
+    styleOverrides: {
+      root: ({ theme }) => ({
+        // Apply a subtle, neutral drop shadow to all svg icons; adjust per theme for visibility
+        filter: theme.palette.mode === 'dark'
+          ? 'drop-shadow(0 6px 16px rgba(0, 0, 0, 0.6))'
+          : 'drop-shadow(0 6px 12px rgba(0, 0, 0, 0.12))',
+      }),
+    },
+  },
   MuiCardContent: {
     styleOverrides: {
       root: {

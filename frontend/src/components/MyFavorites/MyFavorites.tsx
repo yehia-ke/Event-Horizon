@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useTheme } from '@mui/material/styles';
 import { getFavorites } from '../../api/favorites';
 import type { Event } from '../../api/events';
 import EventCard from '../EventCard/EventCard';
@@ -50,34 +51,96 @@ export default function MyFavorites() {
     fetchFavorites();
   };
 
+  const theme = useTheme();
+  const isDark = theme.palette.mode === 'dark';
+
   if (loading) {
     return (
-      <div className="mt-8 bg-[#110e1f] border border-[#271e37] rounded-xl p-6 shadow-2xl">
-        <h2 className="text-2xl font-bold text-[#c4b5fd] mb-6 pb-3 border-b border-[#271e37]">My Favorites</h2>
-        <p className="text-center text-gray-400 p-8 bg-[#1a1629] rounded-lg border border-dashed border-[#271e37]">Loading your favorite events...</p>
+      <div className="mt-8 rounded-3xl p-6 relative overflow-hidden" style={{
+        backdropFilter: 'blur(16px)',
+        background: isDark ? 'rgba(30, 20, 50, 0.4)' : 'rgba(255, 255, 255, 0.4)',
+        border: `1px solid ${isDark ? 'rgba(167, 139, 250, 0.2)' : 'rgba(167, 139, 250, 0.3)'}`,
+        boxShadow: isDark ? '0 8px 32px rgba(0, 0, 0, 0.4)' : '0 8px 32px rgba(0, 0, 0, 0.1)',
+      }}>
+        <div className="absolute top-0 left-0 right-0 bottom-0 pointer-events-none" style={{
+          background: `radial-gradient(circle at 80% 20%, rgba(167, 139, 250, ${isDark ? '0.08' : '0.06'}), transparent 50%)`,
+        }} />
+        <h2 className="text-2xl font-bold mb-6 pb-3 relative z-10" style={{
+          color: isDark ? '#c4b5fd' : '#7c3aed',
+          borderBottom: `1px solid ${isDark ? '#271e37' : 'rgba(167, 139, 250, 0.2)'}`,
+          textShadow: isDark ? '0 2px 10px rgba(167, 139, 250, 0.3)' : 'none',
+        }}>My Favorites</h2>
+        <p className="text-center p-8 rounded-xl border border-dashed relative z-10" style={{
+          color: isDark ? '#9ca3af' : '#6b7280',
+          backdropFilter: 'blur(10px)',
+          background: 'rgba(167, 139, 250, 0.03)',
+          borderColor: 'rgba(167, 139, 250, 0.2)',
+        }}>Loading your favorite events...</p>
       </div>
     );
   }
 
   if (error) {
     return (
-      <div className="mt-8 bg-[#110e1f] border border-[#271e37] rounded-xl p-6 shadow-2xl">
-        <h2 className="text-2xl font-bold text-[#c4b5fd] mb-6 pb-3 border-b border-[#271e37]">My Favorites</h2>
-        <p className="text-center text-red-300 p-8 bg-red-500/10 rounded-lg border border-dashed border-red-500/20">{error}</p>
+      <div className="mt-8 rounded-3xl p-6 relative overflow-hidden" style={{
+        backdropFilter: 'blur(16px)',
+        background: isDark ? 'rgba(30, 20, 50, 0.4)' : 'rgba(255, 255, 255, 0.4)',
+        border: `1px solid ${isDark ? 'rgba(167, 139, 250, 0.2)' : 'rgba(167, 139, 250, 0.3)'}`,
+        boxShadow: isDark ? '0 8px 32px rgba(0, 0, 0, 0.4)' : '0 8px 32px rgba(0, 0, 0, 0.1)',
+      }}>
+        <div className="absolute top-0 left-0 right-0 bottom-0 pointer-events-none" style={{
+          background: `radial-gradient(circle at 80% 20%, rgba(167, 139, 250, ${isDark ? '0.08' : '0.06'}), transparent 50%)`,
+        }} />
+        <h2 className="text-2xl font-bold mb-6 pb-3 relative z-10" style={{
+          color: isDark ? '#c4b5fd' : '#7c3aed',
+          borderBottom: `1px solid ${isDark ? '#271e37' : 'rgba(167, 139, 250, 0.2)'}`,
+          textShadow: isDark ? '0 2px 10px rgba(167, 139, 250, 0.3)' : 'none',
+        }}>My Favorites</h2>
+        <p className="text-center p-8 rounded-xl border border-dashed relative z-10" style={{
+          color: isDark ? '#fca5a5' : '#dc2626',
+          backdropFilter: 'blur(10px)',
+          background: 'rgba(239, 68, 68, 0.1)',
+          borderColor: 'rgba(239, 68, 68, 0.3)',
+          boxShadow: '0 0 20px rgba(239, 68, 68, 0.2)',
+        }}>{error}</p>
       </div>
     );
   }
 
   return (
-    <div className="mt-8 bg-[#110e1f] border border-[#271e37] rounded-xl p-6 shadow-2xl">
-      <div className="flex items-center justify-between mb-6 pb-3 border-b border-[#271e37]">
-        <h2 className="text-2xl font-bold text-[#c4b5fd]">My Favorites</h2>
-        <span className="px-3 py-1 text-sm rounded-full bg-[#271e37] text-[#c4b5fd] border border-[#3b2a5e]">{favorites.length} saved</span>
+    <div className="mt-8 rounded-3xl p-6 relative overflow-hidden" style={{
+      backdropFilter: 'blur(16px)',
+      background: isDark ? 'rgba(30, 20, 50, 0.4)' : 'rgba(255, 255, 255, 0.4)',
+      border: `1px solid ${isDark ? 'rgba(167, 139, 250, 0.2)' : 'rgba(167, 139, 250, 0.3)'}`,
+      boxShadow: isDark ? '0 8px 32px rgba(0, 0, 0, 0.4)' : '0 8px 32px rgba(0, 0, 0, 0.1)',
+    }}>
+      <div className="absolute top-0 left-0 right-0 bottom-0 pointer-events-none" style={{
+        background: `radial-gradient(circle at 80% 20%, rgba(167, 139, 250, ${isDark ? '0.08' : '0.06'}), transparent 50%)`,
+      }} />
+      <div className="flex items-center justify-between mb-6 pb-3 relative z-10" style={{
+        borderBottom: `1px solid ${isDark ? '#271e37' : 'rgba(167, 139, 250, 0.2)'}`,
+      }}>
+        <h2 className="text-2xl font-bold" style={{
+          color: isDark ? '#c4b5fd' : '#7c3aed',
+          textShadow: isDark ? '0 2px 10px rgba(167, 139, 250, 0.3)' : 'none',
+        }}>My Favorites</h2>
+        <span className="px-3 py-1.5 text-sm rounded-full border transition-all" style={{
+          color: isDark ? '#c4b5fd' : '#7c3aed',
+          backdropFilter: 'blur(10px)',
+          background: 'rgba(167, 139, 250, 0.1)',
+          borderColor: 'rgba(167, 139, 250, 0.3)',
+          boxShadow: '0 0 15px rgba(167, 139, 250, 0.2)',
+        }}>{favorites.length} saved</span>
       </div>
       {favorites.length === 0 ? (
-        <p className="text-center text-gray-400 p-8 bg-[#1a1629] rounded-lg border border-dashed border-[#271e37]">You haven't added any events to your favorites yet. Click the heart icon on an event to save it here!</p>
+        <p className="text-center p-8 rounded-xl border border-dashed relative z-10" style={{
+          color: isDark ? '#9ca3af' : '#6b7280',
+          backdropFilter: 'blur(10px)',
+          background: 'rgba(167, 139, 250, 0.03)',
+          borderColor: 'rgba(167, 139, 250, 0.2)',
+        }}>You haven't added any events to your favorites yet. Click the heart icon on an event to save it here!</p>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 relative z-10">
           {favorites.map((event) => (
             <EventCard key={event._id} event={event} onFavoriteToggle={handleFavoriteToggle} />
           ))}

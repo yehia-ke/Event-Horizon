@@ -29,7 +29,6 @@ import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
 import { matchPath, useLocation, useNavigate } from 'react-router-dom';
 import DashboardSidebarContext from './DashboardSidebarContext';
 import { DRAWER_WIDTH, MINI_DRAWER_WIDTH } from './constants';
-import DashboardSidebarHeaderItem from './DashboardSidebarHeaderItem';
 import DashboardSidebarDividerItem from './DashboardSidebarDividerItem';
 import {
   getDrawerSxTransitionMixin,
@@ -219,22 +218,24 @@ export default function DashboardSidebar({
               <ListItemButton 
                 selected={pathname === '/student'}
                 onClick={() => navigate('/student')}
+                sx={{ color: 'text.secondary', transition: 'color 0.15s ease', '&.Mui-selected, &:hover': { color: 'primary.main' } }}
               >
-                <ListItemIcon>
+                <ListItemIcon sx={{ minWidth: 36, color: 'inherit', filter: (theme) => theme.palette.mode === 'dark' ? 'drop-shadow(0 6px 16px rgba(0,0,0,0.6))' : 'drop-shadow(0 6px 12px rgba(0,0,0,0.12))' }}>
                   <HomeIcon />
                 </ListItemIcon>
-                {!mini && <ListItemText primary="Dashboard" />}
+                {!mini && <ListItemText primary="Dashboard" primaryTypographyProps={{ color: 'inherit' }} />}
               </ListItemButton>
             </ListItem>
             <ListItem disablePadding sx={{ display: 'block', py: 0, px: 1 }}>
               <ListItemButton 
                 selected={!!matchPath('/events/*', pathname)}
                 onClick={() => navigate('/events')}
+                sx={{ color: 'text.secondary', transition: 'color 0.15s ease', '&.Mui-selected, &:hover': { color: 'primary.main' } }}
               >
-                <ListItemIcon>
+                <ListItemIcon sx={{ minWidth: 36, color: 'inherit', filter: (theme) => theme.palette.mode === 'dark' ? 'drop-shadow(0 6px 16px rgba(0,0,0,0.6))' : 'drop-shadow(0 6px 12px rgba(0,0,0,0.12))' }}>
                   <EventIcon />
                 </ListItemIcon>
-                {!mini && <ListItemText primary="Events" />}
+                {!mini && <ListItemText primary="Events" primaryTypographyProps={{ color: 'inherit' }} />}
               </ListItemButton>
             </ListItem>
             <DashboardSidebarDividerItem />
@@ -242,44 +243,48 @@ export default function DashboardSidebar({
               <ListItemButton 
                 selected={!!matchPath('/vendor-polls', pathname)}
                 onClick={() => navigate('/vendor-polls')}
+                sx={{ color: 'text.secondary', transition: 'color 0.15s ease', '&.Mui-selected, &:hover': { color: 'primary.main' } }}
               >
-                <ListItemIcon>
+                <ListItemIcon sx={{ minWidth: 36, color: 'inherit', filter: (theme) => theme.palette.mode === 'dark' ? 'drop-shadow(0 6px 16px rgba(0,0,0,0.6))' : 'drop-shadow(0 6px 12px rgba(0,0,0,0.12))' }}>
                   <PollIcon />
                 </ListItemIcon>
-                {!mini && <ListItemText primary="Vendor Polls" />}
+                {!mini && <ListItemText primary="Vendor Polls" primaryTypographyProps={{ color: 'inherit' }} />}
               </ListItemButton>
             </ListItem>
             <ListItem disablePadding sx={{ display: 'block', py: 0, px: 1 }}>
               <ListItemButton 
                 selected={!!matchPath('/gym-schedule', pathname)}
                 onClick={() => navigate('/gym-schedule')}
+                sx={{ color: 'text.secondary', transition: 'color 0.15s ease', '&.Mui-selected, &:hover': { color: 'primary.main' } }}
               >
-                <ListItemIcon>
+                <ListItemIcon sx={{ minWidth: 36, color: 'inherit', filter: (theme) => theme.palette.mode === 'dark' ? 'drop-shadow(0 6px 16px rgba(0,0,0,0.6))' : 'drop-shadow(0 6px 12px rgba(0,0,0,0.12))' }}>
                   <FitnessCenterIcon />
                 </ListItemIcon>
-                {!mini && <ListItemText primary="Gym Schedule" />}
+                {!mini && <ListItemText primary="Gym Schedule" primaryTypographyProps={{ color: 'inherit' }} />}
               </ListItemButton>
             </ListItem>
             <ListItem disablePadding sx={{ display: 'block', py: 0, px: 1 }}>
               <ListItemButton 
                 selected={!!matchPath('/court-schedules', pathname)}
                 onClick={() => navigate('/court-schedules')}
+                sx={{ color: 'text.secondary', transition: 'color 0.15s ease', '&.Mui-selected, &:hover': { color: 'primary.main' } }}
               >
-                <ListItemIcon>
+                <ListItemIcon sx={{ minWidth: 36, color: 'inherit', filter: (theme) => theme.palette.mode === 'dark' ? 'drop-shadow(0 6px 16px rgba(0,0,0,0.6))' : 'drop-shadow(0 6px 12px rgba(0,0,0,0.12))' }}>
                   <SportsBasketballIcon />
                 </ListItemIcon>
-                {!mini && <ListItemText primary="Court Schedules" />}
+                {!mini && <ListItemText primary="Court Schedules" primaryTypographyProps={{ color: 'inherit' }} />}
               </ListItemButton>
             </ListItem>
             <ListItem disablePadding sx={{ display: 'block', py: 0, px: 1 }}>
               <ListItemButton 
                 selected={!!matchPath('/loyalty-partners', pathname)}
                 onClick={() => navigate('/loyalty-partners')}
+                sx={{ color: 'text.secondary', transition: 'color 0.15s ease', '&.Mui-selected, &:hover': { color: 'primary.main' } }}
               >
-                <ListItemIcon>
+                <ListItemIcon sx={{ minWidth: 36, color: 'inherit', filter: (theme) => theme.palette.mode === 'dark' ? 'drop-shadow(0 6px 16px rgba(0,0,0,0.6))' : 'drop-shadow(0 6px 12px rgba(0,0,0,0.12))' }}>
                   <CardGiftcardIcon />
                 </ListItemIcon>
-                {!mini && <ListItemText primary="Loyalty Partners" />}
+                {!mini && <ListItemText primary="Loyalty Partners" primaryTypographyProps={{ color: 'inherit' }} />}
               </ListItemButton>
             </ListItem>
           </List>
@@ -290,47 +295,75 @@ export default function DashboardSidebar({
             
             {/* About and Feedback buttons - only show when expanded */}
             {!mini && (
-              <List dense sx={{ px: 1, py: 0 }}>
+              <List dense sx={{ px: 1, py: 0, mb: 1 }}>
                 <ListItem disablePadding>
                   <ListItemButton 
                     sx={{ 
-                      borderRadius: 1,
+                      borderRadius: 2,
                       py: 1,
+                      px: 1.5,
+                      color: 'text.secondary',
+                      backdropFilter: 'blur(10px)',
+                      bgcolor: (theme) => theme.palette.mode === 'dark' 
+                        ? 'rgba(255, 255, 255, 0.03)' 
+                        : 'rgba(0, 0, 0, 0.02)',
+                      border: (theme) => `1px solid ${theme.palette.mode === 'dark' 
+                        ? 'rgba(255, 255, 255, 0.05)' 
+                        : 'rgba(0, 0, 0, 0.08)'}`,
+                      transition: 'all 0.2s ease',
                       '&:hover': {
-                        bgcolor: 'action.hover',
+                        bgcolor: (theme) => theme.palette.mode === 'dark' 
+                          ? 'rgba(255, 255, 255, 0.08)' 
+                          : 'rgba(167, 139, 250, 0.15)',
+                        borderColor: 'primary.main',
+                        boxShadow: 'none',
                       }
                     }}
                   >
-                    <ListItemIcon sx={{ minWidth: 36 }}>
+                    <ListItemIcon sx={{ minWidth: 36, color: 'inherit' }}>
                       <InfoOutlinedIcon fontSize="small" />
                     </ListItemIcon>
                     <ListItemText 
                       primary="About" 
                       primaryTypographyProps={{ 
                         variant: 'body2',
-                        color: 'text.secondary'
+                        color: 'inherit'
                       }} 
                     />
                   </ListItemButton>
                 </ListItem>
-                <ListItem disablePadding>
+                <ListItem disablePadding sx={{ mt: 0.5 }}>
                   <ListItemButton 
                     sx={{ 
-                      borderRadius: 1,
+                      borderRadius: 2,
                       py: 1,
+                      px: 1.5,
+                      color: 'text.secondary',
+                      backdropFilter: 'blur(10px)',
+                      bgcolor: (theme) => theme.palette.mode === 'dark' 
+                        ? 'rgba(255, 255, 255, 0.03)' 
+                        : 'rgba(0, 0, 0, 0.02)',
+                      border: (theme) => `1px solid ${theme.palette.mode === 'dark' 
+                        ? 'rgba(255, 255, 255, 0.05)' 
+                        : 'rgba(0, 0, 0, 0.08)'}`,
+                      transition: 'all 0.2s ease',
                       '&:hover': {
-                        bgcolor: 'action.hover',
+                        bgcolor: (theme) => theme.palette.mode === 'dark' 
+                          ? 'rgba(255, 255, 255, 0.08)' 
+                          : 'rgba(167, 139, 250, 0.15)',
+                        borderColor: 'primary.main',
+                        boxShadow: 'none',
                       }
                     }}
                   >
-                    <ListItemIcon sx={{ minWidth: 36 }}>
+                    <ListItemIcon sx={{ minWidth: 36, color: 'inherit' }}>
                       <HelpOutlineIcon fontSize="small" />
                     </ListItemIcon>
                     <ListItemText 
                       primary="Feedback" 
                       primaryTypographyProps={{ 
                         variant: 'body2',
-                        color: 'text.secondary'
+                        color: 'inherit'
                       }} 
                     />
                   </ListItemButton>
@@ -339,20 +372,49 @@ export default function DashboardSidebar({
             )}
 
             {/* Profile Card */}
-            <Box sx={{ px: 1.5, pt: mini ? 0 : 2 }}>
+            <Box sx={{ px: 1.5, pt: mini ? 0 : 1 }}>
               <Box
                 sx={{
                   display: 'flex',
                   alignItems: 'center',
                   gap: mini ? 0 : 1.5,
                   p: mini ? 1 : 1.5,
-                  borderRadius: 2,
-                  bgcolor: 'action.hover',
+                  borderRadius: 3,
+                  backdropFilter: 'blur(10px)',
+                  background: (theme) => theme.palette.mode === 'dark'
+                    ? 'linear-gradient(135deg, rgba(167, 139, 250, 0.1) 0%, rgba(124, 58, 237, 0.05) 100%)'
+                    : 'linear-gradient(135deg, rgba(167, 139, 250, 0.08) 0%, rgba(124, 58, 237, 0.04) 100%)',
+                  border: (theme) => `1px solid ${theme.palette.mode === 'dark' 
+                    ? 'rgba(167, 139, 250, 0.2)' 
+                    : 'rgba(167, 139, 250, 0.3)'}`,
                   cursor: 'pointer',
-                  transition: 'background-color 0.2s',
+                  transition: 'all 0.3s ease',
                   justifyContent: mini ? 'center' : 'flex-start',
+                  position: 'relative',
+                  overflow: 'hidden',
+                  '&::before': {
+                    content: '""',
+                    position: 'absolute',
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    background: (theme) => theme.palette.mode === 'dark'
+                      ? 'radial-gradient(circle at 50% 0%, rgba(167, 139, 250, 0.15), transparent 70%)'
+                      : 'radial-gradient(circle at 50% 0%, rgba(167, 139, 250, 0.12), transparent 70%)',
+                    opacity: 0,
+                    transition: 'opacity 0.3s ease',
+                  },
                   '&:hover': {
-                    bgcolor: 'action.selected',
+                    background: (theme) => theme.palette.mode === 'dark'
+                      ? 'linear-gradient(135deg, rgba(167, 139, 250, 0.15) 0%, rgba(124, 58, 237, 0.08) 100%)'
+                      : 'linear-gradient(135deg, rgba(167, 139, 250, 0.15) 0%, rgba(124, 58, 237, 0.08) 100%)',
+                    borderColor: 'primary.main',
+                    boxShadow: 'none',
+                    transform: 'translateY(-2px)',
+                    '&::before': {
+                      opacity: 1,
+                    },
                   },
                 }}
               >
@@ -360,15 +422,21 @@ export default function DashboardSidebar({
                   sx={{
                     width: mini ? 32 : 40,
                     height: mini ? 32 : 40,
-                    bgcolor: 'primary.main',
+                    background: (theme) => `linear-gradient(135deg, ${theme.palette.primary.light}, ${theme.palette.primary.main})`,
                     fontSize: mini ? '0.875rem' : '1rem',
                     fontWeight: 600,
+                    boxShadow: 'none',
+                    border: (theme) => `2px solid ${theme.palette.mode === 'dark' 
+                      ? 'rgba(255, 255, 255, 0.1)' 
+                      : 'rgba(255, 255, 255, 0.5)'}`,
+                    position: 'relative',
+                    zIndex: 1,
                   }}
                 >
                   {getUserInitials()}
                 </Avatar>
                 {!mini && (
-                  <Box sx={{ flexGrow: 1, minWidth: 0 }}>
+                  <Box sx={{ flexGrow: 1, minWidth: 0, position: 'relative', zIndex: 1 }}>
                     <Typography
                       variant="body2"
                       sx={{
@@ -377,6 +445,9 @@ export default function DashboardSidebar({
                         overflow: 'hidden',
                         textOverflow: 'ellipsis',
                         whiteSpace: 'nowrap',
+                        textShadow: (theme) => theme.palette.mode === 'dark'
+                          ? '0 2px 10px rgba(167, 139, 250, 0.3)'
+                          : 'none',
                       }}
                     >
                       {getDisplayName()}
@@ -389,6 +460,7 @@ export default function DashboardSidebar({
                         textOverflow: 'ellipsis',
                         whiteSpace: 'nowrap',
                         display: 'block',
+                        opacity: 0.8,
                       }}
                     >
                       {getDisplayEmail()}
@@ -401,8 +473,19 @@ export default function DashboardSidebar({
                     onClick={handleProfileMenuOpen}
                     sx={{
                       color: 'text.secondary',
+                      position: 'relative',
+                      zIndex: 1,
+                      backdropFilter: 'blur(10px)',
+                      bgcolor: (theme) => theme.palette.mode === 'dark' 
+                        ? 'rgba(255, 255, 255, 0.05)' 
+                        : 'rgba(0, 0, 0, 0.03)',
+                      transition: 'all 0.2s ease',
                       '&:hover': {
-                        bgcolor: 'action.hover',
+                        bgcolor: 'primary.main',
+                        color: (theme) => theme.palette.mode === 'dark' 
+                          ? 'primary.light' 
+                          : '#fff',
+                        boxShadow: 'none',
                       },
                     }}
                   >
@@ -415,7 +498,7 @@ export default function DashboardSidebar({
         </Box>
       </React.Fragment>
     ),
-    [mini, hasDrawerTransitions, isFullyExpanded, pathname, navigate, user, getUserInitials, getDisplayName, getDisplayEmail, handleProfileMenuOpen],
+    [mini, hasDrawerTransitions, isFullyExpanded, pathname, navigate, getUserInitials, getDisplayName, getDisplayEmail, handleProfileMenuOpen],
   );
 
   const getDrawerSharedSx = React.useCallback(
@@ -524,14 +607,14 @@ export default function DashboardSidebar({
         }}
       >
         <MenuItem onClick={handleProfileClick}>
-          <ListItemIcon>
+          <ListItemIcon sx={{ color: 'inherit' }}>
             <PersonIcon fontSize="small" />
           </ListItemIcon>
           <ListItemText primary="Profile" />
         </MenuItem>
         <Divider />
         <MenuItem onClick={handleLogoutClick}>
-          <ListItemIcon>
+          <ListItemIcon sx={{ color: 'inherit' }}>
             <LogoutIcon fontSize="small" />
           </ListItemIcon>
           <ListItemText primary="Logout" />
