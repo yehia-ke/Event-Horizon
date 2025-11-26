@@ -10,21 +10,24 @@ import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import Stack from '@mui/material/Stack';
 import Alert from '@mui/material/Alert';
+import AutoFixHighRoundedIcon from '@mui/icons-material/AutoFixHighRounded';
+import ConstructionRoundedIcon from '@mui/icons-material/ConstructionRounded';
+import SettingsSuggestRoundedIcon from '@mui/icons-material/SettingsSuggestRounded';
+import ThumbUpAltRoundedIcon from '@mui/icons-material/ThumbUpAltRounded';
 import { styled } from '@mui/material/styles';
 import { login as apiLogin } from '../../api/auth';
-import ColorModeSelect from '../../shared-theme/ColorModeSelect';
+import ColorModeIconDropdown from '../../shared-theme/ColorModeIconDropdown';
 import { SitemarkIcon } from '../../components/sign-in/CustomIcons';
 
 const Card = styled(MuiCard)(({ theme }) => ({
   display: 'flex',
   flexDirection: 'column',
-  alignSelf: 'center',
   width: '100%',
+  maxWidth: 440,
   padding: theme.spacing(4),
   gap: theme.spacing(2),
-  margin: 'auto',
   [theme.breakpoints.up('sm')]: {
-    maxWidth: '450px',
+    maxWidth: 460,
   },
   boxShadow:
     'hsla(220, 30%, 5%, 0.05) 0px 5px 15px 0px, hsla(220, 25%, 10%, 0.05) 0px 15px 35px -5px',
@@ -34,13 +37,12 @@ const Card = styled(MuiCard)(({ theme }) => ({
   }),
 }));
 
-const SignInContainer = styled(Stack)(({ theme }) => ({
-  height: 'calc((1 - var(--template-frame-height, 0)) * 100dvh)',
-  minHeight: '100%',
-  padding: theme.spacing(3),
-  [theme.breakpoints.up('sm')]: {
-    padding: theme.spacing(3),
-  },
+const PageContainer = styled(Stack)(({ theme }) => ({
+  height: '100dvh',
+  minHeight: '100dvh',
+  marginTop: 0,
+  overflow: 'hidden',
+  position: 'relative',
   '&::before': {
     content: '""',
     display: 'block',
@@ -56,6 +58,105 @@ const SignInContainer = styled(Stack)(({ theme }) => ({
     }),
   },
 }));
+
+const InspirationPanel = styled(Box)(({ theme }) => ({
+  position: 'relative',
+  flex: 1,
+  minHeight: '100%',
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  padding: theme.spacing(6),
+  color: theme.palette.common.white,
+  overflow: 'hidden',
+  '&::before': {
+    content: '""',
+    position: 'absolute',
+    inset: 0,
+    backgroundImage: 'url(/Graduation.png)',
+    backgroundSize: 'cover',
+    backgroundPosition: 'center',
+    filter: 'blur(10px)',
+    transform: 'scale(1.05)',
+    zIndex: 0,
+  },
+  '&::after': {
+    content: '""',
+    position: 'absolute',
+    inset: 0,
+    backgroundColor: 'rgba(15, 23, 42, 0.6)',
+    zIndex: 0,
+  },
+}));
+
+const featureItems = [
+  {
+    icon: <SettingsSuggestRoundedIcon sx={{ color: 'common.white' }} />,
+    title: 'Adaptable performance',
+    description:
+      'Stay efficient with tooling that adapts to every tournament and vendor workflow.',
+  },
+  {
+    icon: <ConstructionRoundedIcon sx={{ color: 'common.white' }} />,
+    title: 'Built to scale',
+    description:
+      'Handle new events, attendees, and partners without reworking your stack.',
+  },
+  {
+    icon: <ThumbUpAltRoundedIcon sx={{ color: 'common.white' }} />,
+    title: 'Clear communication',
+    description:
+      'Centralize notifications so organizers, vendors, and students stay aligned.',
+  },
+  {
+    icon: <AutoFixHighRoundedIcon sx={{ color: 'common.white' }} />,
+    title: 'Smart automation',
+    description:
+      'Automated reminders, loyalty perks, and analytics keep engagement high.',
+  },
+];
+
+function InspirationContent() {
+  return (
+    <InspirationPanel>
+      <Stack
+        sx={{
+          position: 'relative',
+          zIndex: 1,
+          gap: 2,
+          width: '100%',
+          maxWidth: 420,
+        }}
+      >
+        <Box sx={{ display: { xs: 'none', md: 'flex' } }}>
+          <SitemarkIcon />
+        </Box>
+        <Typography variant="overline" sx={{ letterSpacing: 2, opacity: 0.9 }}>
+          Event Horizon
+        </Typography>
+        <Typography variant="h4" sx={{ fontWeight: 700 }}>
+          Build unforgettable student experiences.
+        </Typography>
+        <Typography variant="body1" sx={{ opacity: 0.9 }}>
+          Empower organizers with instant insights, automate reminders, and keep every attendee engaged at each milestone.
+        </Typography>
+        <Stack sx={{ gap: 2, mt: 2 }}>
+          {featureItems.map((item, index) => (
+            <Stack key={item.title + index} direction="row" sx={{ gap: 2 }}>
+              {item.icon}
+              <div>
+                <Typography sx={{ fontWeight: 'medium' }}>{item.title}</Typography>
+                <Typography variant="body2" sx={{ opacity: 0.85 }}>
+                  {item.description}
+                </Typography>
+              </div>
+            </Stack>
+          ))}
+        </Stack>
+      </Stack>
+    </InspirationPanel>
+  );
+}
 
 function Login() {
   const navigate = useNavigate();
@@ -124,100 +225,127 @@ function Login() {
   };
 
   return (
-    <SignInContainer direction="column" justifyContent="space-between">
-      <ColorModeSelect sx={{ position: 'fixed', top: '1rem', right: '1rem' }} />
-      <Card variant="outlined">
-        <SitemarkIcon />
-        <Typography
-          component="h1"
-          variant="h4"
-          sx={{ width: '100%', fontSize: 'clamp(2rem, 10vw, 2.15rem)' }}
-        >
-          Sign in
-        </Typography>
-        
-        {successMessage && (
-          <Alert severity="success" sx={{ mb: 2 }}>
-            {successMessage}
-          </Alert>
-        )}
-        
-        {error && (
-          <Alert severity="error" sx={{ mb: 2 }}>
-            {error}
-          </Alert>
-        )}
-        
+    <PageContainer component="main">
+      <Box sx={{ position: 'fixed', top: '1rem', right: '1rem' }}>
+        <ColorModeIconDropdown size="small" />
+      </Box>
+      <Stack
+        direction={{ xs: 'column', md: 'row' }}
+        sx={{
+          position: 'relative',
+          width: '100%',
+          height: '100%',
+        }}
+      >
         <Box
-          component="form"
-          onSubmit={handleSubmit}
-          noValidate
           sx={{
-            display: 'flex',
-            flexDirection: 'column',
-            width: '100%',
-            gap: 2,
+            width: { xs: '100%', md: '50%' },
+            height: '100%',
           }}
         >
-          <FormControl>
-            <FormLabel htmlFor="email">Email</FormLabel>
-            <TextField
-              error={emailError}
-              helperText={emailErrorMessage}
-              id="email"
-              type="email"
-              name="email"
-              placeholder="your@email.com"
-              autoComplete="email"
-              autoFocus
-              required
-              fullWidth
-              variant="outlined"
-              color={emailError ? 'error' : 'primary'}
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-            />
-          </FormControl>
-          <FormControl>
-            <FormLabel htmlFor="password">Password</FormLabel>
-            <TextField
-              error={passwordError}
-              helperText={passwordErrorMessage}
-              name="password"
-              placeholder="••••••"
-              type="password"
-              id="password"
-              autoComplete="current-password"
-              required
-              fullWidth
-              variant="outlined"
-              color={passwordError ? 'error' : 'primary'}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
-          </FormControl>
-          <Button
-            type="submit"
-            fullWidth
-            variant="contained"
-          >
-            Sign in
-          </Button>
+          <InspirationContent />
         </Box>
-        <Typography sx={{ textAlign: 'center' }}>
-          Don&apos;t have an account?{' '}
-          <Link
-            component="button"
-            type="button"
-            onClick={() => navigate('/signup')}
-            variant="body2"
-            sx={{ alignSelf: 'center', cursor: 'pointer' }}
-          >
-            Sign up
-          </Link>
-        </Typography>
-      </Card>
-    </SignInContainer>
+        <Box
+          sx={{
+            position: 'relative',
+            zIndex: 1,
+            width: { xs: '100%', md: '50%' },
+            height: '100%',
+            p: { xs: 3, md: 6 },
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <Card variant="outlined">
+            <SitemarkIcon />
+            <Typography
+              component="h1"
+              variant="h4"
+              sx={{ width: '100%', fontSize: 'clamp(2rem, 10vw, 2.15rem)' }}
+            >
+              Sign in
+            </Typography>
+            {successMessage && (
+              <Alert severity="success" sx={{ mb: 2 }}>
+                {successMessage}
+              </Alert>
+            )}
+
+            {error && (
+              <Alert severity="error" sx={{ mb: 2 }}>
+                {error}
+              </Alert>
+            )}
+
+            <Box
+              component="form"
+              onSubmit={handleSubmit}
+              noValidate
+              sx={{
+                display: 'flex',
+                flexDirection: 'column',
+                width: '100%',
+                gap: 2,
+              }}
+            >
+              <FormControl>
+                <FormLabel htmlFor="email">Email</FormLabel>
+                <TextField
+                  error={emailError}
+                  helperText={emailErrorMessage}
+                  id="email"
+                  type="email"
+                  name="email"
+                  placeholder="student@student.guc.edu.eg"
+                  autoComplete="email"
+                  autoFocus
+                  required
+                  fullWidth
+                  variant="outlined"
+                  color={emailError ? 'error' : 'primary'}
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                />
+              </FormControl>
+              <FormControl>
+                <FormLabel htmlFor="password">Password</FormLabel>
+                <TextField
+                  error={passwordError}
+                  helperText={passwordErrorMessage}
+                  name="password"
+                  placeholder="••••••"
+                  type="password"
+                  id="password"
+                  autoComplete="current-password"
+                  required
+                  fullWidth
+                  variant="outlined"
+                  color={passwordError ? 'error' : 'primary'}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                />
+              </FormControl>
+              <Button type="submit" fullWidth variant="contained">
+                Sign in
+              </Button>
+            </Box>
+            <Typography sx={{ textAlign: 'center' }}>
+              Don&apos;t have an account?{' '}
+              <Link
+                component="button"
+                type="button"
+                onClick={() => navigate('/signup')}
+                variant="body2"
+                sx={{ alignSelf: 'center', cursor: 'pointer' }}
+              >
+                Sign up
+              </Link>
+            </Typography>
+          </Card>
+        </Box>
+      </Stack>
+    </PageContainer>
   );
 }
 

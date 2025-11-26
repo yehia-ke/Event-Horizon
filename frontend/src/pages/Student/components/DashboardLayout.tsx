@@ -1,10 +1,7 @@
 import * as React from 'react';
-import { useTheme } from '@mui/material/styles';
-import useMediaQuery from '@mui/material/useMediaQuery';
 import Box from '@mui/material/Box';
 import Toolbar from '@mui/material/Toolbar';
 import DashboardHeader from './DashboardHeader';
-import DashboardSidebar from './DashboardSidebar';
 import EventHorizonIcon from './EventHorizonIcon';
 
 export interface DashboardLayoutProps {
@@ -12,53 +9,25 @@ export interface DashboardLayoutProps {
 }
 
 export default function DashboardLayout({ children }: DashboardLayoutProps) {
-  const theme = useTheme();
-
-  const [isDesktopNavigationExpanded, setIsDesktopNavigationExpanded] =
-    React.useState(true);
-  const [isMobileNavigationExpanded, setIsMobileNavigationExpanded] =
-    React.useState(false);
-
-  const isOverMdViewport = useMediaQuery(theme.breakpoints.up('md'));
-
-  const isNavigationExpanded = isOverMdViewport
-    ? isDesktopNavigationExpanded
-    : isMobileNavigationExpanded;
-
-  const setIsNavigationExpanded = React.useCallback(
-    (newExpanded: boolean) => {
-      if (isOverMdViewport) {
-        setIsDesktopNavigationExpanded(newExpanded);
-      } else {
-        setIsMobileNavigationExpanded(newExpanded);
-      }
-    },
-    [
-      isOverMdViewport,
-      setIsDesktopNavigationExpanded,
-      setIsMobileNavigationExpanded,
+  const navLinks = React.useMemo(
+    () => [
+      { label: 'Dashboard', path: '/student' },
+      { label: 'Events', path: '/events' },
+      { label: 'Vendor Polls', path: '/vendor-polls' },
+      { label: 'Gym Schedule', path: '/gym-schedule' },
+      { label: 'Courts', path: '/court-schedules' },
+      { label: 'Rewards', path: '/loyalty-partners' },
+      { label: 'Favorites', path: '/student/favorites' },
     ],
-  );
-
-  const handleToggleHeaderMenu = React.useCallback(
-    (isExpanded: boolean) => {
-      setIsNavigationExpanded(isExpanded);
-    },
-    [setIsNavigationExpanded],
+    [],
   );
 
   return (
-    <Box sx={{ display: 'flex', minHeight: '100vh' }}>
+    <Box sx={{ display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
       <DashboardHeader
         logo={<EventHorizonIcon />}
         title="Event Horizon"
-        menuOpen={isNavigationExpanded}
-        onToggleMenu={handleToggleHeaderMenu}
-      />
-      <DashboardSidebar
-        expanded={isNavigationExpanded}
-        setExpanded={setIsNavigationExpanded}
-        container={undefined}
+        navLinks={navLinks}
       />
       <Box
         component="main"
@@ -68,8 +37,8 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
           overflow: 'auto',
           width: '100%',
           background: (theme) => theme.palette.mode === 'dark'
-            ? 'linear-gradient(135deg, #1a0b2e 0%, #16213e 25%, #0f3460 50%, #16213e 75%, #1a0b2e 100%)'
-            : 'linear-gradient(135deg, #f0e6ff 0%, #e6f0ff 25%, #e0e7ff 50%, #e6f0ff 75%, #f0e6ff 100%)',
+            ? 'linear-gradient(135deg, #012a2f 0%, #003f49 40%, #012a2f 100%)'
+            : 'linear-gradient(135deg, #f0fff8 0%, #e3f5f0 45%, #f7fff5 100%)',
           position: 'relative',
           '&::before': {
             content: '""',
@@ -79,8 +48,8 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
             right: 0,
             bottom: 0,
             background: (theme) => theme.palette.mode === 'dark'
-              ? 'radial-gradient(circle at 20% 30%, rgba(167, 139, 250, 0.15), transparent 50%), radial-gradient(circle at 80% 70%, rgba(124, 58, 237, 0.15), transparent 50%)'
-              : 'radial-gradient(circle at 20% 30%, rgba(167, 139, 250, 0.12), transparent 50%), radial-gradient(circle at 80% 70%, rgba(124, 58, 237, 0.12), transparent 50%)',
+              ? 'radial-gradient(circle at 20% 30%, rgba(72, 253, 180, 0.18), transparent 55%), radial-gradient(circle at 80% 70%, rgba(0, 200, 160, 0.15), transparent 60%)'
+              : 'radial-gradient(circle at 15% 35%, rgba(0, 150, 100, 0.12), transparent 55%), radial-gradient(circle at 85% 65%, rgba(250, 216, 89, 0.18), transparent 60%)',
             pointerEvents: 'none',
             zIndex: 0,
           },

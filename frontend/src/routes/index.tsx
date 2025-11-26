@@ -9,6 +9,7 @@ import VerifyEmail from '../pages/VerifyEmail/VerifyEmail'
 import AdminDashboard from '../pages/Admin/Dashboard'
 import StudentDashboard from '../pages/Student/StudentDashboard'
 import StudentHome from '../pages/Student/StudentHome'
+import StudentFavorites from '../pages/Student/StudentFavorites'
 import StaffHome from '../pages/Staff/StaffHome'
 import ProfessorHome from '../pages/Professor/ProfessorHome'
 import TAHome from '../pages/TA/TAHome'
@@ -73,6 +74,7 @@ const AppRoutes: React.FC = () => {
       <Route path="/admin" element={<RequireAdmin><AdminDashboard /></RequireAdmin>} />
       <Route path="/student" element={<ProtectedRoute allowedRoles={['student']}><StudentDashboard /></ProtectedRoute>}>
         <Route index element={<StudentHome />} />
+        <Route path="favorites" element={<StudentFavorites />} />
       </Route>
       <Route path="/staff" element={<ProtectedRoute allowedRoles={['staff']}><StaffHome /></ProtectedRoute>} />
       <Route path="/professor" element={<ProtectedRoute allowedRoles={['professor']}><ProfessorHome /></ProtectedRoute>} />

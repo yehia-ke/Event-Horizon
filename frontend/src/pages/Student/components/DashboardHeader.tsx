@@ -2,16 +2,24 @@ import * as React from 'react';
 import { styled } from '@mui/material/styles';
 import Box from '@mui/material/Box';
 import MuiAppBar from '@mui/material/AppBar';
-import IconButton from '@mui/material/IconButton';
 import Toolbar from '@mui/material/Toolbar';
-import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
-import MenuIcon from '@mui/icons-material/Menu';
-import MenuOpenIcon from '@mui/icons-material/MenuOpen';
 import Stack from '@mui/material/Stack';
-import { Link } from 'react-router-dom';
+import Button from '@mui/material/Button';
+import IconButton from '@mui/material/IconButton';
+import Avatar from '@mui/material/Avatar';
+import Menu from '@mui/material/Menu';
+import MenuItem from '@mui/material/MenuItem';
+import ListItemIcon from '@mui/material/ListItemIcon';
+import { alpha } from '@mui/material/styles';
+import FavoriteBorderRoundedIcon from '@mui/icons-material/FavoriteBorderRounded';
+import PersonOutlineRoundedIcon from '@mui/icons-material/PersonOutlineRounded';
+import LogoutRoundedIcon from '@mui/icons-material/LogoutRounded';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import ColorModeIconDropdown from '../../../shared-theme/ColorModeIconDropdown';
 import NotificationCenter from '../../../components/NotificationCenter/NotificationCenter';
+import { logout } from '../../../api/auth';
+import { getCurrentUser, type CurrentUser } from '../../../api/user';
 
 const AppBar = styled(MuiAppBar)(({ theme }) => ({
   borderWidth: 0,
@@ -35,90 +43,216 @@ const LogoContainer = styled('div')({
 export interface DashboardHeaderProps {
   logo?: React.ReactNode;
   title?: string;
-  menuOpen: boolean;
-  onToggleMenu: (open: boolean) => void;
+  navLinks?: Array<{ label: string; path: string }>;
 }
 
 export default function DashboardHeader({
   logo,
   title,
-  menuOpen,
-  onToggleMenu,
+  navLinks = [],
 }: DashboardHeaderProps) {
-  const handleMenuOpen = React.useCallback(() => {
-    onToggleMenu(!menuOpen);
-  }, [menuOpen, onToggleMenu]);
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [profileAnchorEl, setProfileAnchorEl] = React.useState<null | HTMLElement>(null);
+  const [currentUser, setCurrentUser] = React.useState<CurrentUser | null>(null);
 
-  const getMenuIcon = React.useCallback(
-    (isExpanded: boolean) => {
-      const expandMenuActionText = 'Expand';
-      const collapseMenuActionText = 'Collapse';
-
-      return (
-        <Tooltip
-          title={`${isExpanded ? collapseMenuActionText : expandMenuActionText} menu`}
-          enterDelay={1000}
-        >
-          <div>
-            <IconButton
-              size="small"
-              aria-label={`${isExpanded ? collapseMenuActionText : expandMenuActionText} navigation menu`}
-              onClick={handleMenuOpen}
-            >
-              {isExpanded ? <MenuOpenIcon /> : <MenuIcon />}
-            </IconButton>
-          </div>
-        </Tooltip>
-      );
+  const isActive = React.useCallback(
+    (path: string) => {
+      if (path === '/') {
+        return location.pathname === '/';
+      }
+      return location.pathname === path || location.pathname.startsWith(`${path}/`);
     },
-    [handleMenuOpen],
+    [location.pathname],
+  );
+
+  const handleNavigate = React.useCallback(
+    (path: string) => () => navigate(path),
+    [navigate],
+  );
+
+  React.useEffect(() => {
+    let isMounted = true;
+    const fetchUser = async () => {
+      try {
+        const user = await getCurrentUser();
+        if (isMounted) {
+          setCurrentUser(user);
+        }
+      } catch (error) {
+        console.error('Failed to load current user', error);
+      }
+    };
+    fetchUser();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  const initials = React.useMemo(() => {
+    if (!currentUser) return 'U';
+    if (currentUser.firstName || currentUser.lastName) {
+      return `${(currentUser.firstName || '').charAt(0)}${(currentUser.lastName || '').charAt(0)}`.toUpperCase() || 'U';
+    }
+    if (currentUser.name) {
+      return currentUser.name
+        .split(' ')
+        .map((part) => part.charAt(0))
+        .slice(0, 2)
+        .join('')
+        .toUpperCase();
+    }
+    if (currentUser.email) {
+      return currentUser.email.charAt(0).toUpperCase();
+    }
+    return 'U';
+  }, [currentUser]);
+
+  const handleProfileMenuOpen = React.useCallback((event: React.MouseEvent<HTMLElement>) => {
+    setProfileAnchorEl(event.currentTarget);
+  }, []);
+
+  const handleProfileMenuClose = React.useCallback(() => {
+    setProfileAnchorEl(null);
+  }, []);
+
+  const handleLogout = React.useCallback(() => {
+    handleProfileMenuClose();
+    logout();
+    navigate('/login');
+  }, [handleProfileMenuClose, navigate]);
+
+  const handleProfileNavigate = React.useCallback(() => {
+    handleProfileMenuClose();
+    navigate('/profile');
+  }, [handleProfileMenuClose, navigate]);
+
+  const renderNavLinks = () => (
+    <Box
+      sx={{
+        display: 'flex',
+        gap: 1,
+        overflowX: 'auto',
+        py: 1,
+        px: { xs: 0.5, md: 0 },
+        '&::-webkit-scrollbar': { display: 'none' },
+      }}
+    >
+      {navLinks.map((link) => {
+        const active = isActive(link.path);
+        return (
+          <Button
+            key={link.path}
+            onClick={handleNavigate(link.path)}
+            size="small"
+            variant={active ? 'contained' : 'text'}
+            sx={(theme) => ({
+              textTransform: 'none',
+              borderRadius: 999,
+              fontWeight: 600,
+              px: 2,
+              color: active
+                ? theme.palette.getContrastText(theme.palette.primary.main)
+                : theme.palette.text.secondary,
+              backgroundColor: active
+                ? theme.palette.primary.main
+                : alpha(theme.palette.text.secondary, 0.08),
+              '&:hover': {
+                backgroundColor: active
+                  ? theme.palette.primary.dark
+                  : alpha(theme.palette.primary.main, 0.18),
+              },
+            })}
+          >
+            {link.label}
+          </Button>
+        );
+      })}
+    </Box>
   );
 
   return (
     <AppBar color="inherit" position="fixed" sx={{ displayPrint: 'none' }}>
-      <Toolbar sx={{ backgroundColor: 'inherit', mx: { xs: -0.75, sm: -1 } }}>
+      <Toolbar
+        sx={{
+          backgroundColor: 'inherit',
+          mx: { xs: -0.75, sm: -1 },
+          flexWrap: 'wrap',
+          rowGap: 1.5,
+          columnGap: 2,
+        }}
+      >
+        <Stack direction="row" alignItems="center" spacing={1} sx={{ order: 1 }}>
+          <Link to="/student" style={{ textDecoration: 'none' }}>
+            <Stack direction="row" alignItems="center">
+              {logo ? <LogoContainer>{logo}</LogoContainer> : null}
+              {title ? (
+                <Typography
+                  variant="h6"
+                  sx={(theme) => ({
+                    color: theme.palette.primary.main,
+                    fontWeight: '700',
+                    ml: 1,
+                    whiteSpace: 'nowrap',
+                    lineHeight: 1,
+                  })}
+                >
+                  {title}
+                </Typography>
+              ) : null}
+            </Stack>
+          </Link>
+        </Stack>
+
         <Stack
           direction="row"
-          justifyContent="space-between"
           alignItems="center"
-          sx={{
-            flexWrap: 'wrap',
-            width: '100%',
-          }}
+          spacing={1.5}
+          sx={{ order: { xs: 2, md: 3 }, marginLeft: { md: 'auto' } }}
         >
-          <Stack direction="row" alignItems="center">
-            <Box sx={{ mr: 1 }}>{getMenuIcon(menuOpen)}</Box>
-            <Link to="/student" style={{ textDecoration: 'none' }}>
-              <Stack direction="row" alignItems="center">
-                {logo ? <LogoContainer>{logo}</LogoContainer> : null}
-                {title ? (
-                  <Typography
-                    variant="h6"
-                    sx={(theme) => ({
-                      color: theme.palette.primary.main,
-                      fontWeight: '700',
-                      ml: 1,
-                      whiteSpace: 'nowrap',
-                      lineHeight: 1,
-                    })}
-                  >
-                    {title}
-                  </Typography>
-                ) : null}
-              </Stack>
-            </Link>
-          </Stack>
-          <Stack
-            direction="row"
-            alignItems="center"
-            spacing={1}
-            sx={{ marginLeft: 'auto' }}
+          <NotificationCenter />
+          <IconButton
+            aria-label="View favorites"
+            onClick={() => navigate('/student/favorites')}
+            sx={{
+              borderRadius: '50%',
+              border: (theme) => `1px solid ${alpha(theme.palette.text.secondary, 0.2)}`,
+            }}
           >
-            <NotificationCenter />
-            <ColorModeIconDropdown />
-          </Stack>
+            <FavoriteBorderRoundedIcon />
+          </IconButton>
+          <ColorModeIconDropdown />
+          <IconButton onClick={handleProfileMenuOpen} size="small" sx={{ p: 0 }}>
+            <Avatar sx={{ width: 36, height: 36, fontWeight: 600 }}>
+              {initials}
+            </Avatar>
+          </IconButton>
         </Stack>
+
+        <Box sx={{ order: { xs: 3, md: 2 }, width: { xs: '100%', md: 'auto' } }}>
+          {renderNavLinks()}
+        </Box>
       </Toolbar>
+      <Menu
+        anchorEl={profileAnchorEl}
+        open={Boolean(profileAnchorEl)}
+        onClose={handleProfileMenuClose}
+        anchorOrigin={{ horizontal: 'right', vertical: 'bottom' }}
+        transformOrigin={{ horizontal: 'right', vertical: 'top' }}
+      >
+        <MenuItem onClick={handleProfileNavigate}>
+          <ListItemIcon>
+            <PersonOutlineRoundedIcon fontSize="small" />
+          </ListItemIcon>
+          Profile
+        </MenuItem>
+        <MenuItem onClick={handleLogout}>
+          <ListItemIcon>
+            <LogoutRoundedIcon fontSize="small" />
+          </ListItemIcon>
+          Logout
+        </MenuItem>
+      </Menu>
     </AppBar>
   );
 }
