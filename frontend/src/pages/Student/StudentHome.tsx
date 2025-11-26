@@ -9,7 +9,9 @@ import CardMedia from '@mui/material/CardMedia';
 import Chip from '@mui/material/Chip';
 import Divider from '@mui/material/Divider';
 import Grid from '@mui/material/Grid2';
+import IconButton from '@mui/material/IconButton';
 import InputAdornment from '@mui/material/InputAdornment';
+import Rating from '@mui/material/Rating';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
@@ -25,23 +27,60 @@ import DirectionsBikeIcon from '@mui/icons-material/DirectionsBike';
 import SpaIcon from '@mui/icons-material/Spa';
 import CalendarMonthRoundedIcon from '@mui/icons-material/CalendarMonthRounded';
 import PlaceRoundedIcon from '@mui/icons-material/PlaceRounded';
+import ArrowBackIosNewRoundedIcon from '@mui/icons-material/ArrowBackIosNewRounded';
+import ArrowForwardIosRoundedIcon from '@mui/icons-material/ArrowForwardIosRounded';
 import PageContainer from './components/PageContainer';
 import { getAllEvents, type Event } from '../../api/events';
 
 const heroImage = 'https://www.sphinxglass.com/wp-content/uploads/2023/10/Screen-Shot-2023-10-08-at-3.36.26-PM-1.png';
 
-const heroFilters = [
-  { label: 'Day trips', path: '/events' },
-  { label: 'Foodie picks', path: '/vendor-polls' },
-  { label: 'Outdoor thrills', path: '/court-schedules' },
-  { label: 'Wellness', path: '/gym-schedule' },
-];
+const quickExploreCategories = [
+  {
+    label: 'Workshops',
+    subtitle: 'Hands-on learning labs',
+    eventType: 'workshop',
+    image: 'https://images.unsplash.com/photo-1520607162513-77705c0f0d4a?auto=format&fit=crop&w=1200&q=80',
+  },
+  {
+    label: 'Trips',
+    subtitle: 'Weekend adventures',
+    eventType: 'trip',
+    image: 'https://images.unsplash.com/photo-1488646953014-85cb44e25828?auto=format&fit=crop&w=1200&q=80',
+  },
+  {
+    label: 'Bazaars',
+    subtitle: 'Campus pop-up markets',
+    eventType: 'bazaar',
+    image: 'https://images.unsplash.com/photo-1504754524776-8f4f37790ca0?auto=format&fit=crop&w=1200&q=80',
+  },
+  {
+    label: 'Booths',
+    subtitle: 'Student brand showcases',
+    eventType: 'booth',
+    image: 'https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&fit=crop&w=1200&q=80',
+  },
+  {
+    label: 'Conferences',
+    subtitle: 'Talks & panels',
+    eventType: 'conference',
+    image: 'https://images.unsplash.com/photo-1503428593586-e225b39bddfe?auto=format&fit=crop&w=1200&q=80',
+  },
+] as const;
 
 const DISPLAY_EVENT_TYPES = ['trip', 'workshop', 'bazaar', 'booth'] as const;
+const MAX_CARDS_PER_VIEW = 5;
 type DisplayEventType = typeof DISPLAY_EVENT_TYPES[number];
 
 const isDisplayEventType = (value: Event['eventType']): value is DisplayEventType =>
   DISPLAY_EVENT_TYPES.includes(value as DisplayEventType);
+
+const chunkBy = <T,>(items: T[], size: number): T[][] => {
+  const result: T[][] = [];
+  for (let i = 0; i < items.length; i += size) {
+    result.push(items.slice(i, i + size));
+  }
+  return result;
+};
 
 export default function StudentHome() {
   const navigate = useNavigate();
@@ -55,21 +94,12 @@ export default function StudentHome() {
     booth: [],
   });
   const [selectedEvent, setSelectedEvent] = React.useState<Event | null>(null);
-  const [draggingType, setDraggingType] = React.useState<DisplayEventType | null>(null);
-  const scrollContainersRef = React.useRef<Record<DisplayEventType, HTMLDivElement | null>>({
-    trip: null,
-    workshop: null,
-    bazaar: null,
-    booth: null,
+  const [carouselIndex, setCarouselIndex] = React.useState<Record<DisplayEventType, number>>({
+    trip: 0,
+    workshop: 0,
+    bazaar: 0,
+    booth: 0,
   });
-  const dragStateRef = React.useRef<{
-    type: DisplayEventType | null;
-    pointerId: number | null;
-    startX: number;
-    scrollLeft: number;
-    moved: boolean;
-  }>({ type: null, pointerId: null, startX: 0, scrollLeft: 0, moved: false });
-  const dragBlockClickRef = React.useRef(false);
 
   const clearActiveFocus = React.useCallback(() => {
     window.requestAnimationFrame(() => {
@@ -210,57 +240,16 @@ export default function StudentHome() {
         }>);
   }, [categorizedEvents, formatDateRange]);
 
-  const setScrollContainerRef = React.useCallback(
-    (eventType: DisplayEventType) => (node: HTMLDivElement | null) => {
-      scrollContainersRef.current[eventType] = node;
-    },
-    [],
-  );
-
-  const handlePointerDown = React.useCallback(
-    (eventType: DisplayEventType) => (event: React.PointerEvent<HTMLDivElement>) => {
-      const container = scrollContainersRef.current[eventType];
-      if (!container) return;
-      dragBlockClickRef.current = false;
-      dragStateRef.current = {
-        type: eventType,
-        pointerId: event.pointerId,
-        startX: event.clientX,
-        scrollLeft: container.scrollLeft,
-        moved: false,
-      };
-      setDraggingType(eventType);
-    },
-    [],
-  );
-
-  const handlePointerMove = React.useCallback(
-    (eventType: DisplayEventType) => (event: React.PointerEvent<HTMLDivElement>) => {
-      const dragState = dragStateRef.current;
-      if (dragState.type !== eventType) return;
-      const container = scrollContainersRef.current[eventType];
-      if (!container) return;
-      const deltaX = event.clientX - dragState.startX;
-      if (!dragState.moved && Math.abs(deltaX) > 3) {
-        dragState.moved = true;
-        dragBlockClickRef.current = true;
-      }
-      container.scrollLeft = dragState.scrollLeft - deltaX;
-    },
-    [],
-  );
-
-  const endDrag = React.useCallback(
-    (eventType: DisplayEventType) => () => {
-      const dragState = dragStateRef.current;
-      if (dragState.type !== eventType) return;
-      dragStateRef.current = { type: null, pointerId: null, startX: 0, scrollLeft: 0, moved: false };
-      setDraggingType(null);
-      if (dragBlockClickRef.current) {
-        window.setTimeout(() => {
-          dragBlockClickRef.current = false;
-        }, 120);
-      }
+  const handleCarouselNav = React.useCallback(
+    (eventType: DisplayEventType, direction: 'prev' | 'next', totalPages: number) => {
+      if (totalPages <= 1) return;
+      setCarouselIndex((prev) => {
+        const current = prev[eventType] ?? 0;
+        const delta = direction === 'next' ? 1 : -1;
+        const next = Math.max(0, Math.min(current + delta, totalPages - 1));
+        if (next === current) return prev;
+        return { ...prev, [eventType]: next };
+      });
     },
     [],
   );
@@ -268,11 +257,15 @@ export default function StudentHome() {
   const renderEventSection = React.useCallback(
     (title: string, events: Event[], eventType: DisplayEventType, emptyMessage: string) => {
       const handleCardClick = (eventItem: Event) => {
-        if (dragBlockClickRef.current) {
-          return;
-        }
         setSelectedEvent(eventItem);
       };
+
+      const pages = chunkBy(events, MAX_CARDS_PER_VIEW);
+      const totalPages = pages.length;
+      const storedIndex = carouselIndex[eventType] ?? 0;
+      const activeIndex = totalPages > 0 ? Math.min(storedIndex, totalPages - 1) : 0;
+      const showNavigation = totalPages > 1;
+
       return (
         <Box>
           <Stack
@@ -295,157 +288,236 @@ export default function StudentHome() {
           ) : events.length === 0 ? (
             <Alert severity="info">{emptyMessage}</Alert>
           ) : (
-            <Box sx={{ position: 'relative', overflow: 'hidden' }}>
-              <Box
-                ref={setScrollContainerRef(eventType)}
-                onPointerDown={handlePointerDown(eventType)}
-                onPointerMove={handlePointerMove(eventType)}
-                onPointerUp={endDrag(eventType)}
-                onPointerLeave={endDrag(eventType)}
-                onPointerCancel={endDrag(eventType)}
-                sx={{
-                  display: 'flex',
-                  gap: 2,
-                  overflowX: 'auto',
-                  pb: 1,
-                  pr: 1,
-                  pl: 1,
-                  touchAction: 'pan-y',
-                  cursor: draggingType === eventType ? 'grabbing' : 'grab',
-                  userSelect: draggingType === eventType ? 'none' : 'auto',
-                  WebkitMaskImage: events.length > 1
-                    ? 'linear-gradient(90deg, transparent 0px, #000 60px, #000 calc(100% - 60px), transparent 100%)'
-                    : undefined,
-                  maskImage: events.length > 1
-                    ? 'linear-gradient(90deg, transparent 0px, #000 60px, #000 calc(100% - 60px), transparent 100%)'
-                    : undefined,
-                  '&::-webkit-scrollbar': {
-                    height: 8,
-                  },
-                  '&::-webkit-scrollbar-thumb': {
-                    bgcolor: (theme) => alpha(theme.palette.text.primary, 0.25),
-                    borderRadius: 999,
-                  },
-                }}
-              >
-                {events.map((eventItem) => (
-                  <Card
-                    key={eventItem._id}
+            <Box sx={{ position: 'relative' }}>
+              {showNavigation && (
+                <>
+                  <IconButton
+                    size="small"
+                    onClick={() => handleCarouselNav(eventType, 'prev', totalPages)}
+                    disabled={activeIndex === 0}
                     sx={{
-                      minWidth: { xs: 260, sm: 300 },
-                      maxWidth: 320,
-                      borderRadius: 3,
-                      flex: '0 0 auto',
-                      border: (theme) => `1px solid ${alpha(theme.palette.primary.main, theme.palette.mode === 'light' ? 0.08 : 0.3)}`,
-                      bgcolor: (theme) =>
-                        theme.palette.mode === 'light'
-                          ? alpha(theme.palette.background.paper, 0.98)
-                          : alpha(theme.palette.background.paper, 0.93),
-                      color: 'text.primary',
-                      boxShadow: (theme) => theme.shadows[1],
-                      transition: 'transform 150ms ease, box-shadow 150ms ease, border-color 150ms ease, background-color 150ms ease',
-                      '&:hover': {
-                        transform: 'translateY(-4px)',
-                        boxShadow: (theme) => `0 12px 30px ${alpha(theme.palette.primary.main, 0.16)}`,
-                        borderColor: (theme) => theme.palette.primary.main,
-                        bgcolor: (theme) =>
-                          theme.palette.mode === 'light'
-                            ? alpha(theme.palette.primary.main, 0.18)
-                            : alpha(theme.palette.primary.main, 0.32),
-                      },
-                      '&:focus-within': {
-                        borderColor: (theme) => theme.palette.primary.main,
-                        boxShadow: (theme) => `0 0 0 3px ${alpha(theme.palette.primary.main, 0.24)}`,
-                      },
+                      position: 'absolute',
+                      top: '50%',
+                      left: { xs: 0, sm: -12 },
+                      transform: 'translate(-50%, -50%)',
+                      zIndex: 2,
+                      bgcolor: 'background.paper',
+                      boxShadow: (theme) => theme.shadows[4],
+                      '&:hover': { bgcolor: 'background.paper' },
+                      '&.Mui-disabled': { opacity: 0.3 },
                     }}
                   >
-                    <CardActionArea
-                      onClick={() => handleCardClick(eventItem)}
+                    <ArrowBackIosNewRoundedIcon fontSize="small" />
+                  </IconButton>
+                  <IconButton
+                    size="small"
+                    onClick={() => handleCarouselNav(eventType, 'next', totalPages)}
+                    disabled={activeIndex >= totalPages - 1}
+                    sx={{
+                      position: 'absolute',
+                      top: '50%',
+                      right: { xs: 0, sm: -12 },
+                      transform: 'translate(50%, -50%)',
+                      zIndex: 2,
+                      bgcolor: 'background.paper',
+                      boxShadow: (theme) => theme.shadows[4],
+                      '&:hover': { bgcolor: 'background.paper' },
+                      '&.Mui-disabled': { opacity: 0.3 },
+                    }}
+                  >
+                    <ArrowForwardIosRoundedIcon fontSize="small" />
+                  </IconButton>
+                </>
+              )}
+              <Box sx={{ overflow: 'hidden', position: 'relative' }}>
+                <Box
+                  sx={{
+                    display: 'flex',
+                    width: '100%',
+                    transform: `translateX(-${activeIndex * 100}%)`,
+                    transition: 'transform 480ms cubic-bezier(0.65, 0, 0.35, 1)',
+                  }}
+                >
+                  {pages.map((pageEvents, pageIndex) => (
+                    <Box
+                      key={`${eventType}-page-${pageIndex}`}
                       sx={{
-                        alignItems: 'stretch',
-                        borderRadius: 3,
-                        outline: 'none',
-                        transition: 'background-color 120ms ease',
-                        '&:hover': {
-                          backgroundColor: 'transparent',
-                        },
-                        '& .MuiCardActionArea-focusHighlight': {
-                          opacity: 0,
-                        },
-                        '&.Mui-focusVisible': {
-                          boxShadow: (theme) => `0 0 0 2px ${alpha(theme.palette.primary.main, 0.4)}`,
-                          borderRadius: 3,
-                        },
+                        flex: '0 0 100%',
+                        px: { xs: 0.5, sm: 1 },
+                        py: 1,
                       }}
                     >
-                      <CardMedia
-                        component="div"
+                      <Box
                         sx={{
-                          height: 160,
-                          borderTopLeftRadius: 12,
-                          borderTopRightRadius: 12,
-                          backgroundImage: `linear-gradient(180deg, rgba(0,0,0,0.05), rgba(0,0,0,0.55)), url(${getEventImage(eventItem.eventType)})`,
-                          backgroundSize: 'cover',
-                          backgroundPosition: 'center',
+                          display: 'grid',
+                          gap: 2,
+                          gridTemplateColumns: {
+                            xs: 'repeat(auto-fit, minmax(220px, 1fr))',
+                            lg: `repeat(${Math.min(pageEvents.length, MAX_CARDS_PER_VIEW)}, minmax(0, 1fr))`,
+                          },
                         }}
-                      />
-                      <CardContent>
-                        <Chip
-                          label={eventItem.eventType.toUpperCase()}
-                          size="small"
-                          sx={{
-                            mb: 1,
-                            fontWeight: 600,
-                            letterSpacing: 0.5,
-                            bgcolor: (theme) =>
-                              theme.palette.mode === 'light'
-                                ? alpha(theme.palette.primary.main, 0.12)
-                                : alpha(theme.palette.primary.light, 0.35),
-                            color: (theme) =>
-                              theme.palette.mode === 'light'
-                                ? theme.palette.primary.main
-                                : theme.palette.primary.contrastText,
-                            border: (theme) => `1px solid ${alpha(theme.palette.primary.main, 0.25)}`,
-                          }}
-                        />
-                        <Typography
-                          variant="h6"
-                          sx={{ fontWeight: 600 }}
-                          noWrap
-                          title={eventItem.eventName}
-                        >
-                          {eventItem.eventName}
-                        </Typography>
-                        <Stack direction="row" spacing={1} alignItems="center" sx={{ mt: 1 }}>
-                          <PlaceRoundedIcon fontSize="small" color="action" />
-                          <Typography variant="body2" color="text.secondary" noWrap title={eventItem.location}>
-                            {eventItem.location || 'Venue TBA'}
-                          </Typography>
-                        </Stack>
-                        <Stack direction="row" spacing={1} alignItems="center">
-                          <CalendarMonthRoundedIcon fontSize="small" color="action" />
-                          <Typography variant="body2" color="text.secondary">
-                            {formatDateRange(eventItem.startTime, eventItem.endTime)}
-                          </Typography>
-                        </Stack>
-                        <Typography
-                          variant="body2"
-                          sx={{ mt: 1, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}
-                          color="text.secondary"
-                        >
-                          {truncate(eventItem.description, 140)}
-                        </Typography>
-                      </CardContent>
-                    </CardActionArea>
-                  </Card>
-                ))}
+                      >
+                        {pageEvents.map((eventItem) => {
+                          const mediaImage = getEventImage(eventItem.eventType);
+                          const ratingValues = (eventItem.comments ?? [])
+                            .map((comment) => (typeof comment.rating === 'number' ? Number(comment.rating) : null))
+                            .filter((value): value is number => typeof value === 'number' && !Number.isNaN(value) && value > 0);
+                          const ratingCount = ratingValues.length;
+                          const avgRating = ratingCount > 0 ? ratingValues.reduce((sum, value) => sum + value, 0) / ratingCount : null;
+                          return (
+                            <Card
+                              key={eventItem._id}
+                            sx={{
+                              borderRadius: 3,
+                              border: (theme) => `1px solid ${alpha(theme.palette.primary.main, theme.palette.mode === 'light' ? 0.08 : 0.3)}`,
+                              bgcolor: (theme) =>
+                                theme.palette.mode === 'light'
+                                  ? alpha(theme.palette.background.paper, 0.98)
+                                  : alpha(theme.palette.background.paper, 0.93),
+                              color: 'text.primary',
+                              boxShadow: (theme) => theme.shadows[1],
+                              height: '100%',
+                              display: 'flex',
+                              flexDirection: 'column',
+                              transition: 'transform 150ms ease, box-shadow 150ms ease, border-color 150ms ease, background-color 150ms ease',
+                              '&:hover': {
+                                transform: 'translateY(-4px)',
+                                boxShadow: (theme) => `0 12px 30px ${alpha(theme.palette.primary.main, 0.16)}`,
+                                borderColor: (theme) => theme.palette.primary.main,
+                                bgcolor: (theme) =>
+                                  theme.palette.mode === 'light'
+                                    ? alpha(theme.palette.primary.main, 0.18)
+                                    : alpha(theme.palette.primary.main, 0.32),
+                              },
+                              '&:focus-within': {
+                                borderColor: (theme) => theme.palette.primary.main,
+                                boxShadow: (theme) => `0 0 0 3px ${alpha(theme.palette.primary.main, 0.24)}`,
+                              },
+                            }}
+                            >
+                              <CardActionArea
+                                onClick={() => handleCardClick(eventItem)}
+                                sx={{
+                                  alignItems: 'stretch',
+                                  borderRadius: 3,
+                                  outline: 'none',
+                                  transition: 'background-color 120ms ease',
+                                  display: 'flex',
+                                  flexDirection: 'column',
+                                  height: '100%',
+                                  '&:hover': {
+                                    backgroundColor: 'transparent',
+                                  },
+                                  '& .MuiCardActionArea-focusHighlight': {
+                                    opacity: 0,
+                                  },
+                                  '&.Mui-focusVisible': {
+                                    boxShadow: (theme) => `0 0 0 2px ${alpha(theme.palette.primary.main, 0.4)}`,
+                                    borderRadius: 3,
+                                  },
+                                }}
+                              >
+                                <CardMedia
+                                  component="div"
+                                  sx={{
+                                    height: 170,
+                                    position: 'relative',
+                                    overflow: 'hidden',
+                                    borderTopLeftRadius: 12,
+                                    borderTopRightRadius: 12,
+                                    backgroundImage: `url(${mediaImage})`,
+                                    backgroundSize: 'cover',
+                                    backgroundPosition: 'center',
+                                  }}
+                                />
+                                <CardContent
+                                  sx={{
+                                    flexGrow: 1,
+                                    width: '100%',
+                                    display: 'flex',
+                                    flexDirection: 'column',
+                                    gap: 1.25,
+                                    p: 2.5,
+                                  }}
+                                >
+                                  <Chip
+                                    label={eventItem.eventType.toUpperCase()}
+                                    size="small"
+                                    sx={{
+                                      fontWeight: 600,
+                                      letterSpacing: 0.5,
+                                      bgcolor: (theme) =>
+                                        theme.palette.mode === 'light'
+                                          ? alpha(theme.palette.primary.main, 0.12)
+                                          : alpha(theme.palette.primary.light, 0.35),
+                                      color: (theme) =>
+                                        theme.palette.mode === 'light'
+                                          ? theme.palette.primary.main
+                                          : theme.palette.primary.contrastText,
+                                      border: (theme) => `1px solid ${alpha(theme.palette.primary.main, 0.25)}`,
+                                      alignSelf: 'flex-start',
+                                    }}
+                                  />
+                                  <Typography
+                                    variant="h6"
+                                    sx={{ fontWeight: 600 }}
+                                    noWrap
+                                    title={eventItem.eventName}
+                                  >
+                                    {eventItem.eventName}
+                                  </Typography>
+                                  <Stack direction="row" spacing={0.75} alignItems="center" sx={{ minHeight: 28 }}>
+                                    {avgRating ? (
+                                      <>
+                                        <Rating value={avgRating} readOnly size="small" precision={0.1} />
+                                        <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                                          {avgRating.toFixed(1)}
+                                        </Typography>
+                                        <Typography variant="caption" color="text.secondary">
+                                          ({ratingCount})
+                                        </Typography>
+                                      </>
+                                    ) : (
+                                      <Typography variant="caption" color="text.secondary">
+                                        No Ratings
+                                      </Typography>
+                                    )}
+                                  </Stack>
+                                  <Stack direction="row" spacing={1} alignItems="center">
+                                    <PlaceRoundedIcon fontSize="small" color="action" />
+                                    <Typography variant="body2" color="text.secondary" noWrap title={eventItem.location}>
+                                      {eventItem.location || 'Venue TBA'}
+                                    </Typography>
+                                  </Stack>
+                                  <Stack direction="row" spacing={1} alignItems="center">
+                                    <CalendarMonthRoundedIcon fontSize="small" color="action" />
+                                    <Typography variant="body2" color="text.secondary">
+                                      {formatDateRange(eventItem.startTime, eventItem.endTime)}
+                                    </Typography>
+                                  </Stack>
+                                  <Typography
+                                    variant="body2"
+                                    sx={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}
+                                    color="text.secondary"
+                                  >
+                                    {truncate(eventItem.description, 140)}
+                                  </Typography>
+                                </CardContent>
+                              </CardActionArea>
+                            </Card>
+                          );
+                        })}
+                      </Box>
+                    </Box>
+                  ))}
+                </Box>
               </Box>
             </Box>
           )}
         </Box>
       );
     },
-    [draggingType, endDrag, eventsLoading, formatDateRange, getEventImage, handlePointerDown, handlePointerMove, navigate, setScrollContainerRef, truncate],
+    [carouselIndex, eventsLoading, formatDateRange, getEventImage, handleCarouselNav, navigate, truncate],
   );
 
   const requiresRegistration = React.useCallback(
@@ -453,11 +525,19 @@ export default function StudentHome() {
     [],
   );
 
+  const canRegisterSelectedEvent = React.useMemo(() => {
+    if (!selectedEvent || !requiresRegistration(selectedEvent.eventType)) {
+      return false;
+    }
+    if (!selectedEvent.registrationDeadline) {
+      return true;
+    }
+    const deadline = new Date(selectedEvent.registrationDeadline).getTime();
+    return Number.isFinite(deadline) ? deadline > Date.now() : true;
+  }, [requiresRegistration, selectedEvent]);
+
   return (
-    <PageContainer
-      title="Plan your perfect campus escape"
-      breadcrumbs={[{ title: 'Dashboard' }, { title: 'Discover' }]}
-    >
+    <PageContainer>
       <Stack spacing={4}>
         <Box
           sx={{
@@ -469,9 +549,21 @@ export default function StudentHome() {
             backgroundSize: 'cover',
             backgroundPosition: 'center',
             color: 'common.white',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            textAlign: 'center',
           }}
         >
-          <Stack spacing={3} sx={{ p: { xs: 3, md: 6 }, maxWidth: 520 }}>
+          <Stack
+            spacing={3}
+            sx={{
+              p: { xs: 3, md: 6 },
+              maxWidth: 640,
+              width: '100%',
+              alignItems: 'center',
+            }}
+          >
             <Typography variant="h3" sx={{ fontWeight: 700 }}>
               Stay curious. See what GUC students are booking next.
             </Typography>
@@ -479,7 +571,11 @@ export default function StudentHome() {
               Browse trending retreats, food adventures, and community-run events tailored for your calendar.
             </Typography>
 
-            <Box component="form" onSubmit={handleSearch} sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
+            <Box
+              component="form"
+              onSubmit={handleSearch}
+              sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', justifyContent: 'center', width: '100%' }}
+            >
               <TextField
                 value={searchQuery}
                 onChange={(event) => setSearchQuery(event.target.value)}
@@ -501,51 +597,111 @@ export default function StudentHome() {
               <Button
                 type="submit"
                 variant="contained"
-                color="primary"
-                sx={{ px: 4, borderRadius: 999 }}
+                color="inherit"
+                disableElevation
+                sx={{
+                  px: 4,
+                  borderRadius: 999,
+                  border: (theme) => `1px solid ${alpha(theme.palette.common.black, 0.18)}`,
+                  bgcolor: (theme) => alpha(theme.palette.common.white, 0.98),
+                  color: (theme) => theme.palette.common.black,
+                  boxShadow: 'none',
+                  '&:hover': {
+                    bgcolor: (theme) => theme.palette.common.white,
+                    color: (theme) => theme.palette.common.black,
+                    boxShadow: 'none',
+                  },
+                }}
               >
                 Explore
               </Button>
             </Box>
-
-            <Stack
-              direction="row"
-              flexWrap="wrap"
-              gap={1}
-              sx={(theme) => ({
-                '& .MuiChip-root': {
-                  bgcolor:
-                    theme.palette.mode === 'light'
-                      ? alpha(theme.palette.common.white, 0.95)
-                      : alpha(theme.palette.common.white, 0.18),
-                  color: theme.palette.mode === 'light' ? theme.palette.text.primary : theme.palette.common.white,
-                  border: `1px solid ${
-                    theme.palette.mode === 'light'
-                      ? alpha(theme.palette.primary.main, 0.2)
-                      : alpha(theme.palette.common.white, 0.35)
-                  }`,
-                  transition: 'border-color 120ms ease, background-color 120ms ease, color 120ms ease, box-shadow 120ms ease',
-                  '&:hover, &.Mui-focusVisible': {
-                    bgcolor:
-                      theme.palette.mode === 'light'
-                        ? alpha(theme.palette.primary.light, 0.25)
-                        : alpha(theme.palette.primary.light, 0.35),
-                    color: theme.palette.mode === 'light' ? theme.palette.primary.main : theme.palette.common.white,
-                    borderColor: theme.palette.primary.main,
-                    boxShadow: (theme) => `0 0 0 2px ${alpha(theme.palette.primary.main, 0.25)}`,
-                  },
-                },
-              })}
-            >
-              {heroFilters.map((filter) => (
-                <Chip
-                  key={filter.label}
-                  label={filter.label}
-                  onClick={() => navigate(filter.path)}
-                />
-              ))}
-            </Stack>
           </Stack>
+        </Box>
+
+        <Box sx={{ textAlign: 'center' }}>
+          <Stack spacing={1} alignItems="center">
+            <Typography variant="h5" sx={{ fontWeight: 600 }}>
+              Quick explore
+            </Typography>
+            <Typography variant="body2" color="text.secondary" sx={{ maxWidth: 520 }}>
+              Jump straight into the experience type you are hunting for—each card opens the full list of upcoming options.
+            </Typography>
+          </Stack>
+          <Box
+            sx={{
+              mt: 3,
+              display: 'grid',
+              gap: { xs: 1.5, md: 2 },
+              gridTemplateColumns: {
+                xs: 'repeat(auto-fit, minmax(220px, 1fr))',
+                md: 'repeat(5, minmax(0, 1fr))',
+              },
+              width: '100%',
+              maxWidth: '100%',
+              mx: 'auto',
+              px: { xs: 0.5, sm: 1 },
+            }}
+          >
+            {quickExploreCategories.map((category) => (
+              <Card
+                key={category.label}
+                sx={{
+                  borderRadius: 3,
+                  position: 'relative',
+                  overflow: 'hidden',
+                  cursor: 'pointer',
+                  minHeight: 180,
+                  boxShadow: (theme) => theme.shadows[2],
+                  bgcolor: 'transparent',
+                  p: 0,
+                  '&:hover .quick-card-bg': {
+                    transform: 'scale(1.06)',
+                  },
+                }}
+                onClick={() => navigate(`/events?eventType=${category.eventType}`)}
+              >
+                <Box
+                  className="quick-card-bg"
+                  sx={{
+                    position: 'absolute',
+                    inset: 0,
+                    backgroundImage: `url(${category.image})`,
+                    backgroundSize: 'cover',
+                    backgroundPosition: 'center',
+                    transition: 'transform 500ms cubic-bezier(0.22, 1, 0.36, 1)',
+                  }}
+                />
+                <Box
+                  sx={{
+                    position: 'absolute',
+                    inset: 0,
+                    background: 'linear-gradient(180deg, rgba(0,0,0,0.1) 0%, rgba(0,0,0,0.65) 100%)',
+                  }}
+                />
+                <Box
+                  sx={{
+                    position: 'relative',
+                    zIndex: 1,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    justifyContent: 'flex-end',
+                    height: '100%',
+                    width: '100%',
+                    p: 2,
+                    color: 'common.white',
+                  }}
+                >
+                  <Typography variant="subtitle2" sx={{ letterSpacing: 0.5, opacity: 0.85 }}>
+                    {category.subtitle}
+                  </Typography>
+                  <Typography variant="h6" sx={{ fontWeight: 700 }}>
+                    {category.label}
+                  </Typography>
+                </Box>
+              </Card>
+            ))}
+          </Box>
         </Box>
 
         {eventsError ? (
@@ -727,6 +883,20 @@ export default function StudentHome() {
               >
                 Close
               </Button>
+              {selectedEvent && canRegisterSelectedEvent ? (
+                <Button
+                  variant="contained"
+                  color="primary"
+                  onClick={() => {
+                    const params = new URLSearchParams({ q: selectedEvent.eventName, eventType: selectedEvent.eventType });
+                    setSelectedEvent(null);
+                    clearActiveFocus();
+                    navigate(`/events?${params.toString()}`);
+                  }}
+                >
+                  Register now
+                </Button>
+              ) : null}
               <Button
                 variant="contained"
                 onClick={() => {

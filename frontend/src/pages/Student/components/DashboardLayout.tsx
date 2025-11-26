@@ -17,7 +17,6 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
       { label: 'Gym Schedule', path: '/gym-schedule' },
       { label: 'Courts', path: '/court-schedules' },
       { label: 'Rewards', path: '/loyalty-partners' },
-      { label: 'Favorites', path: '/student/favorites' },
     ],
     [],
   );

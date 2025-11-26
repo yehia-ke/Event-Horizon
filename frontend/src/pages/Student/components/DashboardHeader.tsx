@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { styled } from '@mui/material/styles';
+import { alpha, styled, useColorScheme } from '@mui/material/styles';
 import Box from '@mui/material/Box';
 import MuiAppBar from '@mui/material/AppBar';
 import Toolbar from '@mui/material/Toolbar';
@@ -11,12 +11,14 @@ import Avatar from '@mui/material/Avatar';
 import Menu from '@mui/material/Menu';
 import MenuItem from '@mui/material/MenuItem';
 import ListItemIcon from '@mui/material/ListItemIcon';
-import { alpha } from '@mui/material/styles';
+import ListItemText from '@mui/material/ListItemText';
+import Switch from '@mui/material/Switch';
 import FavoriteBorderRoundedIcon from '@mui/icons-material/FavoriteBorderRounded';
 import PersonOutlineRoundedIcon from '@mui/icons-material/PersonOutlineRounded';
 import LogoutRoundedIcon from '@mui/icons-material/LogoutRounded';
+import LightModeRoundedIcon from '@mui/icons-material/LightModeRounded';
+import DarkModeRoundedIcon from '@mui/icons-material/DarkModeRounded';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import ColorModeIconDropdown from '../../../shared-theme/ColorModeIconDropdown';
 import NotificationCenter from '../../../components/NotificationCenter/NotificationCenter';
 import { logout } from '../../../api/auth';
 import { getCurrentUser, type CurrentUser } from '../../../api/user';
@@ -55,6 +57,11 @@ export default function DashboardHeader({
   const location = useLocation();
   const [profileAnchorEl, setProfileAnchorEl] = React.useState<null | HTMLElement>(null);
   const [currentUser, setCurrentUser] = React.useState<CurrentUser | null>(null);
+  const { mode, systemMode, setMode } = useColorScheme();
+  const resolvedColorMode = React.useMemo(
+    () => (systemMode || mode || 'light') as 'light' | 'dark',
+    [mode, systemMode],
+  );
 
   const isActive = React.useCallback(
     (path: string) => {
@@ -126,6 +133,14 @@ export default function DashboardHeader({
     handleProfileMenuClose();
     navigate('/profile');
   }, [handleProfileMenuClose, navigate]);
+
+  const handleThemeToggle = React.useCallback(
+    (event: React.ChangeEvent<HTMLInputElement>) => {
+      if (!setMode) return;
+      setMode(event.target.checked ? 'dark' : 'light');
+    },
+    [setMode],
+  );
 
   const renderNavLinks = () => (
     <Box
@@ -221,7 +236,6 @@ export default function DashboardHeader({
           >
             <FavoriteBorderRoundedIcon />
           </IconButton>
-          <ColorModeIconDropdown />
           <IconButton onClick={handleProfileMenuOpen} size="small" sx={{ p: 0 }}>
             <Avatar sx={{ width: 36, height: 36, fontWeight: 600 }}>
               {initials}
@@ -240,6 +254,27 @@ export default function DashboardHeader({
         anchorOrigin={{ horizontal: 'right', vertical: 'bottom' }}
         transformOrigin={{ horizontal: 'right', vertical: 'top' }}
       >
+        <MenuItem sx={{ py: 1.5 }} disableRipple>
+          <ListItemIcon>
+            {resolvedColorMode === 'dark' ? (
+              <DarkModeRoundedIcon fontSize="small" />
+            ) : (
+              <LightModeRoundedIcon fontSize="small" />
+            )}
+          </ListItemIcon>
+          <ListItemText
+            primary="Dark mode"
+            secondary={resolvedColorMode === 'dark' ? 'Lights off' : 'Lights on'}
+            primaryTypographyProps={{ fontWeight: 600 }}
+          />
+          <Switch
+            edge="end"
+            size="small"
+            checked={resolvedColorMode === 'dark'}
+            onChange={handleThemeToggle}
+            inputProps={{ 'aria-label': 'Toggle dark mode' }}
+          />
+        </MenuItem>
         <MenuItem onClick={handleProfileNavigate}>
           <ListItemIcon>
             <PersonOutlineRoundedIcon fontSize="small" />
