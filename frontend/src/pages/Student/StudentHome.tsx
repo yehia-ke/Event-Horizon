@@ -10,41 +10,25 @@ import Chip from '@mui/material/Chip';
 import Divider from '@mui/material/Divider';
 import Grid from '@mui/material/Grid2';
 import InputAdornment from '@mui/material/InputAdornment';
-import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import Alert from '@mui/material/Alert';
 import CircularProgress from '@mui/material/CircularProgress';
+import Dialog from '@mui/material/Dialog';
+import DialogActions from '@mui/material/DialogActions';
+import DialogContent from '@mui/material/DialogContent';
+import DialogTitle from '@mui/material/DialogTitle';
+import { alpha } from '@mui/material/styles';
 import SearchIcon from '@mui/icons-material/Search';
-import LocalDiningIcon from '@mui/icons-material/LocalDining';
-import LandscapeIcon from '@mui/icons-material/Landscape';
 import DirectionsBikeIcon from '@mui/icons-material/DirectionsBike';
 import SpaIcon from '@mui/icons-material/Spa';
 import CalendarMonthRoundedIcon from '@mui/icons-material/CalendarMonthRounded';
 import PlaceRoundedIcon from '@mui/icons-material/PlaceRounded';
 import PageContainer from './components/PageContainer';
-import MyFavorites from '../../components/MyFavorites/MyFavorites';
 import { getAllEvents, type Event } from '../../api/events';
 
-const heroImage = 'https://images.unsplash.com/photo-1491553895911-0055eca6402d?auto=format&fit=crop&w=1800&q=80';
-
-const travelStoriesFallback = [
-  {
-    title: 'Campus tastemakers guide',
-    description: 'The ultimate checklist for late-night bites, brunch hangouts, and coffee labs loved by students.',
-    highlights: ['12 tasting stops', 'Map for each budget', 'Verified by 400+ voters'],
-    icon: <LocalDiningIcon />,
-    path: '/vendor-polls',
-  },
-  {
-    title: 'Adventure and adrenaline',
-    description: 'Kayak meetups, dune excursions, and pop-up hikes powered by the outdoor society.',
-    highlights: ['Campus to coast transport', 'Gear rentals covered', 'Certified guides'],
-    icon: <LandscapeIcon />,
-    path: '/events',
-  },
-];
+const heroImage = 'https://www.sphinxglass.com/wp-content/uploads/2023/10/Screen-Shot-2023-10-08-at-3.36.26-PM-1.png';
 
 const heroFilters = [
   { label: 'Day trips', path: '/events' },
@@ -53,17 +37,48 @@ const heroFilters = [
   { label: 'Wellness', path: '/gym-schedule' },
 ];
 
+const DISPLAY_EVENT_TYPES = ['trip', 'workshop', 'bazaar', 'booth'] as const;
+type DisplayEventType = typeof DISPLAY_EVENT_TYPES[number];
+
+const isDisplayEventType = (value: Event['eventType']): value is DisplayEventType =>
+  DISPLAY_EVENT_TYPES.includes(value as DisplayEventType);
+
 export default function StudentHome() {
   const navigate = useNavigate();
   const [searchQuery, setSearchQuery] = React.useState('');
   const [eventsLoading, setEventsLoading] = React.useState(true);
   const [eventsError, setEventsError] = React.useState<string | null>(null);
-  const [categorizedEvents, setCategorizedEvents] = React.useState<{
-    trips: Event[];
-    workshops: Event[];
-    bazaars: Event[];
-    booths: Event[];
-  }>({ trips: [], workshops: [], bazaars: [], booths: [] });
+  const [categorizedEvents, setCategorizedEvents] = React.useState<Record<DisplayEventType, Event[]>>({
+    trip: [],
+    workshop: [],
+    bazaar: [],
+    booth: [],
+  });
+  const [selectedEvent, setSelectedEvent] = React.useState<Event | null>(null);
+  const [draggingType, setDraggingType] = React.useState<DisplayEventType | null>(null);
+  const scrollContainersRef = React.useRef<Record<DisplayEventType, HTMLDivElement | null>>({
+    trip: null,
+    workshop: null,
+    bazaar: null,
+    booth: null,
+  });
+  const dragStateRef = React.useRef<{
+    type: DisplayEventType | null;
+    pointerId: number | null;
+    startX: number;
+    scrollLeft: number;
+    moved: boolean;
+  }>({ type: null, pointerId: null, startX: 0, scrollLeft: 0, moved: false });
+  const dragBlockClickRef = React.useRef(false);
+
+  const clearActiveFocus = React.useCallback(() => {
+    window.requestAnimationFrame(() => {
+      const active = document.activeElement;
+      if (active instanceof HTMLElement) {
+        active.blur();
+      }
+    });
+  }, []);
 
   const eventImages: Record<string, string> = React.useMemo(
     () => ({
@@ -83,12 +98,18 @@ export default function StudentHome() {
         setEventsLoading(true);
         const events = await getAllEvents({ archived: false, sortBy: 'date:asc' });
         if (!isMounted) return;
-        setCategorizedEvents({
-          trips: events.filter((event) => event.eventType === 'trip'),
-          workshops: events.filter((event) => event.eventType === 'workshop'),
-          bazaars: events.filter((event) => event.eventType === 'bazaar'),
-          booths: events.filter((event) => event.eventType === 'booth'),
+        const grouped: Record<DisplayEventType, Event[]> = {
+          trip: [],
+          workshop: [],
+          bazaar: [],
+          booth: [],
+        };
+        events.forEach((eventItem) => {
+          if (isDisplayEventType(eventItem.eventType)) {
+            grouped[eventItem.eventType].push(eventItem);
+          }
         });
+        setCategorizedEvents(grouped);
         setEventsError(null);
       } catch (error) {
         console.error('Failed to load events', error);
@@ -138,164 +159,298 @@ export default function StudentHome() {
     [navigate, searchQuery],
   );
 
-  const travelStories = React.useMemo(() => {
-    const stories = [] as Array<{
-      title: string;
-      description: string;
-      highlights: string[];
-      icon: React.ReactNode;
-      path: string;
-    }>;
-
-    if (categorizedEvents.workshops.length) {
-      const nextWorkshop = categorizedEvents.workshops[0];
-      stories.push({
-        title: `${nextWorkshop.eventName} insights`,
-        description: truncate(nextWorkshop.description, 140),
-        highlights: [
-          `Hosted by ${nextWorkshop.ownerId?.name ?? 'faculty'}`,
-          formatDateRange(nextWorkshop.startTime, nextWorkshop.endTime),
-          nextWorkshop.location || 'On campus',
-        ],
-        icon: <LocalDiningIcon />,
-        path: '/events?eventType=workshop',
-      });
-    }
-
-    if (categorizedEvents.trips.length) {
-      const featuredTrip = categorizedEvents.trips[0];
-      stories.push({
-        title: `${featuredTrip.eventName} travel brief`,
-        description: truncate(featuredTrip.description, 140),
-        highlights: [
-          `Departs ${formatDateRange(featuredTrip.startTime, featuredTrip.endTime)}`,
-          featuredTrip.location || 'Destination TBD',
-          `${featuredTrip.participants?.length ?? 0} registered classmates`,
-        ],
-        icon: <LandscapeIcon />,
-        path: '/events?eventType=trip',
-      });
-    }
-
-    return stories.length ? stories : travelStoriesFallback;
-  }, [categorizedEvents, formatDateRange, truncate]);
-
   const campusSpotlights = React.useMemo(() => {
     const list = [] as Array<{
       title: string;
       detail: string;
       icon: React.ReactNode;
-      path: string;
+      event?: Event;
+      fallbackPath?: string;
     }>;
 
-    categorizedEvents.bazaars.slice(0, 1).forEach((bazaar) => {
+    categorizedEvents.bazaar.slice(0, 1).forEach((bazaar) => {
       list.push({
         title: bazaar.eventName,
         detail: `${formatDateRange(bazaar.startTime, bazaar.endTime)} · ${bazaar.location || 'On campus'}`,
         icon: <DirectionsBikeIcon fontSize="small" />,
-        path: '/events?eventType=bazaar',
+        event: bazaar,
       });
     });
 
-    categorizedEvents.booths.slice(0, 1).forEach((booth) => {
+    categorizedEvents.booth.slice(0, 1).forEach((booth) => {
       list.push({
         title: booth.eventName,
         detail: `${formatDateRange(booth.startTime, booth.endTime)} · ${booth.location || 'Student hub'}`,
         icon: <SpaIcon fontSize="small" />,
-        path: '/events?eventType=booth',
+        event: booth,
       });
     });
 
-    return list.length ? list : [
-      {
-        title: 'Pitch & Serve finals',
-        detail: 'Vendor showdown with tastings + live judging.',
-        icon: <DirectionsBikeIcon fontSize="small" />,
-        path: '/vendor-polls',
-      },
-      {
-        title: 'After Hours rooftop sessions',
-        detail: 'Live DJ, open-air cinema, and art pop-ups.',
-        icon: <SpaIcon fontSize="small" />,
-        path: '/events',
-      },
-    ];
+    return list.length
+      ? list
+      : ([
+          {
+            title: 'Pitch & Serve finals',
+            detail: 'Vendor showdown with tastings + live judging.',
+            icon: <DirectionsBikeIcon fontSize="small" />,
+            fallbackPath: '/vendor-polls',
+          },
+          {
+            title: 'After Hours rooftop sessions',
+            detail: 'Live DJ, open-air cinema, and art pop-ups.',
+            icon: <SpaIcon fontSize="small" />,
+            fallbackPath: '/events',
+          },
+        ] as Array<{
+          title: string;
+          detail: string;
+          icon: React.ReactNode;
+          event?: Event;
+          fallbackPath?: string;
+        }>);
   }, [categorizedEvents, formatDateRange]);
 
+  const setScrollContainerRef = React.useCallback(
+    (eventType: DisplayEventType) => (node: HTMLDivElement | null) => {
+      scrollContainersRef.current[eventType] = node;
+    },
+    [],
+  );
+
+  const handlePointerDown = React.useCallback(
+    (eventType: DisplayEventType) => (event: React.PointerEvent<HTMLDivElement>) => {
+      const container = scrollContainersRef.current[eventType];
+      if (!container) return;
+      dragBlockClickRef.current = false;
+      dragStateRef.current = {
+        type: eventType,
+        pointerId: event.pointerId,
+        startX: event.clientX,
+        scrollLeft: container.scrollLeft,
+        moved: false,
+      };
+      setDraggingType(eventType);
+    },
+    [],
+  );
+
+  const handlePointerMove = React.useCallback(
+    (eventType: DisplayEventType) => (event: React.PointerEvent<HTMLDivElement>) => {
+      const dragState = dragStateRef.current;
+      if (dragState.type !== eventType) return;
+      const container = scrollContainersRef.current[eventType];
+      if (!container) return;
+      const deltaX = event.clientX - dragState.startX;
+      if (!dragState.moved && Math.abs(deltaX) > 3) {
+        dragState.moved = true;
+        dragBlockClickRef.current = true;
+      }
+      container.scrollLeft = dragState.scrollLeft - deltaX;
+    },
+    [],
+  );
+
+  const endDrag = React.useCallback(
+    (eventType: DisplayEventType) => () => {
+      const dragState = dragStateRef.current;
+      if (dragState.type !== eventType) return;
+      dragStateRef.current = { type: null, pointerId: null, startX: 0, scrollLeft: 0, moved: false };
+      setDraggingType(null);
+      if (dragBlockClickRef.current) {
+        window.setTimeout(() => {
+          dragBlockClickRef.current = false;
+        }, 120);
+      }
+    },
+    [],
+  );
+
   const renderEventSection = React.useCallback(
-    (title: string, events: Event[], eventType: Event['eventType'], emptyMessage: string) => (
-      <Box>
-        <Stack
-          direction={{ xs: 'column', md: 'row' }}
-          justifyContent="space-between"
-          alignItems={{ xs: 'flex-start', md: 'center' }}
-          sx={{ mb: 2 }}
-        >
-          <Typography variant="h5" sx={{ fontWeight: 600 }}>
-            {title}
-          </Typography>
-          <Button onClick={() => navigate(`/events?eventType=${eventType}`)}>
-            View all {title.toLowerCase()}
-          </Button>
-        </Stack>
-        {eventsLoading ? (
-          <Box sx={{ py: 4, textAlign: 'center' }}>
-            <CircularProgress size={32} />
-          </Box>
-        ) : events.length === 0 ? (
-          <Alert severity="info">{emptyMessage}</Alert>
-        ) : (
-          <Grid container spacing={3}>
-            {events.slice(0, 4).map((event) => (
-              <Grid size={{ xs: 12, sm: 6, md: 3 }} key={event._id}>
-                <Card sx={{ height: '100%', borderRadius: 3, display: 'flex', flexDirection: 'column' }}>
-                  <CardActionArea
-                    onClick={() => navigate(`/events?eventType=${eventType}`)}
-                    sx={{ flexGrow: 1, alignItems: 'stretch' }}
+    (title: string, events: Event[], eventType: DisplayEventType, emptyMessage: string) => {
+      const handleCardClick = (eventItem: Event) => {
+        if (dragBlockClickRef.current) {
+          return;
+        }
+        setSelectedEvent(eventItem);
+      };
+      return (
+        <Box>
+          <Stack
+            direction={{ xs: 'column', md: 'row' }}
+            justifyContent="space-between"
+            alignItems={{ xs: 'flex-start', md: 'center' }}
+            sx={{ mb: 2 }}
+          >
+            <Typography variant="h5" sx={{ fontWeight: 600 }}>
+              {title}
+            </Typography>
+            <Button onClick={() => navigate(`/events?eventType=${eventType}`)}>
+              View all {title.toLowerCase()}
+            </Button>
+          </Stack>
+          {eventsLoading ? (
+            <Box sx={{ py: 4, textAlign: 'center' }}>
+              <CircularProgress size={32} />
+            </Box>
+          ) : events.length === 0 ? (
+            <Alert severity="info">{emptyMessage}</Alert>
+          ) : (
+            <Box sx={{ position: 'relative', overflow: 'hidden' }}>
+              <Box
+                ref={setScrollContainerRef(eventType)}
+                onPointerDown={handlePointerDown(eventType)}
+                onPointerMove={handlePointerMove(eventType)}
+                onPointerUp={endDrag(eventType)}
+                onPointerLeave={endDrag(eventType)}
+                onPointerCancel={endDrag(eventType)}
+                sx={{
+                  display: 'flex',
+                  gap: 2,
+                  overflowX: 'auto',
+                  pb: 1,
+                  pr: 1,
+                  pl: 1,
+                  touchAction: 'pan-y',
+                  cursor: draggingType === eventType ? 'grabbing' : 'grab',
+                  userSelect: draggingType === eventType ? 'none' : 'auto',
+                  WebkitMaskImage: events.length > 1
+                    ? 'linear-gradient(90deg, transparent 0px, #000 60px, #000 calc(100% - 60px), transparent 100%)'
+                    : undefined,
+                  maskImage: events.length > 1
+                    ? 'linear-gradient(90deg, transparent 0px, #000 60px, #000 calc(100% - 60px), transparent 100%)'
+                    : undefined,
+                  '&::-webkit-scrollbar': {
+                    height: 8,
+                  },
+                  '&::-webkit-scrollbar-thumb': {
+                    bgcolor: (theme) => alpha(theme.palette.text.primary, 0.25),
+                    borderRadius: 999,
+                  },
+                }}
+              >
+                {events.map((eventItem) => (
+                  <Card
+                    key={eventItem._id}
+                    sx={{
+                      minWidth: { xs: 260, sm: 300 },
+                      maxWidth: 320,
+                      borderRadius: 3,
+                      flex: '0 0 auto',
+                      border: (theme) => `1px solid ${alpha(theme.palette.primary.main, theme.palette.mode === 'light' ? 0.08 : 0.3)}`,
+                      bgcolor: (theme) =>
+                        theme.palette.mode === 'light'
+                          ? alpha(theme.palette.background.paper, 0.98)
+                          : alpha(theme.palette.background.paper, 0.93),
+                      color: 'text.primary',
+                      boxShadow: (theme) => theme.shadows[1],
+                      transition: 'transform 150ms ease, box-shadow 150ms ease, border-color 150ms ease, background-color 150ms ease',
+                      '&:hover': {
+                        transform: 'translateY(-4px)',
+                        boxShadow: (theme) => `0 12px 30px ${alpha(theme.palette.primary.main, 0.16)}`,
+                        borderColor: (theme) => theme.palette.primary.main,
+                        bgcolor: (theme) =>
+                          theme.palette.mode === 'light'
+                            ? alpha(theme.palette.primary.main, 0.18)
+                            : alpha(theme.palette.primary.main, 0.32),
+                      },
+                      '&:focus-within': {
+                        borderColor: (theme) => theme.palette.primary.main,
+                        boxShadow: (theme) => `0 0 0 3px ${alpha(theme.palette.primary.main, 0.24)}`,
+                      },
+                    }}
                   >
-                    <CardMedia
-                      component="div"
+                    <CardActionArea
+                      onClick={() => handleCardClick(eventItem)}
                       sx={{
-                        height: 160,
-                        backgroundImage: `linear-gradient(180deg, rgba(0,0,0,0.05), rgba(0,0,0,0.55)), url(${getEventImage(event.eventType)})`,
-                        backgroundSize: 'cover',
-                        backgroundPosition: 'center',
+                        alignItems: 'stretch',
+                        borderRadius: 3,
+                        outline: 'none',
+                        transition: 'background-color 120ms ease',
+                        '&:hover': {
+                          backgroundColor: 'transparent',
+                        },
+                        '& .MuiCardActionArea-focusHighlight': {
+                          opacity: 0,
+                        },
+                        '&.Mui-focusVisible': {
+                          boxShadow: (theme) => `0 0 0 2px ${alpha(theme.palette.primary.main, 0.4)}`,
+                          borderRadius: 3,
+                        },
                       }}
-                    />
-                    <CardContent>
-                      <Chip
-                        label={event.eventType.toUpperCase()}
-                        size="small"
-                        sx={{ mb: 1 }}
+                    >
+                      <CardMedia
+                        component="div"
+                        sx={{
+                          height: 160,
+                          borderTopLeftRadius: 12,
+                          borderTopRightRadius: 12,
+                          backgroundImage: `linear-gradient(180deg, rgba(0,0,0,0.05), rgba(0,0,0,0.55)), url(${getEventImage(eventItem.eventType)})`,
+                          backgroundSize: 'cover',
+                          backgroundPosition: 'center',
+                        }}
                       />
-                      <Typography variant="h6" sx={{ fontWeight: 600 }}>
-                        {event.eventName}
-                      </Typography>
-                      <Stack direction="row" spacing={1} alignItems="center" sx={{ mt: 1 }}>
-                        <PlaceRoundedIcon fontSize="small" color="action" />
-                        <Typography variant="body2" color="text.secondary">
-                          {event.location || 'Venue TBA'}
+                      <CardContent>
+                        <Chip
+                          label={eventItem.eventType.toUpperCase()}
+                          size="small"
+                          sx={{
+                            mb: 1,
+                            fontWeight: 600,
+                            letterSpacing: 0.5,
+                            bgcolor: (theme) =>
+                              theme.palette.mode === 'light'
+                                ? alpha(theme.palette.primary.main, 0.12)
+                                : alpha(theme.palette.primary.light, 0.35),
+                            color: (theme) =>
+                              theme.palette.mode === 'light'
+                                ? theme.palette.primary.main
+                                : theme.palette.primary.contrastText,
+                            border: (theme) => `1px solid ${alpha(theme.palette.primary.main, 0.25)}`,
+                          }}
+                        />
+                        <Typography
+                          variant="h6"
+                          sx={{ fontWeight: 600 }}
+                          noWrap
+                          title={eventItem.eventName}
+                        >
+                          {eventItem.eventName}
                         </Typography>
-                      </Stack>
-                      <Stack direction="row" spacing={1} alignItems="center">
-                        <CalendarMonthRoundedIcon fontSize="small" color="action" />
-                        <Typography variant="body2" color="text.secondary">
-                          {formatDateRange(event.startTime, event.endTime)}
+                        <Stack direction="row" spacing={1} alignItems="center" sx={{ mt: 1 }}>
+                          <PlaceRoundedIcon fontSize="small" color="action" />
+                          <Typography variant="body2" color="text.secondary" noWrap title={eventItem.location}>
+                            {eventItem.location || 'Venue TBA'}
+                          </Typography>
+                        </Stack>
+                        <Stack direction="row" spacing={1} alignItems="center">
+                          <CalendarMonthRoundedIcon fontSize="small" color="action" />
+                          <Typography variant="body2" color="text.secondary">
+                            {formatDateRange(eventItem.startTime, eventItem.endTime)}
+                          </Typography>
+                        </Stack>
+                        <Typography
+                          variant="body2"
+                          sx={{ mt: 1, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}
+                          color="text.secondary"
+                        >
+                          {truncate(eventItem.description, 140)}
                         </Typography>
-                      </Stack>
-                      <Typography variant="body2" sx={{ mt: 1 }} color="text.secondary">
-                        {truncate(event.description, 90)}
-                      </Typography>
-                    </CardContent>
-                  </CardActionArea>
-                </Card>
-              </Grid>
-            ))}
-          </Grid>
-        )}
-      </Box>
-    ),
-    [eventsLoading, formatDateRange, getEventImage, navigate, truncate],
+                      </CardContent>
+                    </CardActionArea>
+                  </Card>
+                ))}
+              </Box>
+            </Box>
+          )}
+        </Box>
+      );
+    },
+    [draggingType, endDrag, eventsLoading, formatDateRange, getEventImage, handlePointerDown, handlePointerMove, navigate, setScrollContainerRef, truncate],
+  );
+
+  const requiresRegistration = React.useCallback(
+    (eventType: Event['eventType']) => eventType === 'trip' || eventType === 'workshop',
+    [],
   );
 
   return (
@@ -317,9 +472,6 @@ export default function StudentHome() {
           }}
         >
           <Stack spacing={3} sx={{ p: { xs: 3, md: 6 }, maxWidth: 520 }}>
-            <Typography variant="overline" sx={{ letterSpacing: 2 }}>
-              Inspired by TripAdvisor
-            </Typography>
             <Typography variant="h3" sx={{ fontWeight: 700 }}>
               Stay curious. See what GUC students are booking next.
             </Typography>
@@ -356,14 +508,34 @@ export default function StudentHome() {
               </Button>
             </Box>
 
-            <Stack direction="row" flexWrap="wrap" gap={1}
-              sx={{
+            <Stack
+              direction="row"
+              flexWrap="wrap"
+              gap={1}
+              sx={(theme) => ({
                 '& .MuiChip-root': {
-                  bgcolor: 'rgba(255,255,255,0.15)',
-                  color: 'inherit',
-                  border: '1px solid rgba(255,255,255,0.3)',
+                  bgcolor:
+                    theme.palette.mode === 'light'
+                      ? alpha(theme.palette.common.white, 0.95)
+                      : alpha(theme.palette.common.white, 0.18),
+                  color: theme.palette.mode === 'light' ? theme.palette.text.primary : theme.palette.common.white,
+                  border: `1px solid ${
+                    theme.palette.mode === 'light'
+                      ? alpha(theme.palette.primary.main, 0.2)
+                      : alpha(theme.palette.common.white, 0.35)
+                  }`,
+                  transition: 'border-color 120ms ease, background-color 120ms ease, color 120ms ease, box-shadow 120ms ease',
+                  '&:hover, &.Mui-focusVisible': {
+                    bgcolor:
+                      theme.palette.mode === 'light'
+                        ? alpha(theme.palette.primary.light, 0.25)
+                        : alpha(theme.palette.primary.light, 0.35),
+                    color: theme.palette.mode === 'light' ? theme.palette.primary.main : theme.palette.common.white,
+                    borderColor: theme.palette.primary.main,
+                    boxShadow: (theme) => `0 0 0 2px ${alpha(theme.palette.primary.main, 0.25)}`,
+                  },
                 },
-              }}
+              })}
             >
               {heroFilters.map((filter) => (
                 <Chip
@@ -382,97 +554,51 @@ export default function StudentHome() {
 
         {renderEventSection(
           'Trips & retreats',
-          categorizedEvents.trips,
+          categorizedEvents.trip,
           'trip',
           'No upcoming trips are published yet. Check back soon to reserve a seat.',
         )}
 
         {renderEventSection(
           'Hands-on workshops',
-          categorizedEvents.workshops,
+          categorizedEvents.workshop,
           'workshop',
           'Faculty and student workshops will appear here as soon as they go live.',
         )}
 
         {renderEventSection(
           'Campus bazaars',
-          categorizedEvents.bazaars,
+          categorizedEvents.bazaar,
           'bazaar',
           'Bazaars and pop-up markets will show here once scheduled for the semester.',
         )}
 
         {renderEventSection(
           'Booths & pop-up hubs',
-          categorizedEvents.booths,
+          categorizedEvents.booth,
           'booth',
           'Student and vendor booths will appear here as soon as they open for registration.',
         )}
 
-        <Grid container spacing={4}>
-          <Grid size={{ xs: 12, md: 6 }}>
-            <Stack spacing={2}>
-              <Typography variant="h5" sx={{ fontWeight: 600 }}>
-                Guides curated for you
-              </Typography>
-              {travelStories.map((story) => (
-                <Paper
-                  key={story.title}
-                  elevation={0}
-                  sx={{
-                    p: 3,
-                    borderRadius: 3,
-                    bgcolor: 'background.paper',
-                    border: (theme) => `1px solid ${theme.palette.divider}`,
-                  }}
-                >
-                  <Stack direction="row" spacing={2} alignItems="flex-start">
-                    <Box
-                      sx={{
-                        width: 48,
-                        height: 48,
-                        borderRadius: 2,
-                        bgcolor: 'primary.light',
-                        color: 'primary.contrastText',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                      }}
-                    >
-                      {story.icon}
-                    </Box>
-                    <Box>
-                      <Typography variant="h6" sx={{ fontWeight: 600 }}>
-                        {story.title}
-                      </Typography>
-                      <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-                        {story.description}
-                      </Typography>
-                      <Stack spacing={1}>
-                        {story.highlights.map((highlight) => (
-                          <Stack key={highlight} direction="row" spacing={1} alignItems="center">
-                            <Box sx={{ width: 6, height: 6, borderRadius: '50%', bgcolor: 'primary.main' }} />
-                            <Typography variant="body2">{highlight}</Typography>
-                          </Stack>
-                        ))}
-                      </Stack>
-                      <Button sx={{ mt: 2 }} onClick={() => navigate(story.path)}>
-                        Open guide
-                      </Button>
-                    </Box>
-                  </Stack>
-                </Paper>
-              ))}
-            </Stack>
-          </Grid>
-
-          <Grid size={{ xs: 12, md: 6 }}>
-            <Stack spacing={2}>
-              <Typography variant="h5" sx={{ fontWeight: 600 }}>
-                Campus moments you can’t miss
-              </Typography>
-              {campusSpotlights.map((spotlight) => (
-                <Card key={spotlight.title} sx={{ borderRadius: 3 }}>
-                  <CardActionArea onClick={() => navigate(spotlight.path)}>
+        <Box>
+          <Typography variant="h5" sx={{ fontWeight: 600, mb: 2 }}>
+            Campus moments you can’t miss
+          </Typography>
+          <Grid container spacing={3}>
+            {campusSpotlights.map((spotlight) => (
+              <Grid size={{ xs: 12, md: 6 }} key={spotlight.title}>
+                <Card sx={{ borderRadius: 3 }}>
+                  <CardActionArea
+                    onClick={() => {
+                      if (spotlight.event) {
+                        setSelectedEvent(spotlight.event);
+                        return;
+                      }
+                      if (spotlight.fallbackPath) {
+                        navigate(spotlight.fallbackPath);
+                      }
+                    }}
+                  >
                     <CardContent>
                       <Stack direction="row" spacing={2} alignItems="center">
                         <Box
@@ -501,19 +627,119 @@ export default function StudentHome() {
                     </CardContent>
                   </CardActionArea>
                 </Card>
-              ))}
-            </Stack>
+              </Grid>
+            ))}
           </Grid>
-        </Grid>
+        </Box>
 
-        <Divider sx={{ my: 2 }} />
+        <Box
+          component="footer"
+          sx={{
+            mt: 6,
+            pt: 4,
+            pb: 4,
+            borderTop: (theme) => `1px solid ${theme.palette.divider}`,
+          }}
+        >
+          <Stack
+            direction={{ xs: 'column', md: 'row' }}
+            spacing={2}
+            alignItems={{ xs: 'flex-start', md: 'center' }}
+            justifyContent="space-between"
+          >
+            <Box>
+              <Typography variant="subtitle2" sx={{ textTransform: 'uppercase', letterSpacing: 1 }}>
+                Event Horizon · Student life office
+              </Typography>
+              <Typography variant="body2" color="text.secondary">
+                Crafted for GUC students to explore trips, bazaars, workshops, and pop-up booths all semester long.
+              </Typography>
+            </Box>
+            <Stack direction="row" spacing={1}>
+              <Button
+                variant="outlined"
+                component="a"
+                href="mailto:studentlife@guc.edu.eg"
+              >
+                Contact support
+              </Button>
+              <Button variant="contained" color="primary" onClick={() => navigate('/events')}>
+                Browse all events
+              </Button>
+            </Stack>
+          </Stack>
+        </Box>
 
-        <Stack spacing={2}>
-          <Typography variant="h5" sx={{ fontWeight: 600 }}>
-            Community favorites
-          </Typography>
-          <MyFavorites />
-        </Stack>
+        {selectedEvent ? (
+          <Dialog
+            open
+            onClose={() => {
+              setSelectedEvent(null);
+              clearActiveFocus();
+            }}
+            maxWidth="sm"
+            fullWidth
+          >
+            <DialogTitle>{selectedEvent.eventName}</DialogTitle>
+            <DialogContent dividers>
+              <Stack spacing={2}>
+                <Chip label={selectedEvent.eventType.toUpperCase()} size="small" sx={{ alignSelf: 'flex-start' }} />
+                <Typography variant="body1" color="text.primary">
+                  {selectedEvent.description || 'Details for this experience will be shared soon.'}
+                </Typography>
+                <Divider />
+                <Stack spacing={1.5}>
+                  <Stack direction="row" spacing={1} alignItems="center">
+                    <CalendarMonthRoundedIcon fontSize="small" color="action" />
+                    <Typography variant="body2" color="text.secondary">
+                      {formatDateRange(selectedEvent.startTime, selectedEvent.endTime)}
+                    </Typography>
+                  </Stack>
+                  <Stack direction="row" spacing={1} alignItems="center">
+                    <PlaceRoundedIcon fontSize="small" color="action" />
+                    <Typography variant="body2" color="text.secondary">
+                      {selectedEvent.location || 'Location TBA'}
+                    </Typography>
+                  </Stack>
+                  <Typography variant="body2" color="text.secondary">
+                    Host: {selectedEvent.ownerId?.name ?? 'Student Life Office'}
+                  </Typography>
+                  <Typography variant="body2" color="text.secondary">
+                    Registration deadline:{' '}
+                    {selectedEvent.registrationDeadline
+                      ? formatDateRange(selectedEvent.registrationDeadline)
+                      : 'Not announced'}
+                  </Typography>
+                </Stack>
+                <Alert severity={requiresRegistration(selectedEvent.eventType) ? 'warning' : 'success'}>
+                  {requiresRegistration(selectedEvent.eventType)
+                    ? 'Registration is required. Reserve your seat before the deadline to secure a spot.'
+                    : 'No registration required. Drop by the venue during the scheduled time.'}
+                </Alert>
+              </Stack>
+            </DialogContent>
+            <DialogActions>
+              <Button
+                onClick={() => {
+                  setSelectedEvent(null);
+                  clearActiveFocus();
+                }}
+              >
+                Close
+              </Button>
+              <Button
+                variant="contained"
+                onClick={() => {
+                  setSelectedEvent(null);
+                  clearActiveFocus();
+                  navigate(`/events?eventType=${selectedEvent.eventType}`);
+                }}
+              >
+                View similar events
+              </Button>
+            </DialogActions>
+          </Dialog>
+        ) : null}
       </Stack>
     </PageContainer>
   );
