@@ -10,15 +10,67 @@ import { useNavigate } from 'react-router-dom'
 import { updateWorkshop } from '../../api/workshops'
 import { addFavorite, removeFavorite, getFavorites } from '../../api/favorites'
 import PaymentModal from '../PaymentModal/PaymentModal'
+import { useTheme } from '@mui/material/styles'
+import Button from '@mui/material/Button'
+import Chip from '@mui/material/Chip'
+import Avatar from '@mui/material/Avatar'
+import List from '@mui/material/List'
+import ListItem from '@mui/material/ListItem'
+import ListItemText from '@mui/material/ListItemText'
+import ListItemAvatar from '@mui/material/ListItemAvatar'
+import ListItemSecondaryAction from '@mui/material/ListItemSecondaryAction'
+import TextField from '@mui/material/TextField'
+import MenuItem from '@mui/material/MenuItem'
+import Checkbox from '@mui/material/Checkbox'
+import FormGroup from '@mui/material/FormGroup'
+import FormControlLabel from '@mui/material/FormControlLabel'
+import Dialog from '@mui/material/Dialog'
+import DialogTitle from '@mui/material/DialogTitle'
+import DialogContent from '@mui/material/DialogContent'
+import DialogActions from '@mui/material/DialogActions'
+import Alert from '@mui/material/Alert'
+import Rating from '@mui/material/Rating'
+import CircularProgress from '@mui/material/CircularProgress'
+import ExpandMoreIcon from '@mui/icons-material/ExpandMore'
+import CheckCircleIcon from '@mui/icons-material/CheckCircle'
+import PersonAddIcon from '@mui/icons-material/PersonAdd'
+import PersonIcon from '@mui/icons-material/Person'
+import Card from '@mui/material/Card'
+import CardHeader from '@mui/material/CardHeader'
+import CardContent from '@mui/material/CardContent'
+import CardActions from '@mui/material/CardActions'
+import IconButton from '@mui/material/IconButton'
+import EditIcon from '@mui/icons-material/Edit'
+import ArchiveIcon from '@mui/icons-material/Archive'
+import CloseIcon from '@mui/icons-material/Close'
+import DeleteIcon from '@mui/icons-material/Delete'
+import Grid from '@mui/material/Grid'
+import Box from '@mui/material/Box'
+import Typography from '@mui/material/Typography'
+import Stack from '@mui/material/Stack'
+import FavoriteIcon from '@mui/icons-material/Favorite'
+import FavoriteBorderIcon from '@mui/icons-material/FavoriteBorder'
+import MoreVertIcon from '@mui/icons-material/MoreVert'
+import SchoolIcon from '@mui/icons-material/School'
+import StorefrontIcon from '@mui/icons-material/Storefront'
 
 interface EventCardProps {
   event: Event
   onParticipantsUpdate?: (eventId: string, userId: string, isRegistering: boolean) => void
   onEventUpdate?: () => void
   onFavoriteToggle?: () => void
+  view?: 'grid' | 'list'
 }
 
-export default function EventCard({ event, onParticipantsUpdate, onEventUpdate, onFavoriteToggle }: EventCardProps) {
+interface EventComment {
+  _id?: string
+  rating?: number
+  text?: string
+  user?: { _id?: string; firstName?: string; name?: string; email?: string }
+  userId?: string
+}
+
+export default function EventCard({ event, onParticipantsUpdate, onEventUpdate, onFavoriteToggle, view = 'grid' }: EventCardProps) {
   const navigate = useNavigate()
   const [organizer, setOrganizer] = useState<User | null>(null)
   const [professorParticipants, setProfessorParticipants] = useState<User[]>([])
@@ -33,7 +85,7 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate, 
   const [showEditWorkshopModal, setShowEditWorkshopModal] = useState(false)
   const [isTogglingFavorite, setIsTogglingFavorite] = useState(false)
   const [isFavorited, setIsFavorited] = useState(false)
-  const [comments, setComments] = useState<any[]>([])
+  const [comments, setComments] = useState<EventComment[]>([])
   const [avgRating, setAvgRating] = useState<number | null>(null)
   const [showReviewForm, setShowReviewForm] = useState(false)
   const [showRatingForm, setShowRatingForm] = useState(false)
@@ -57,20 +109,29 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate, 
   const [workshopParticipants, setWorkshopParticipants] = useState<User[]>([])
   const [loadingParticipants, setLoadingParticipants] = useState(false)
   const isUpcoming = new Date(event.startTime) > new Date()
+  // Get current user info from JWT in localStorage
+  function getCurrentUserInfo() {
+    const token = localStorage.getItem('token')
+    if (!token) return null
+    try {
+      const payload = JSON.parse(atob(token.split('.')[1]))
+      return {
+        id: payload.id || payload._id || null,
+        userType: payload.role || payload.userType || null // Use 'role' from JWT
+      }
+    } catch {
+      return null
+    }
+  }
+
+  
+  // Derived current user values for useEffects that run early
+  const currentUserInfo = getCurrentUserInfo()
+  const currentUserId = currentUserInfo?.id
+  const currentUserType = currentUserInfo?.userType
 
   // Helper to render star icons for ratings (rounded)
-  const renderStars = (value?: number | null, size = 'w-4 h-4') => {
-    const n = value ? Math.round(value) : 0
-    return (
-      <span className="flex items-center gap-0.5" aria-hidden>
-        {Array.from({ length: 5 }).map((_, i) => (
-          <svg key={i} className={`${size} text-yellow-400`} viewBox="0 0 20 20" fill={i < n ? 'currentColor' : 'none'} stroke="currentColor" xmlns="http://www.w3.org/2000/svg">
-            <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.286 3.957a1 1 0 00.95.69h4.162c.969 0 1.371 1.24.588 1.81l-3.37 2.45a1 1 0 00-.364 1.118l1.287 3.957c.3.921-.755 1.688-1.54 1.118L10 14.347l-3.37 2.45c-.785.57-1.84-.197-1.54-1.118l1.287-3.957a1 1 0 00-.364-1.118L2.644 9.384c-.783-.57-.38-1.81.588-1.81h4.162a1 1 0 00.95-.69l1.286-3.957z" />
-          </svg>
-        ))}
-      </span>
-    )
-  }
+// removed renderStars helper in favor of MUI Rating
 
   useEffect(() => {
     const fetchOrganizer = async () => {
@@ -109,12 +170,12 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate, 
         const data = await getEventComments(event._id)
         setComments(data || [])
         if (Array.isArray(data) && data.length > 0) {
-          const nums = data.map((c: any) => Number(c.rating) || 0).filter((n: number) => n > 0)
+          const nums = (data as EventComment[]).map((c) => Number(c.rating) || 0).filter((n: number) => n > 0)
           const avg = nums.length > 0 ? nums.reduce((a: number,b:number)=>a+b,0)/nums.length : null
           setAvgRating(avg)
           // Detect if current user already submitted a numeric rating
           if (currentUserId) {
-            const already = (data || []).some((c: any) => c.rating && ((c.userId && String(c.userId) === String(currentUserId)) || (c.user && (c.user._id ? String(c.user._id) === String(currentUserId) : false))))
+            const already = ((data as EventComment[]) || []).some((c) => c.rating && ((c.userId && String(c.userId) === String(currentUserId)) || (c.user && (c.user._id ? String(c.user._id) === String(currentUserId) : false))))
             setHasUserRated(Boolean(already))
           } else {
             setHasUserRated(false)
@@ -128,26 +189,7 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate, 
       }
     }
     fetchComments()
-  }, [event])
-
-  // Get current user info from JWT in localStorage
-  function getCurrentUserInfo() {
-    const token = localStorage.getItem('token')
-    if (!token) return null
-    try {
-      const payload = JSON.parse(atob(token.split('.')[1]))
-      return {
-        id: payload.id || payload._id || null,
-        userType: payload.role || payload.userType || null // Use 'role' from JWT
-      }
-    } catch {
-      return null
-    }
-  }
-
-  const currentUserInfo = getCurrentUserInfo()
-  const currentUserId = currentUserInfo?.id
-  const currentUserType = currentUserInfo?.userType
+  }, [event, currentUserId])
 
   const isEventsOffice = currentUserType === 'events_office' || currentUserType === 'eventsoffice'
   const canDelete = currentUserType === 'admin' || currentUserType === 'events_office' || currentUserType === 'eventsoffice'
@@ -162,9 +204,8 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate, 
   // Helper to get display name for any user type
   function getDisplayName(user: User | null): string {
     if (!user) return ''
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const u = user as unknown as { [k: string]: any }
-  if (typeof u?.adminName === 'string' && u.adminName) return u.adminName
+  const u = user as unknown as Record<string, unknown>
+  if (u && typeof u.adminName === 'string' && u.adminName) return u.adminName as string
   if (typeof u?.eventName === 'string' && u.eventName) return u.eventName
   if (typeof u?.companyName === 'string' && u.companyName) return u.companyName
   if (typeof u?.firstName === 'string' && typeof u?.lastName === 'string' && u.firstName && u.lastName) return `${u.firstName} ${u.lastName}`
@@ -174,8 +215,7 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate, 
   }
 
   // Some event types may not have participants
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const participants: Array<string | { _id?: string }> = Array.isArray((event as unknown as any)?.participants) ? (event as unknown as any).participants : []
+  const participants: Array<string | { _id?: string }> = Array.isArray(((event as unknown) as { participants?: Array<string|{ _id?: string }> })?.participants) ? (((event as unknown) as { participants: Array<string | { _id?: string }> }).participants) : []
   const baseIsRegistered = Boolean(currentUserId && participants.some(
     (id) => typeof id === 'string' ? id === currentUserId : Boolean(id && (id as { _id?: string })._id === currentUserId)
   ))
@@ -183,8 +223,7 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate, 
   const isRegistered = localIsRegistered !== null ? localIsRegistered : baseIsRegistered
 
   // Check if professor is already participating in the workshop
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const professorParticipantIds: Array<string | { _id?: string }> = Array.isArray((event as unknown as any)?.professorParticipants) ? (event as unknown as any).professorParticipants : []
+  const professorParticipantIds: Array<string | { _id?: string }> = Array.isArray(((event as unknown) as { professorParticipants?: Array<string|{ _id?: string }> })?.professorParticipants) ? (((event as unknown) as { professorParticipants: Array<string | { _id?: string }> }).professorParticipants) : []
   const isProfessorParticipant = Boolean(currentUserType === 'professor' && currentUserId && professorParticipantIds.some(
     (id) => typeof id === 'string' ? id === currentUserId : Boolean(id && (id as { _id?: string })._id === currentUserId)
   ))
@@ -193,8 +232,7 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate, 
   const isAdminOrEventsOffice = currentUserType === 'admin' || currentUserType === 'events_office' || currentUserType === 'eventsoffice'
 
   // Determine if edit has been requested (some events may have this flag)
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const editRequestedFlag = !!(event as any)?.editRequested
+  const editRequestedFlag = !!(((event as unknown) as { editRequested?: boolean })?.editRequested)
 
   // Check if current user is the owner of this workshop
   const ownerIdString = typeof event.ownerId === 'string' 
@@ -211,11 +249,13 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate, 
 
       try {
         const response = await getFavorites()
-        const favoritesList = Array.isArray((response as any)?.favorites)
-          ? (response as any).favorites
-          : Array.isArray(response as any)
-          ? (response as any)
-          : []
+        const responseUnknown: unknown = response
+        let favoritesList: Array<{ _id?: string }> = []
+        if (responseUnknown && typeof responseUnknown === 'object') {
+          const r = responseUnknown as Record<string, unknown>
+          if (Array.isArray(r.favorites)) favoritesList = r.favorites as Array<{ _id?: string }>
+        }
+        if (Array.isArray(responseUnknown)) favoritesList = responseUnknown as Array<{ _id?: string }>
         if (favoritesList.some((fav: { _id: string }) => fav._id === event._id)) setIsFavorited(true)
       } catch (error) {
         console.error('Could not fetch user favorites.', error)
@@ -474,16 +514,75 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate, 
     }
   }
 
+  const renderRegistrationControls = () => {
+    if (!isUpcoming) return null
+
+    if (registrationSuccess) {
+      return (
+        <Chip
+          icon={<CheckCircleIcon />}
+          label="Registered Successfully"
+          color="success"
+          variant="filled"
+        />
+      )
+    }
+
+    if (isRegistered) {
+      return (
+        <Button
+          onClick={handleUnregister}
+          disabled={isCancelling}
+          variant="contained"
+          color="success"
+          startIcon={<CheckCircleIcon />}
+          sx={{ textTransform: 'none' }}
+          title="Click to unregister (if event is 14+ days away)"
+        >
+          {isCancelling ? <CircularProgress size={16} color="inherit" /> : 'Registered (Click to Cancel)'}
+        </Button>
+      )
+    }
+
+    if (isProfessorParticipant) {
+      return (
+        <Chip
+          icon={<PersonIcon />}
+          label="Participating"
+          color="primary"
+          variant="filled"
+        />
+      )
+    }
+
+    if (canRegisterForEvent) {
+      return (
+        <Button
+          onClick={handleRegister}
+          disabled={isRegistering}
+          variant="contained"
+          color="primary"
+          startIcon={isRegistering ? <CircularProgress size={16} color="inherit" /> : <PersonAddIcon />}
+          sx={{ textTransform: 'none' }}
+        >
+          {isRegistering ? 'Registering...' : 'Register Now'}
+        </Button>
+      )
+    }
+
+    return null
+  }
+
   // Helper to refresh comments and recompute average rating
   const refreshCommentsAndAvg = async () => {
     try {
       const data = await getEventComments(event._id)
       setComments(data || [])
-      const nums = (data || []).map((c: any) => Number(c.rating) || 0).filter((n: number) => n > 0)
+      const nums = ((data || []) as EventComment[]).map((c) => Number(c.rating) || 0).filter((n: number) => n > 0)
       const avg = nums.length > 0 ? nums.reduce((a: number,b:number)=>a+b,0)/nums.length : null
       setAvgRating(avg)
       if (currentUserId) {
-        const already = (data || []).some((c: any) => c.rating && ((c.userId && String(c.userId) === String(currentUserId)) || (c.user && (c.user._id ? String(c.user._id) === String(currentUserId) : false))))
+        const already = ((data || []) as EventComment[]).some((c) => c.rating && ((c.userId && String(c.userId) === String(currentUserId)) || (c.user && (c.user._id ? String(c.user._id) === String(currentUserId) : false))))
         setHasUserRated(Boolean(already))
       } else {
         setHasUserRated(false)
@@ -508,8 +607,15 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate, 
     } catch (err) {
       console.error('Failed to submit rating', err)
       // If backend rejects because user already rated, surface that specifically
-      const anyErr = err as any
-      const msg = anyErr && anyErr.response && anyErr.response.data && anyErr.response.data.message ? anyErr.response.data.message : (err instanceof Error ? err.message : String(err))
+      let msg = ''
+      if (err && typeof err === 'object') {
+        const maybeResponse = (err as Record<string, unknown>).response
+        if (maybeResponse && typeof maybeResponse === 'object') {
+          const maybeData = (maybeResponse as Record<string, unknown>).data
+          if (maybeData && typeof maybeData === 'object' && 'message' in maybeData) msg = String((maybeData as Record<string, unknown>).message)
+        }
+      }
+      if (!msg) msg = err instanceof Error ? err.message : String(err)
       if (typeof msg === 'string' && msg.toLowerCase().includes('already')) {
         alert('You have already submitted a rating for this event.')
         setHasUserRated(true)
@@ -739,747 +845,570 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate, 
       if (onEventUpdate) onEventUpdate();
       alert('Event archived successfully.');
     } catch (err) {
+      console.error('Failed to archive event', err);
       alert('Failed to archive event.');
     }
   };
 
+  const theme = useTheme()
+  const registrationControls = renderRegistrationControls()
+  if (view === 'list') {
+    return (
+      <Card sx={{ p: 2, mb: 2, transition: 'transform 0.12s, box-shadow 0.12s', '&:hover': { transform: 'translateY(-4px)', boxShadow: theme.shadows?.[8] ?? '0 8px 32px rgba(0,0,0,0.2)' } }}>
+        <CardContent>
+          <Grid container spacing={2} alignItems="center">
+            <Grid item sx={{ width: 80 }}>
+              <Avatar sx={{ width: 64, height: 64 }} aria-hidden>
+                {event.eventName ? event.eventName.charAt(0) : event.eventType?.charAt(0) || 'E'}
+              </Avatar>
+            </Grid>
+            <Grid item xs>
+              <Box>
+                <Typography variant="h6" sx={{ color: theme.palette.primary.main }}>{event.eventName}</Typography>
+                <Box sx={{ display: 'flex', gap: 1, mt: 1, alignItems: 'center' }}>
+                  <Chip size="small" label={event.eventType.toUpperCase()} />
+                  {isOwner && event.eventType === 'workshop' && (
+                    <Chip size="small" label="Owner" color="success" />
+                  )}
+                  {((isOwner || isEventsOffice) && editRequestedFlag && event.eventType === 'workshop') && (
+                    <Chip size="small" label="Edit Requested" color="warning" />
+                  )}
+                  {event.eventType === 'workshop' && event.status && (
+                    <Chip size="small" label={event.status.charAt(0).toUpperCase() + event.status.slice(1)} color={event.status === 'published' ? 'success' : 'primary'} />
+                  )}
+                </Box>
+              </Box>
+            </Grid>
+            <Grid item>
+              <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1 }}>
+                {isUpcoming && canRegister && (
+                  <IconButton
+                    onClick={handleToggleFavorite}
+                    disabled={isTogglingFavorite}
+                    aria-label={isFavorited ? 'Remove from Favorites' : 'Add to Favorites'}
+                  >
+                    {isFavorited ? <FavoriteIcon color="error" /> : <FavoriteBorderIcon />}
+                  </IconButton>
+                )}
+                {!isUpcoming && (
+                  <Chip size="small" label="Past Event" />
+                )}
+              </Box>
+            </Grid>
+          </Grid>
+        </CardContent>
+        <CardContent>
+          {/* Main content (dates, description, organizer, etc.). Converted to MUI components */}
+          <Box sx={{ mb: 2 }}>
+            {event.eventType && <Typography variant="body2" sx={{ mb: 0.5 }}>{formatDate(event.startTime)} - {formatDate(event.endTime)}</Typography>}
+            <Typography variant="body2" color="text.secondary">{event.location || 'Location not specified'}</Typography>
+          </Box>
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>{event.description}</Typography>
+        </CardContent>
+        <CardActions>
+          {isUpcoming && registrationControls && (
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+              {registrationControls}
+            </Box>
+          )}
+          {/* Right side actions - archive/edit/delete etc. */}
+          <Box sx={{ ml: 'auto' }}>
+            {isEventsOffice && event.eventType === 'trip' && (
+              <IconButton onClick={handleEditTrip}><MoreVertIcon /></IconButton>
+            )}
+          </Box>
+        </CardActions>
+      </Card>
+    )
+  }
+  
+  // Default grid view
   return (
-    <div className="bg-[#1a1629] bg-opacity-95 rounded-xl shadow-xl p-6 border border-[#271E37] mb-4 transform hover:scale-[1.02] transition-all duration-300 hover:shadow-2xl hover:shadow-purple-900/20">
-      <div className="flex justify-between items-start mb-4">
-        <div>
-          <h3 className="text-xl font-semibold text-[#a78bfa] hover:text-[#9061f9] transition-colors">{event.eventName}</h3>
-          <div className="flex items-center gap-2 mt-1">
-            <span className={`px-2 py-1 text-xs font-medium rounded ${
-              event.eventType === 'workshop' ? 'bg-blue-500/20 text-blue-300' :
-              event.eventType === 'trip' ? 'bg-green-500/20 text-green-300' :
-              event.eventType === 'bazaar' ? 'bg-yellow-500/20 text-yellow-300' :
-              event.eventType === 'booth' ? 'bg-pink-500/20 text-pink-300' :
-              'bg-purple-500/20 text-purple-300'
-            }`}>
-              {event.eventType.toUpperCase()}
-            </span>
-            {isOwner && event.eventType === 'workshop' && (
-              <span className="px-2 py-1 text-xs font-medium rounded bg-green-600 text-white">
-                Owner
-              </span>
-            )}
-            {((isOwner || isEventsOffice) && editRequestedFlag && event.eventType === 'workshop') && (
-              <span className="px-2 py-1 text-xs font-medium rounded bg-orange-500 text-white animate-pulse">
-                Edit Requested
-              </span>
-            )}
-            {event.eventType === 'workshop' && event.status && (
-              <span className={`px-2 py-1 text-xs font-medium rounded ${
-                event.status === 'published' ? 'bg-green-700 text-white' :
-                event.status === 'approved' ? 'bg-blue-700 text-white' :
-                event.status === 'rejected' ? 'bg-red-700 text-white' :
-                event.status === 'pending' ? 'bg-yellow-700 text-white' :
-                'bg-gray-700 text-white'
-              }`}>
-                {event.status.charAt(0).toUpperCase() + event.status.slice(1)}
-              </span>
-            )}
-          </div>
-        </div>
-        <div className="flex items-center gap-2">
+    <>
+    <Card sx={{ p: 2, mb: 2, transition: 'transform 0.12s, box-shadow 0.12s', '&:hover': { transform: 'translateY(-4px)', boxShadow: theme.shadows?.[8] ?? '0 8px 32px rgba(0,0,0,0.2)' } }}>
+      <CardHeader
+        title={<Typography variant="h6" sx={{ color: theme.palette.primary.main }}>{event.eventName}</Typography>}
+        subheader={
+          <Stack direction="row" spacing={1} alignItems="center">
+            <Chip size="small" label={event.eventType.toUpperCase()} />
+            {isOwner && event.eventType === 'workshop' && <Chip size="small" label="Owner" color="success" />}
+            {((isOwner || isEventsOffice) && editRequestedFlag && event.eventType === 'workshop') && <Chip size="small" label="Edit Requested" color="warning" />}
+            {event.eventType === 'workshop' && event.status && <Chip size="small" label={event.status.charAt(0).toUpperCase() + event.status.slice(1)} color={event.status === 'published' ? 'success' : 'primary'} />}
+          </Stack>
+        }
+        action={<Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
           {isUpcoming && canRegister && (
-            <button
+            <IconButton
               onClick={handleToggleFavorite}
               disabled={isTogglingFavorite}
-              className={`p-2 rounded-full transition-colors duration-200 ${
-                isTogglingFavorite
-                  ? 'text-gray-500 cursor-not-allowed'
-                  : isFavorited
-                  ? 'text-red-500 hover:bg-red-500/10'
-                  : 'text-gray-400 hover:text-red-500 hover:bg-red-500/10'
-              }`}
-              title={isFavorited ? 'Remove from Favorites' : 'Add to Favorites'}
+              aria-label={isFavorited ? 'Remove from Favorites' : 'Add to Favorites'}
             >
-              <svg className="w-6 h-6" fill={isFavorited ? 'currentColor' : 'none'} stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4.318 6.318a4.5 4.5 0 016.364 0L12 7.66l1.318-1.342a4.5 4.5 0 116.364 6.364L12 20.682l-7.682-7.682a4.5 4.5 0 010-6.364z" />
-              </svg>
-            </button>
+              {isFavorited ? <FavoriteIcon color="error" /> : <FavoriteBorderIcon />}
+            </IconButton>
           )}
-          {!isUpcoming && (
-            <span className="px-3 py-1 text-xs font-medium bg-gray-700/50 text-gray-300 rounded-full border border-gray-600">
-              Past Event
-            </span>
-          )}
-          {showArchiveButton && (
-            <button
-              onClick={handleArchiveEvent}
-              className="px-3 py-1 text-xs font-medium rounded bg-red-600 text-white ml-2 hover:bg-red-700 transition-colors"
-              title="Archive Event"
-            >
-              Archive
-            </button>
-          )}
-        </div>
-      </div>
-
-      <p className="text-gray-300 mb-4">{event.description}</p>
+          {!isUpcoming && <Chip size="small" label="Past Event" />}
+        </Box>}
+      />
+      <CardContent>
+        <Typography variant="body2" color="text.secondary">{event.description}</Typography>
+        <Grid container spacing={2} sx={{ mt: 2 }}>
+          <Grid item xs={12} sm={6} md={3}>
+            <Box sx={{ bgcolor: 'background.paper', p: 2, borderRadius: 1 }}>
+              <Typography variant="overline" color="text.secondary">Location</Typography>
+              <Typography variant="body2">{event.location}</Typography>
+            </Box>
+          </Grid>
+          <Grid item xs={12} sm={6} md={3}>
+            <Box sx={{ bgcolor: 'background.paper', p: 2, borderRadius: 1 }}>
+              <Typography variant="overline" color="text.secondary">Organized by</Typography>
+              <Typography variant="body2">{organizer ? getDisplayName(organizer) : 'Loading...'}</Typography>
+              {organizer && <Typography variant="caption" color="text.secondary">{organizer.email}</Typography>}
+            </Box>
+          </Grid>
+          <Grid item xs={12} sm={6} md={3}>
+            <Box sx={{ bgcolor: 'background.paper', p: 2, borderRadius: 1 }}>
+              <Typography variant="overline" color="text.secondary">Start Time</Typography>
+              <Typography variant="body2">{formatDate(event.startTime)}</Typography>
+            </Box>
+          </Grid>
+          <Grid item xs={12} sm={6} md={3}>
+            <Box sx={{ bgcolor: 'background.paper', p: 2, borderRadius: 1 }}>
+              <Typography variant="overline" color="text.secondary">End Time</Typography>
+              <Typography variant="body2">{formatDate(event.endTime)}</Typography>
+            </Box>
+          </Grid>
+        </Grid>
+      </CardContent>
 
       {/* Reviews / Ratings */}
-      <div className="mt-4 mb-4 border-t border-[#271E37] pt-4">
-        <div className="flex items-center justify-between mb-3">
-            <div className="flex items-center gap-3">
-            <div className="flex items-center gap-1 text-yellow-400">
-              {avgRating ? (
-                <>
-                  {renderStars(avgRating, 'w-4 h-4')}
-                </>
-              ) : (
-                <span className="text-gray-400">No ratings yet</span>
-              )}
-            </div>
-            <div className="text-sm text-gray-400">{comments.length} comment{comments.length !== 1 ? 's' : ''}</div>
-          </div>
-          {/* Rating is submitted via the comment form; users open "Add Comment & Rate" to rate or comment */}
+      <Box sx={{ mt: 4, mb: 4, borderTop: `1px solid ${theme.palette.divider}`, pt: 3 }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2 }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+            {avgRating ? (
+              <Rating value={Number(avgRating)} precision={0.5} readOnly />
+            ) : (
+              <Typography variant="body2" color="text.secondary">No ratings yet</Typography>
+            )}
+            <Typography variant="body2" color="text.secondary">{comments.length} comment{comments.length !== 1 ? 's' : ''}</Typography>
+          </Box>
 
           {allowedToComment && currentUserId && (
-            <div className="flex items-center gap-2">
-                <button
-                  onClick={() => {
-                    const next = !showRatingForm
-                    if (next) {
-                      // prefill the rating select with user's existing rating if present
-                      const userEntry = comments.find((c: any) => c.rating && ((c.userId && String(c.userId) === String(currentUserId)) || (c.user && (c.user._id ? String(c.user._id) === String(currentUserId) : false))))
-                      if (userEntry) setReviewRating(Number(userEntry.rating))
-                    } else {
-                      setReviewRating(undefined)
-                    }
-                    setShowRatingForm(next)
-                  }}
-                  className={`px-3 py-1 bg-[#a78bfa] text-white rounded-lg text-sm ${showRatingForm ? 'bg-opacity-90' : ''}`}
-                  title={showRatingForm ? 'Cancel' : (hasUserRated ? 'Change your rating' : 'Rate this event')}
-                >
-                  {showRatingForm ? 'Cancel' : (hasUserRated ? 'Change Rating' : 'Rate')}
-                </button>
-                {hasUserRated && (
-                  <div className="text-sm text-gray-300">(You have rated this event)</div>
-                )}
-              <button onClick={() => setShowReviewForm(s => !s)} className="px-3 py-1 bg-[#271E37] text-[#a78bfa] rounded-lg border border-[#a78bfa] text-sm">
-                {showReviewForm ? 'Cancel' : 'Comment'}
-              </button>
-            </div>
+            <Box>
+              <Button size="small" variant={showRatingForm ? 'outlined' : 'contained'} color="primary" onClick={() => { const next = !showRatingForm; if (next) { const userEntry = comments.find((c: EventComment) => c.rating && ((c.userId && String(c.userId) === String(currentUserId)) || (c.user && (c.user._id ? String(c.user._id) === String(currentUserId) : false)))); if (userEntry) setReviewRating(Number(userEntry.rating)); } else { setReviewRating(undefined) } setShowRatingForm(next) }} sx={{ mr: 1 }}>{showRatingForm ? 'Cancel' : (hasUserRated ? 'Change Rating' : 'Rate')}</Button>
+              <Button size="small" variant="outlined" color="primary" onClick={() => setShowReviewForm(s => !s)}>{showReviewForm ? 'Cancel' : 'Comment'}</Button>
+              {hasUserRated && <Typography variant="caption" color="text.secondary" sx={{ ml: 1 }}>(You have rated this event)</Typography>}
+            </Box>
           )}
-        </div>
+        </Box>
 
         {showRatingForm && allowedToComment && (
-          <div className="mb-4">
-            <div className="flex items-center gap-2 mb-2">
-              <label className="text-gray-300 text-sm">Rate</label>
-              <select value={reviewRating ?? ''} onChange={e => setReviewRating(e.target.value ? Number(e.target.value) : undefined)} className="px-2 py-1 bg-[#1a1629] border border-[#271E37] rounded text-gray-200">
-                <option value="">Select</option>
-                <option value="1">1</option>
-                <option value="2">2</option>
-                <option value="3">3</option>
-                <option value="4">4</option>
-                <option value="5">5</option>
-              </select>
-              <button type="button" disabled={submittingRating || reviewRating === undefined} onClick={handleSubmitRatingOnly} className="px-4 py-2 bg-[#a78bfa] text-white rounded disabled:opacity-60">
-                {submittingRating ? 'Submitting...' : 'Submit Rating'}
-              </button>
-            </div>
-          </div>
+          <Box sx={{ mb: 2, display: 'flex', alignItems: 'center', gap: 2 }}>
+            <Typography>Rate</Typography>
+            <TextField select value={String(reviewRating ?? '')} onChange={e => setReviewRating(e.target.value ? Number(e.target.value) : undefined)} size="small">
+              <MenuItem value="">Select</MenuItem>
+              {[1,2,3,4,5].map(n => <MenuItem key={n} value={String(n)}>{n}</MenuItem>)}
+            </TextField>
+            <Button type="button" disabled={submittingRating || reviewRating === undefined} onClick={handleSubmitRatingOnly} variant="contained">{submittingRating ? 'Submitting...' : 'Submit Rating'}</Button>
+          </Box>
         )}
 
         {showReviewForm && allowedToComment && (
-          <div className="mb-4">
-            <textarea value={reviewText} onChange={e => setReviewText(e.target.value)} placeholder="Write a short comment" className="w-full mb-3 px-3 py-2 rounded bg-[#17121f] border border-[#271E37] text-gray-200" />
-
-            <div className="flex items-center gap-2">
-              <button type="button" disabled={submittingComment || reviewText.trim() === ''} onClick={handleSubmitCommentOnly} className="px-4 py-2 bg-[#22c55e] text-white rounded disabled:opacity-60">
-                {submittingComment ? 'Submitting...' : 'Submit Comment'}
-              </button>
-            </div>
-          </div>
+          <Box sx={{ mb: 2 }}>
+            <TextField value={reviewText} onChange={e => setReviewText(e.target.value)} placeholder="Write a short comment" multiline minRows={3} fullWidth sx={{ mb: 1 }} />
+            <Box sx={{ display: 'flex', gap: 1 }}>
+              <Button type="button" disabled={submittingComment || reviewText.trim() === ''} onClick={handleSubmitCommentOnly} variant="contained">{submittingComment ? 'Submitting...' : 'Submit Comment'}</Button>
+            </Box>
+          </Box>
         )}
 
-        {/* List of comments */}
         {comments.length > 0 && (
-          <div className="space-y-3">
+          <List>
             {comments.map(c => (
-              <div key={c._id} className="bg-[#17121f] p-3 rounded border border-[#271E37]">
-                <div className="flex items-center justify-between">
-                  <div className="text-gray-200 font-medium">{c.user?.firstName || c.user?.name || c.user?.email || 'User'}</div>
-                  <div className="flex items-center gap-3">
-                    <div className="text-sm text-yellow-400">{c.rating ? renderStars(c.rating, 'w-4 h-4') : null}</div>
-                    {isAdmin && (
-                      <button onClick={async () => {
-                        if (!confirm('Remove comment text? This will preserve the numeric rating.')) return
-                        try {
-                          await deleteEventComment(event._id, c._id)
-                          const data = await getEventComments(event._id)
-                          setComments(data || [])
-                          const nums = data.map((cc: any) => Number(cc.rating) || 0).filter((n: number) => n > 0)
-                          const avg = nums.length > 0 ? nums.reduce((a: number,b:number)=>a+b,0)/nums.length : null
-                          setAvgRating(avg)
-                          if (onEventUpdate) onEventUpdate()
-                        } catch (err) {
-                          console.error('Failed to delete comment', err)
-                          alert('Failed to remove comment text. Please try again.')
-                        }
-                      }} className="text-xs text-red-400 hover:text-red-300 px-2 py-1 rounded">
-                        Delete
-                      </button>
-                    )}
-                  </div>
-                </div>
-                {c.text && <div className="text-gray-300 mt-2">{c.text}</div>}
+              <div key={c._id}>
+                <ListItem alignItems="flex-start" sx={{ bgcolor: 'background.paper', borderRadius: 1, mb: 1 }}>
+                  <ListItemAvatar>
+                    <Avatar>{c.user?.firstName?.charAt(0) ?? c.user?.name?.charAt(0) ?? 'U'}</Avatar>
+                  </ListItemAvatar>
+                  <ListItemText primary={c.user?.firstName || c.user?.name || c.user?.email || 'User'} secondary={
+                    <Box>
+                      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>{c.rating ? <Rating value={Number(c.rating)} size="small" readOnly /> : null}</Box>
+                        {isAdmin && (
+                          <ListItemSecondaryAction>
+                            <Button size="small" color="error" onClick={async () => {
+                              if (!confirm('Remove comment text? This will preserve the numeric rating.')) return
+                              try {
+                                await deleteEventComment(event._id, c._id)
+                                const data = await getEventComments(event._id)
+                                setComments(data || [])
+                                const nums = (data as EventComment[]).map((cc) => Number(cc.rating) || 0).filter((n: number) => n > 0)
+                                const avg = nums.length > 0 ? nums.reduce((a: number,b:number)=>a+b,0)/nums.length : null
+                                setAvgRating(avg)
+                                if (onEventUpdate) onEventUpdate()
+                              } catch (err) {
+                                console.error('Failed to delete comment', err)
+                                alert('Failed to remove comment text. Please try again.')
+                              }
+                            }}>Delete</Button>
+                          </ListItemSecondaryAction>
+                        )}
+                      </Box>
+                      {c.text && <Typography sx={{ mt: 1 }}>{c.text}</Typography>}
+                    </Box>
+                  }/>
+                </ListItem>
               </div>
             ))}
-          </div>
+          </List>
         )}
-      </div>
+      </Box>
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6 mt-4">
-        <div className="bg-[#271E37]/50 p-3 rounded-lg">
-          <p className="text-gray-400 text-xs uppercase tracking-wider mb-1">Location</p>
-          <p className="text-gray-200 font-medium">{event.location}</p>
-        </div>
-        <div className="bg-[#271E37]/50 p-3 rounded-lg">
-          <p className="text-gray-400 text-xs uppercase tracking-wider mb-1">Organized by</p>
-          <p className="text-gray-200 font-medium">
-            {organizer ? getDisplayName(organizer) : 'Loading...'}
-          </p>
-          {organizer && (
-            <p className="text-gray-400 text-xs mt-1">{organizer.email}</p>
-          )}
-        </div>
-        <div className="bg-[#271E37]/50 p-3 rounded-lg">
-          <p className="text-gray-400 text-xs uppercase tracking-wider mb-1">Start Time</p>
-          <p className="text-gray-200 font-medium">{formatDate(event.startTime)}</p>
-        </div>
-        <div className="bg-[#271E37]/50 p-3 rounded-lg">
-          <p className="text-gray-400 text-xs uppercase tracking-wider mb-1">End Time</p>
-          <p className="text-gray-200 font-medium">{formatDate(event.endTime)}</p>
-        </div>
-      </div>
-      
-      <p className="text-gray-300 mb-6 bg-[#1E1629]/50 p-4 rounded-lg border border-[#271E37]/50">
-        {event.description}
-      </p>
+      {/* Old Tailwind details removed - now included in MUI CardContent above */}
 
       {/* Event-specific details */}
       {event.eventType === 'workshop' && (
-        <div className="mt-4 border-t border-[#271E37] pt-4">
-          <h4 className="text-[#a78bfa] font-medium mb-4 flex items-center">
-            <svg className="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
-            </svg>
+        <Box sx={{ mt: 4, borderTop: `1px solid ${theme.palette.divider}`, pt: 4 }}>
+          <Typography variant="subtitle1" sx={{ color: theme.palette.primary.main, fontWeight: 500, mb: 2, display: 'flex', alignItems: 'center' }}>
+            <Box component="span" sx={{ mr: 1, display: 'inline-flex' }}>
+              {/* icon for workshop */}
+              <SchoolIcon fontSize="small" color="primary" />
+            </Box>
             Workshop Details
-          </h4>
-          <div className="grid grid-cols-2 gap-4 mb-4">
-            <div className="bg-[#271E37]/30 p-3 rounded-lg">
-              <p className="text-gray-400 text-xs uppercase tracking-wider mb-1">Faculty</p>
-              <p className="text-gray-200 font-medium">{event.faculty}</p>
-            </div>
-            <div className="bg-[#271E37]/30 p-3 rounded-lg">
-              <p className="text-gray-400 text-xs uppercase tracking-wider mb-1">Capacity</p>
-              <p className="text-gray-200 font-medium">{event.capacity} participants</p>
-            </div>
-          </div>
-          <div className="bg-[#271E37]/30 p-4 rounded-lg">
-            <p className="text-gray-400 text-xs uppercase tracking-wider mb-2">Full Agenda</p>
-            <p className="text-gray-200 whitespace-pre-line leading-relaxed">{event.fullAgenda}</p>
-          </div>
+          </Typography>
+          <Grid container spacing={2} sx={{ mb: 2 }}>
+            <Grid item xs={12} sm={6}>
+              <Box sx={{ bgcolor: 'background.paper', p: 2, borderRadius: 1 }}>
+                <Typography variant="overline" color="text.secondary" sx={{ mb: 1 }}>Faculty</Typography>
+                <Typography variant="body2" sx={{ fontWeight: 500 }}>{event.faculty}</Typography>
+              </Box>
+            </Grid>
+            <Grid item xs={12} sm={6}>
+              <Box sx={{ bgcolor: 'background.paper', p: 2, borderRadius: 1 }}>
+                <Typography variant="overline" color="text.secondary" sx={{ mb: 1 }}>Capacity</Typography>
+                <Typography variant="body2" sx={{ fontWeight: 500 }}>{event.capacity} participants</Typography>
+              </Box>
+            </Grid>
+          </Grid>
+          <Box sx={{ bgcolor: 'background.paper', p: 2, borderRadius: 1 }}>
+            <Typography variant="overline" color="text.secondary" sx={{ mb: 1 }}>Full Agenda</Typography>
+            <Typography variant="body2" sx={{ whiteSpace: 'pre-line', lineHeight: 1.6 }}>{event.fullAgenda}</Typography>
+          </Box>
           {professorParticipants.length > 0 && (
-            <div className="bg-[#271E37]/30 p-4 rounded-lg mt-4">
-              <p className="text-gray-400 text-xs uppercase tracking-wider mb-2">Participating Professors</p>
-              <div className="space-y-2">
+            <Box sx={{ bgcolor: 'background.paper', p: 2, borderRadius: 1, mt: 2 }}>
+              <Typography variant="overline" color="text.secondary" sx={{ mb: 1 }}>Participating Professors</Typography>
+              <Stack spacing={1}>
                 {professorParticipants.map((professor) => (
-                  <div key={professor._id} className="flex items-center gap-2 text-gray-200">
-                    <svg className="w-4 h-4 text-[#a78bfa]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-                    </svg>
-                    <span>{getDisplayName(professor)}</span>
-                  </div>
+                  <Box key={professor._id} sx={{ display: 'flex', alignItems: 'center', gap: 1, color: 'text.primary' }}>
+                    <PersonIcon fontSize="small" color="primary" />
+                    <Typography variant="body2">{getDisplayName(professor)}</Typography>
+                  </Box>
                 ))}
-              </div>
-            </div>
+              </Stack>
+            </Box>
           )}
           
           {/* Participants List - Only for Professor who owns the workshop */}
           {isOwner && currentUserType === 'professor' && 'participants' in event && (
-            <div className="bg-[#271E37]/30 p-4 rounded-lg mt-4">
-              <div className="flex items-center justify-between mb-3">
-                <div>
-                  <p className="text-gray-400 text-xs uppercase tracking-wider mb-1">Workshop Participants</p>
-                  <p className="text-gray-200 text-sm">
-                    {event.participants?.length || 0} / {event.capacity} spots filled
-                    {event.capacity - (event.participants?.length || 0) > 0 && (
-                      <span className="text-green-400 ml-2">
-                        ({event.capacity - (event.participants?.length || 0)} spots remaining)
-                      </span>
-                    )}
-                  </p>
-                </div>
-                <button
-                  onClick={handleToggleParticipantsList}
-                  className="text-[#a78bfa] hover:text-[#8b5cf6] transition-colors text-sm font-medium flex items-center gap-1"
-                >
+            <Box sx={{ mt: 4, p: 2, borderRadius: 1, bgcolor: 'background.paper' }}>
+              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
+                <Box>
+                  <Typography variant="overline" color="text.secondary">Workshop Participants</Typography>
+                  <Typography variant="body2">{event.participants?.length || 0} / {event.capacity} spots filled {event.capacity - (event.participants?.length || 0) > 0 && (<Typography component="span" sx={{ color: 'success.main', ml: 1 }}>({event.capacity - (event.participants?.length || 0)} spots remaining)</Typography>)}</Typography>
+                </Box>
+                <Button size="small" onClick={handleToggleParticipantsList} endIcon={<ExpandMoreIcon sx={{ transform: showParticipantsList ? 'rotate(180deg)' : 'rotate(0deg)' }} />}>
                   {showParticipantsList ? 'Hide' : 'View'} List
-                  <svg 
-                    className={`w-4 h-4 transition-transform ${showParticipantsList ? 'rotate-180' : ''}`}
-                    fill="none" 
-                    stroke="currentColor" 
-                    viewBox="0 0 24 24"
-                  >
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                  </svg>
-                </button>
-              </div>
-              
+                </Button>
+              </Box>
+
               {showParticipantsList && (
-                <div className="mt-3 border-t border-[#271E37] pt-3">
+                <Box sx={{ mt: 1, pt: 1, borderTop: `1px solid ${theme.palette.divider}` }}>
                   {loadingParticipants ? (
-                    <div className="text-center text-gray-400 py-4">
-                      <div className="inline-block animate-spin rounded-full h-6 w-6 border-b-2 border-[#a78bfa]"></div>
-                      <p className="mt-2 text-sm">Loading participants...</p>
-                    </div>
+                    <Box sx={{ textAlign: 'center', py: 2 }}>
+                      <CircularProgress size={20} />
+                      <Typography variant="body2" color="text.secondary">Loading participants...</Typography>
+                    </Box>
                   ) : workshopParticipants.length > 0 ? (
-                    <div className="space-y-2 max-h-60 overflow-y-auto">
-                      {workshopParticipants.map((participant, index) => (
-                        <div key={participant._id} className="flex items-center gap-3 text-gray-200 bg-[#1a1425] p-2 rounded">
-                          <span className="text-gray-400 text-xs w-6">{index + 1}.</span>
-                          <svg className="w-4 h-4 text-[#a78bfa] flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-                          </svg>
-                          <div className="flex-1">
-                            <p className="font-medium">{getDisplayName(participant)}</p>
-                            <p className="text-xs text-gray-400">{participant.email}</p>
-                            {participant.role && (
-                              <span className="text-xs text-[#a78bfa] capitalize">{participant.role}</span>
-                            )}
-                          </div>
-                        </div>
+                    <List sx={{ maxHeight: 240, overflow: 'auto' }}>
+                      {workshopParticipants.map((participant) => (
+                        <ListItem key={participant._id} sx={{ bgcolor: 'background.default', mb: 1, borderRadius: 1 }}>
+                          <ListItemAvatar>
+                            <Avatar>{getDisplayName(participant).charAt(0) || 'U'}</Avatar>
+                          </ListItemAvatar>
+                          <ListItemText primary={getDisplayName(participant)} secondary={participant.email} />
+                          {participant.role && <Typography variant="caption" sx={{ color: 'primary.main', textTransform: 'capitalize' }}>{participant.role}</Typography>}
+                        </ListItem>
                       ))}
-                    </div>
+                    </List>
                   ) : (
-                    <p className="text-gray-400 text-sm text-center py-4">No participants registered yet</p>
+                    <Typography variant="body2" color="text.secondary" align="center">No participants registered yet</Typography>
                   )}
-                </div>
+                </Box>
               )}
-            </div>
-          )}
-        </div>
+                </Box>
+              )}
+            </Box>
       )}
 
       {event.eventType === 'trip' && (
-        <div className="mt-4 border-t border-[#271E37] pt-4">
-          <h4 className="text-[#a78bfa] font-medium mb-2">Trip Details</h4>
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <p className="text-gray-400 text-sm">Price</p>
-              <p className="text-gray-200">${event.price}</p>
-            </div>
-            <div>
-              <p className="text-gray-400 text-sm">Capacity</p>
-              <p className="text-gray-200">{event.capacity} participants</p>
-            </div>
-          </div>
-        </div>
+        <Box sx={{ mt: 4, borderTop: `1px solid ${theme.palette.divider}`, pt: 4 }}>
+          <Typography variant="subtitle1" sx={{ color: theme.palette.primary.main, fontWeight: 500, mb: 2 }}>Trip Details</Typography>
+          <Grid container spacing={2}>
+            <Grid item xs={12} sm={6}>
+              <Box>
+                <Typography variant="body2" color="text.secondary">Price</Typography>
+                <Typography variant="body2">${event.price}</Typography>
+              </Box>
+            </Grid>
+            <Grid item xs={12} sm={6}>
+              <Box>
+                <Typography variant="body2" color="text.secondary">Capacity</Typography>
+                <Typography variant="body2">{event.capacity} participants</Typography>
+              </Box>
+            </Grid>
+          </Grid>
+        </Box>
       )}
 
       {(event.eventType === 'bazaar' || event.eventType === 'booth') && (
-        <div className="mt-4 border-t border-[#271E37] pt-4">
-          <h4 className="text-[#a78bfa] font-medium mb-4 flex items-center">
-            <svg className="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
-            </svg>
+        <Box sx={{ mt: 4, borderTop: `1px solid ${theme.palette.divider}`, pt: 4 }}>
+          <Typography variant="subtitle1" sx={{ color: theme.palette.primary.main, fontWeight: 500, mb: 2, display: 'flex', alignItems: 'center' }}>
+            <Box component="span" sx={{ mr: 1 }}>
+              <StorefrontIcon fontSize="small" color="primary" />
+            </Box>
             Vendor Information
-          </h4>
-          {event.eventType === 'bazaar' && (
-            <div className="space-y-4">
-              <p className="text-gray-400 text-sm uppercase tracking-wider mb-2">Participating Companies</p>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          </Typography>
+            {event.eventType === 'bazaar' && (
+              <Stack spacing={2}>
+              <Typography variant="subtitle2" color="text.secondary" sx={{ textTransform: 'uppercase', fontSize: 12 }}>Participating Companies</Typography>
+              <Grid container spacing={2}>
                 {event.companies.map((company, index) => (
-                  <div key={index} className="bg-[#271E37]/30 p-4 rounded-lg border border-[#271E37]/50 hover:border-[#a78bfa]/30 transition-colors">
-                    <div className="flex items-center justify-between mb-2">
-                      <span className="text-gray-200 font-medium">Vendor #{index + 1}</span>
-                      <span className={`px-2 py-1 text-xs rounded ${
-                        company.boothSize === '2x2' ? 'bg-blue-500/20 text-blue-300' : 'bg-purple-500/20 text-purple-300'
-                      }`}>
-                        {company.boothSize} booth
-                      </span>
-                    </div>
-                    <p className="text-gray-400 text-sm">ID: {company.vendorParticipants}</p>
-                  </div>
+                  <Grid item xs={12} md={6} key={index}>
+                    <Box sx={{ bgcolor: 'background.paper', p: 2, borderRadius: 1, border: `1px solid ${theme.palette.divider}` }}>
+                      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
+                        <Typography variant="body2">Vendor #{index + 1}</Typography>
+                        <Chip label={`${company.boothSize} booth`} size="small" />
+                      </Box>
+                      <Typography variant="caption" color="text.secondary">ID: {company.vendorParticipants}</Typography>
+                    </Box>
+                  </Grid>
                 ))}
-              </div>
-            </div>
+              </Grid>
+            </Stack>
           )}
           {event.eventType === 'booth' && (
-            <div className="space-y-4">
-              <div className="bg-[#271E37]/30 p-4 rounded-lg inline-block">
-                <p className="text-gray-400 text-xs uppercase tracking-wider mb-1">Booth Size</p>
-                <p className="text-gray-200 font-medium">{event.size}</p>
-              </div>
-              <div>
-                <p className="text-gray-400 text-sm uppercase tracking-wider mb-3">Participating Vendors</p>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <Stack spacing={2}>
+              <Box sx={{ display: 'inline-block', p: 2, borderRadius: 1, bgcolor: 'background.paper' }}>
+                <Typography variant="caption" color="text.secondary">Booth Size</Typography>
+                <Typography variant="body2">{event.size}</Typography>
+              </Box>
+              <Box>
+                <Typography variant="subtitle2" color="text.secondary" sx={{ textTransform: 'uppercase', fontSize: 12, mb: 1 }}>Participating Vendors</Typography>
+                <Grid container spacing={2}>
                   {event.vendorParticipants.map((vendor, index) => (
-                    <div key={index} className="bg-[#271E37]/30 p-4 rounded-lg border border-[#271E37]/50 hover:border-[#a78bfa]/30 transition-colors">
-                      <p className="text-gray-200 font-medium">Vendor #{index + 1}</p>
-                      <p className="text-gray-400 text-sm">ID: {vendor}</p>
-                    </div>
+                    <Grid item xs={12} md={6} key={index}>
+                      <Box sx={{ p: 2, borderRadius: 1, border: `1px solid ${theme.palette.divider}`, bgcolor: 'background.paper' }}>
+                        <Typography variant="body2">Vendor #{index + 1}</Typography>
+                        <Typography variant="caption" color="text.secondary">ID: {vendor}</Typography>
+                      </Box>
+                    </Grid>
                   ))}
-                </div>
-              </div>
-            </div>
+                </Grid>
+              </Box>
+            </Stack>
           )}
-        </div>
+        </Box>
       )}
 
       {event.eventType === 'conference' && (
-        <div className="mt-4 border-t border-[#271E37] pt-4">
-          <h4 className="text-[#a78bfa] font-medium mb-4 flex items-center">
-            <svg className="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
-            </svg>
+        <Box sx={{ mt: 4, borderTop: `1px solid ${theme.palette.divider}`, pt: 4 }}>
+          <Typography variant="subtitle1" sx={{ color: theme.palette.primary.main, fontWeight: 500, mb: 2, display: 'flex', alignItems: 'center' }}>
+            <Box component="span" sx={{ mr: 1 }}>
+              <SchoolIcon fontSize="small" color="primary" />
+            </Box>
             Conference Details
-          </h4>
-          <div className="grid grid-cols-1 gap-4 mb-4">
-            <div className="bg-[#271E37]/30 p-3 rounded-lg">
-              <p className="text-gray-400 text-xs uppercase tracking-wider mb-1">Capacity</p>
-              <p className="text-gray-200 font-medium">{event.participants?.length || 0} / {event.capacity} participants</p>
-            </div>
-            <div className="bg-[#271E37]/30 p-4 rounded-lg">
-              <p className="text-gray-400 text-xs uppercase tracking-wider mb-2">Website</p>
-              <a 
-                href={event.websiteLink}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-[#a78bfa] hover:text-[#9061f9] break-all"
-              >
-                {event.websiteLink}
-              </a>
-            </div>
-            <div className="bg-[#271E37]/30 p-4 rounded-lg">
-              <p className="text-gray-400 text-xs uppercase tracking-wider mb-2">Full Agenda</p>
-              <p className="text-gray-200 whitespace-pre-line leading-relaxed">{event.fullAgenda}</p>
-            </div>
-          </div>
+          </Typography>
+          <Grid container spacing={2} sx={{ mb: 2 }}>
+            <Grid item xs={12}>
+              <Box sx={{ p: 2, borderRadius: 1, bgcolor: 'background.paper' }}>
+                <Typography variant="overline" color="text.secondary" sx={{ mb: 1 }}>Capacity</Typography>
+                <Typography variant="body2" sx={{ fontWeight: 500 }}>{event.participants?.length || 0} / {event.capacity} participants</Typography>
+              </Box>
+            </Grid>
+            <Grid item xs={12}>
+              <Box sx={{ p: 2, borderRadius: 1, bgcolor: 'background.paper' }}>
+                <Typography variant="overline" color="text.secondary" sx={{ mb: 1 }}>Website</Typography>
+                <Typography component="a" href={event.websiteLink} target="_blank" rel="noopener noreferrer" sx={{ color: 'primary.main', wordBreak: 'break-all', textDecoration: 'none' }}>{event.websiteLink}</Typography>
+              </Box>
+            </Grid>
+            <Grid item xs={12}>
+              <Box sx={{ p: 2, borderRadius: 1, bgcolor: 'background.paper' }}>
+                <Typography variant="overline" color="text.secondary" sx={{ mb: 1 }}>Full Agenda</Typography>
+                <Typography variant="body2" sx={{ whiteSpace: 'pre-line', lineHeight: 1.6, color: 'text.primary' }}>{event.fullAgenda}</Typography>
+              </Box>
+            </Grid>
+          </Grid>
           {professorParticipants.length > 0 && (
-            <div className="bg-[#271E37]/30 p-4 rounded-lg mt-4">
-              <p className="text-gray-400 text-xs uppercase tracking-wider mb-2">Participating Professors</p>
-              <div className="space-y-2">
+            <Box sx={{ bgcolor: 'background.paper', p: 2, borderRadius: 1, mt: 2 }}>
+              <Typography variant="overline" color="text.secondary" sx={{ mb: 1 }}>Participating Professors</Typography>
+              <Stack spacing={1}>
                 {professorParticipants.map((professor) => (
-                  <div key={professor._id} className="flex items-center gap-2 text-gray-200">
-                    <svg className="w-4 h-4 text-[#a78bfa]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-                    </svg>
-                    <span>{getDisplayName(professor)}</span>
-                  </div>
+                  <Box key={professor._id} sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                    <PersonIcon fontSize="small" color="primary" />
+                    <Typography variant="body2">{getDisplayName(professor)}</Typography>
+                  </Box>
                 ))}
-              </div>
-            </div>
+              </Stack>
+            </Box>
           )}
-        </div>
+        </Box>
       )}
 
-      <div className="mt-4 border-t border-[#271E37] pt-4">
-        <div className="flex items-center justify-between">
-          <div className="text-sm text-gray-400">
-            Registration deadline: {formatDate(event.registrationDeadline)}
-          </div>
-          
-          {isUpcoming && (
-            <div className="flex items-center gap-3">
-              {registrationSuccess ? (
-                <div className="flex items-center gap-2 px-4 py-2 bg-green-500/20 text-green-300 rounded-lg">
-                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                  </svg>
-                  Registered Successfully
-                </div>
-                      ) : isRegistered ? (
-                        <button
-                          onClick={handleUnregister}
-                          disabled={isCancelling}
-                          className="px-4 py-2 bg-green-600 hover:bg-red-600 text-white rounded-lg flex items-center gap-2 transition-colors duration-200 cursor-pointer"
-                          title="Click to unregister (if event is 14+ days away)"
-                        >
-                          <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                          </svg>
-                          {isCancelling ? 'Cancelling...' : 'Registered (Click to Cancel)'}
-                        </button>
-              ) : isProfessorParticipant ? (
-                <div className="px-4 py-2 bg-blue-600 text-white rounded-lg flex items-center gap-2">
-                  <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                  </svg>
-                  Participating
-                </div>
-              ) : canRegisterForEvent ? (
-                <button
-                  onClick={handleRegister}
-                  disabled={isRegistering}
-                  className={`px-6 py-2 rounded-lg font-medium transition-all duration-200 flex items-center gap-2
-                    ${isRegistering 
-                      ? 'bg-purple-500/20 text-purple-300 cursor-not-allowed'
-                      : 'bg-purple-600 hover:bg-purple-700 text-white'
-                    }`}
-                >
-                  {isRegistering ? (
-                    <>
-                      <div className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin"></div>
-                      Registering...
-                    </>
-                  ) : (
-                    <>
-                      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" />
-                      </svg>
-                      Register Now
-                    </>
-                  )}
-                </button>
-              ) : (
-                <div></div>
-              )}
-              
-              {/* Edit button for Trips - only for events_office */}
-              {isEventsOffice && event.eventType === 'trip' && (
-                <button
-                  onClick={handleEditTrip}
-                  className="text-blue-400 hover:text-blue-300 hover:bg-blue-900 hover:bg-opacity-30 transition-colors p-1 rounded-lg border border-blue-800 border-opacity-30"
-                  title="Edit Trip"
-                >
-                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                  </svg>
-                </button>
-              )}
-              
-              {/* Archive button for Events Office, past events, not archived */}
-              {showArchiveButton && (
-                <button
-                  onClick={handleArchiveEvent}
-                  className="text-red-400 hover:text-red-300 hover:bg-red-900 hover:bg-opacity-30 transition-colors p-1 rounded-lg border border-red-800 border-opacity-30"
-                  title="Archive Event"
-                >
-                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 12H4" />
-                  </svg>
-                  Archive
-                </button>
-              )}
-              
-              
-              {/* Edit button for Bazaars - only for events_office */}
-              {isEventsOffice && event.eventType === 'bazaar' && (
-                <button
-                  onClick={handleEditBazaar}
-                  className="text-blue-400 hover:text-blue-300 hover:bg-blue-900 hover:bg-opacity-30 transition-colors p-1 rounded-lg border border-blue-800 border-opacity-30"
-                  title="Edit Bazaar"
-                >
-                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                  </svg>
-                </button>
-              )}
-                {isEventsOffice && event.eventType === 'bazaar' && (
-                  <button
-                    onClick={async () => {
-                      setQrModalOpen(true)
-                      setQrLoading(true)
-                      setQrError(null)
-                      setQrDataUrl(null)
-                      try {
-                        const res = await getBazaarQRCode(event._id)
-                        setQrDataUrl(res.qrDataUrl)
-                      } catch (err) {
-                        console.error('Failed to load QR', err)
-                        setQrError('Failed to generate QR code')
-                      } finally {
-                        setQrLoading(false)
-                      }
-                    }}
-                    className="text-green-400 hover:text-green-300 hover:bg-green-900 hover:bg-opacity-30 transition-colors p-1 rounded-lg border border-green-800 border-opacity-30"
-                    title="Generate QR Code"
-                  >
-                    <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z" />
-                    </svg>
-                  </button>
+      <Box sx={{ mt: 4, borderTop: `1px solid ${theme.palette.divider}`, pt: 4 }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 2 }}>
+          <Typography variant="body2" color="text.secondary">Registration deadline: {formatDate(event.registrationDeadline)}</Typography>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+            {isUpcoming ? (
+              registrationControls ?? null
+            ) : (
+              <Chip size="small" label="Event Completed" color="default" />
+            )}
+
+            {/* Edit button for Trips - only for events_office */}
+            {isUpcoming && isEventsOffice && event.eventType === 'trip' && (
+              <IconButton onClick={handleEditTrip} title="Edit Trip">
+                <EditIcon />
+              </IconButton>
+            )}
+
+            {/* Archive button for Events Office, past events, not archived */}
+            {showArchiveButton && (
+              <Button onClick={handleArchiveEvent} startIcon={<ArchiveIcon />} color="error">Archive</Button>
+            )}
+
+            {/* Edit button for Bazaars - only for events_office */}
+            {isUpcoming && isEventsOffice && event.eventType === 'bazaar' && (
+              <IconButton onClick={handleEditBazaar} title="Edit Bazaar">
+                <EditIcon />
+              </IconButton>
+            )}
+            {isUpcoming && isEventsOffice && event.eventType === 'bazaar' && (
+              <Button onClick={async () => { 
+                setQrModalOpen(true)
+                setQrLoading(true)
+                setQrError(null)
+                setQrDataUrl(null)
+                try {
+                  const res = await getBazaarQRCode(event._id)
+                  setQrDataUrl(res.qrDataUrl)
+                } catch (err) {
+                  console.error('Failed to load QR', err)
+                  setQrError('Failed to generate QR code')
+                } finally {
+                  setQrLoading(false)
+                }
+              }} variant="outlined" size="small">QR Code</Button>
+            )}
+
+            {/* Edit button for Workshops - only for professors who own them */}
+            {isUpcoming && isOwner && event.eventType === 'workshop' && currentUserType === 'professor' && (
+              <IconButton onClick={handleEditWorkshop} title="Edit Workshop" size="small">
+                <EditIcon />
+              </IconButton>
+            )}
+
+            {/* Events Office small action buttons for workshops */}
+            {isUpcoming && isEventsOffice && event.eventType === 'workshop' && (
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                {(event.status === 'pending' || !event.status || event.status === 'rejected') && (
+                  <IconButton onClick={handleApproveWorkshop} color="success" size="small" title="Approve Workshop">
+                    <CheckCircleIcon />
+                  </IconButton>
                 )}
-              
-              {/* Edit button for Workshops - only for professors who own them */}
-              {isOwner && event.eventType === 'workshop' && currentUserType === 'professor' && (
-                <button
-                  onClick={handleEditWorkshop}
-                  className="text-blue-400 hover:text-blue-300 hover:bg-blue-900 hover:bg-opacity-30 transition-colors p-1 rounded-lg border border-blue-800 border-opacity-30"
-                  title="Edit Workshop"
-                >
-                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                  </svg>
-                </button>
-              )}
-              
-              {/* Events Office small action buttons for workshops */}
-              {isEventsOffice && event.eventType === 'workshop' && (
-                <div className="flex items-center gap-2">
-                  {(event.status === 'pending' || !event.status || event.status === 'rejected') && (
-                    <button
-                      onClick={handleApproveWorkshop}
-                      className="text-green-400 hover:text-green-300 transition-colors p-1"
-                      title="Approve Workshop"
-                    >
-                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                      </svg>
-                    </button>
-                  )}
 
-                  {event.status === 'approved' && (
-                    <button
-                      onClick={handlePublishWorkshop}
-                      className="text-[#a78bfa] hover:text-white transition-colors px-3 py-1 bg-[#271E37] rounded-lg border border-[#a78bfa] text-xs"
-                      title="Publish Workshop"
-                    >
-                      Publish
-                    </button>
-                  )}
+                {event.status === 'approved' && (
+                  <Button onClick={handlePublishWorkshop} variant="outlined" color="secondary" size="small">Publish</Button>
+                )}
 
-                  {(event.status === 'pending' || !event.status || event.status === 'approved') && (
-                    <button
-                      onClick={handleRejectWorkshop}
-                      className="text-red-400 hover:text-red-300 transition-colors p-1"
-                      title="Reject Workshop"
-                    >
-                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                      </svg>
-                    </button>
-                  )}
-                </div>
-              )}
-              {/* Delete button - only for admin or events_office */}
-              {canDelete && (
-                <button
-                  onClick={handleDeleteEvent}
-                  className="text-orange-400 hover:text-orange-300 hover:bg-orange-900 hover:bg-opacity-30 transition-colors p-1 rounded-lg border border-orange-800 border-opacity-30"
-                  title={`Delete ${event.eventType.charAt(0).toUpperCase() + event.eventType.slice(1)}`}
-                >
-                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                  </svg>
-                </button>
-              )}
-            </div>
-          )}
-        </div>
+                {(event.status === 'pending' || !event.status || event.status === 'approved') && (
+                  <IconButton onClick={handleRejectWorkshop} color="error" size="small" title="Reject Workshop">
+                    <CloseIcon />
+                  </IconButton>
+                )}
+              </Box>
+            )}
+
+            {/* Delete button - only for admin or events_office */}
+            {isUpcoming && canDelete && (
+              <IconButton onClick={handleDeleteEvent} title={`Delete ${event.eventType.charAt(0).toUpperCase() + event.eventType.slice(1)}`} color="error" size="small">
+                <DeleteIcon />
+              </IconButton>
+            )}
+          </Box>
+        </Box>
         
         {registrationError && (
-          <div className="mt-3 text-red-400 text-sm bg-red-500/10 border border-red-500/20 rounded-lg p-3 flex items-center gap-2 animate-fade-in-out">
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-            </svg>
-            {registrationError}
-          </div>
+          <Box sx={{ mt: 3 }}>
+            <Alert severity="error">{registrationError}</Alert>
+          </Box>
         )}
-      </div>
+      </Box>
       
       {/* Events Office bottom actions: Make Pending, Unpublish, Request Edit */}
       {isEventsOffice && event.eventType === 'workshop' && (event.status === 'rejected' || event.status === 'approved') && (
-        <div className="mt-3 flex justify-end">
-          <button 
-            onClick={handleMakePendingWorkshop}
-            className="text-yellow-400 hover:text-yellow-300 transition-colors px-2 py-1 bg-[#271E37] rounded border border-yellow-400 text-xs" 
-            title="Make Pending"
-          >
-            Make Pending
-          </button>
-        </div>
+        <Box sx={{ mt: 3, display: 'flex', justifyContent: 'flex-end' }}>
+          <Button onClick={handleMakePendingWorkshop} variant="outlined" color="warning" size="small">Make Pending</Button>
+        </Box>
       )}
 
       {isEventsOffice && event.eventType === 'workshop' && event.status === 'published' && (
-        <div className="mt-3 flex justify-end">
-          <button 
-            onClick={handleUnpublishWorkshop}
-            className="text-blue-400 hover:text-blue-300 transition-colors px-2 py-1 bg-[#271E37] rounded border border-blue-400 text-xs" 
-            title="Unpublish Workshop"
-          >
-            Unpublish
-          </button>
-        </div>
+        <Box sx={{ mt: 3, display: 'flex', justifyContent: 'flex-end' }}>
+          <Button onClick={handleUnpublishWorkshop} variant="outlined" color="info" size="small">Unpublish</Button>
+        </Box>
       )}
   {isEventsOffice && event.eventType === 'workshop' && !editRequestedFlag && (
-        <div className="mt-3 flex justify-end">
-          <button 
-            onClick={handleRequestWorkshopEdit}
-            className="text-purple-400 hover:text-purple-300 transition-colors px-2 py-1 bg-[#271E37] rounded border border-purple-400 text-xs" 
-            title="Request Edit from Creator"
-          >
-            Request Edit
-          </button>
-        </div>
+        <Box sx={{ mt: 3, display: 'flex', justifyContent: 'flex-end' }}>
+          <Button onClick={handleRequestWorkshopEdit} variant="outlined" color="secondary" size="small">Request Edit</Button>
+        </Box>
       )}
       
-      {qrModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center">
-          <div className="absolute inset-0 bg-black opacity-50" onClick={() => setQrModalOpen(false)}></div>
-          <div className="relative bg-[#1a1629] rounded-xl p-6 max-w-md w-full border border-[#271E37]">
-            <div className="flex justify-between items-center mb-4">
-              <h3 className="text-lg font-semibold text-[#a78bfa]">Bazaar QR Code</h3>
-              <button onClick={() => setQrModalOpen(false)} className="text-gray-300">Close</button>
-            </div>
-            <div className="min-h-[200px] flex items-center justify-center">
-              {qrLoading && <p className="text-gray-300">Generating QR code...</p>}
-              {qrError && <p className="text-red-400">{qrError}</p>}
-              {qrDataUrl && (
-                <div className="text-center">
-                  <img src={qrDataUrl} alt="Bazaar QR" className="mx-auto mb-3" />
-                  <a href={qrDataUrl} download={`bazaar-${event._id}-qr.png`} className="inline-block bg-[#7c3aed] text-white px-4 py-2 rounded">Download PNG</a>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
+      <Dialog open={qrModalOpen} onClose={() => setQrModalOpen(false)} maxWidth="sm" fullWidth>
+        <DialogTitle>Bazaar QR Code</DialogTitle>
+        <DialogContent sx={{ minHeight: 200, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          {qrLoading ? (
+            <CircularProgress />
+          ) : qrError ? (
+            <Alert severity="error">{qrError}</Alert>
+          ) : qrDataUrl ? (
+            <Box sx={{ textAlign: 'center' }}>
+              <img src={qrDataUrl} alt="Bazaar QR" style={{ maxWidth: '100%', maxHeight: 320 }} />
+              <Box sx={{ mt: 1 }}>
+                <Button href={qrDataUrl} download={`bazaar-${event._id}-qr.png`} variant="contained">Download PNG</Button>
+              </Box>
+            </Box>
+          ) : (
+            <Typography variant="body2" color="text.secondary">No QR available</Typography>
+          )}
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setQrModalOpen(false)}>Close</Button>
+        </DialogActions>
+      </Dialog>
       {isEventsOffice && event.eventType === 'workshop' && editRequestedFlag && (
-        <div className="mt-3 flex justify-end">
-          <button 
-            onClick={handleUnrequestWorkshopEdit}
-            className="text-orange-400 hover:text-orange-300 transition-colors px-2 py-1 bg-[#271E37] rounded border border-orange-400 text-xs" 
-            title="Cancel Edit Request"
-          >
-            Cancel Edit Request
-          </button>
-        </div>
+        <Box sx={{ mt: 3, display: 'flex', justifyContent: 'flex-end' }}>
+          <Button onClick={handleUnrequestWorkshopEdit} variant="outlined" color="warning" size="small">Cancel Edit Request</Button>
+        </Box>
       )}
 
       {/* Send Certificates Button - Only for Events Office on finished workshops that haven't had certificates sent */}
-      {isEventsOffice && 
-       event.eventType === 'workshop' && 
-       new Date(event.endTime) < new Date() && 
-       !('certificatesSent' in event && event.certificatesSent) &&
-       'participants' in event && Array.isArray(event.participants) && event.participants.length > 0 && (
-        <div className="mt-3">
+      {isEventsOffice && event.eventType === 'workshop' && new Date(event.endTime) < new Date() && !('certificatesSent' in event && event.certificatesSent) && 'participants' in event && Array.isArray(event.participants) && event.participants.length > 0 && (
+        <Box sx={{ mt: 3 }}>
           {certificateMessage && (
-            <div className={`mb-2 p-2 rounded text-sm ${
-              certificateMessage.includes('✅') ? 'bg-green-900/30 text-green-300' :
-              certificateMessage.includes('⚠️') ? 'bg-yellow-900/30 text-yellow-300' :
-              'bg-red-900/30 text-red-300'
-            }`}>
-              {certificateMessage}
-            </div>
+            <Alert severity={certificateMessage.includes('✅') ? 'success' : certificateMessage.includes('⚠️') ? 'warning' : 'error'} sx={{ mb: 1 }}>{certificateMessage}</Alert>
           )}
-          <div className="flex justify-end">
-            <button 
-              onClick={handleSendCertificates}
-              disabled={isSendingCertificates}
-              className="text-green-400 hover:text-green-300 transition-colors px-3 py-1 bg-[#271E37] rounded border border-green-400 text-xs disabled:opacity-50 disabled:cursor-not-allowed" 
-              title="Send certificates to all participants"
-            >
-              {isSendingCertificates ? 'Sending...' : '📜 Send Certificates'}
-            </button>
-          </div>
-        </div>
+          <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}>
+            <Button onClick={handleSendCertificates} disabled={isSendingCertificates} variant="contained" color="success" size="small">{isSendingCertificates ? 'Sending...' : 'Send Certificates'}</Button>
+          </Box>
+        </Box>
       )}
       
       {/* Trip Edit Modal */}
@@ -1506,6 +1435,7 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate, 
         />
       )}
 
+      </Card>
       {/* Payment Modal for Workshops and Trips with price > 0 */}
       {showPaymentModal && paymentRegistrationData && (event.eventType === 'trip' || event.eventType === 'workshop') && 'price' in event && (
         <PaymentModal
@@ -1521,7 +1451,7 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate, 
           onPaymentSuccess={handlePaymentSuccess}
         />
       )}
-    </div>
+    </>
   )
 }
 
@@ -1533,8 +1463,7 @@ interface EditWorkshopModalProps {
 }
 
 function EditWorkshopModal({ isOpen, workshop, onClose }: EditWorkshopModalProps) {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const workshopData = workshop as any
+  const workshopData = workshop as Event
   
   const [formData, setFormData] = useState({
     eventName: workshop.eventName || '',
@@ -1653,263 +1582,123 @@ function EditWorkshopModal({ isOpen, workshop, onClose }: EditWorkshopModalProps
   if (!isOpen) return null
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 p-4">
-      <div className="bg-[#1a1629] rounded-xl shadow-xl border border-[#a78bfa] w-full max-w-3xl max-h-[90vh] overflow-y-auto">
-        <div className="sticky top-0 bg-[#1a1629] border-b border-[#271E37] p-6 flex justify-between items-center">
-          <h3 className="text-2xl font-bold text-[#a78bfa]">Edit Workshop</h3>
-          <button
-            onClick={onClose}
-            className="text-gray-400 hover:text-white text-2xl"
-          >
-            &times;
-          </button>
-        </div>
+    <Box sx={{ position: 'fixed', inset: 0, bgcolor: 'rgba(0,0,0,0.6)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1300, p: 2 }}>
+      <Box sx={{ bgcolor: 'background.paper', borderRadius: 2, boxShadow: 4, border: `1px solid ${theme.palette.divider}`, width: '100%', maxWidth: 1152, maxHeight: '90vh', overflow: 'auto' }}>
+        <Box sx={{ position: 'sticky', top: 0, p: 2, display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: `1px solid ${theme.palette.divider}`, bgcolor: 'background.paper' }}>
+          <Typography variant="h6" sx={{ color: theme.palette.primary.main }}>Edit Workshop</Typography>
+          <IconButton onClick={onClose} size="small"><CloseIcon /></IconButton>
+        </Box>
 
-        <form onSubmit={handleSubmit} className="p-6">
+        <Box component="form" onSubmit={handleSubmit} sx={{ p: 3 }}>
           {error && (
-            <div className="mb-4 p-3 bg-red-900/20 border border-red-500 rounded text-red-200">
-              {error}
-            </div>
+            <Box sx={{ mb: 2 }}>
+              <Alert severity="error">{error}</Alert>
+            </Box>
           )}
 
-          <div className="space-y-4">
+          <Stack spacing={2}>
             <div>
-              <label className="block text-gray-300 mb-2">Workshop Name *</label>
-              <input
-                type="text"
-                name="eventName"
-                value={formData.eventName}
-                onChange={handleChange}
-                required
-                className="w-full px-4 py-2 rounded-lg bg-[#271E37] border border-[#3b2a5e] text-white focus:outline-none focus:ring-2 focus:ring-[#a78bfa]"
-              />
+              <TextField label="Workshop Name *" name="eventName" value={formData.eventName} onChange={handleChange} required fullWidth size="small" variant="outlined" />
             </div>
 
             <div>
-              <label className="block text-gray-300 mb-2">Location *</label>
-              <select
-                name="location"
-                value={formData.location}
-                onChange={handleChange}
-                required
-                className="w-full px-4 py-2 rounded-lg bg-[#271E37] border border-[#3b2a5e] text-white focus:outline-none focus:ring-2 focus:ring-[#a78bfa]"
-              >
-                <option value="">Select Location</option>
-                <option value="GUC Cairo">GUC Cairo</option>
-                <option value="GUC Berlin">GUC Berlin</option>
-              </select>
+              <TextField select label="Location *" name="location" value={formData.location} onChange={handleChange} required fullWidth size="small" variant="outlined">
+                <MenuItem value="">Select Location</MenuItem>
+                <MenuItem value="GUC Cairo">GUC Cairo</MenuItem>
+                <MenuItem value="GUC Berlin">GUC Berlin</MenuItem>
+              </TextField>
             </div>
 
             <div>
-              <label className="block text-gray-300 mb-2">Description *</label>
-              <textarea
-                name="description"
-                value={formData.description}
-                onChange={handleChange}
-                required
-                rows={3}
-                className="w-full px-4 py-2 rounded-lg bg-[#271E37] border border-[#3b2a5e] text-white focus:outline-none focus:ring-2 focus:ring-[#a78bfa]"
-              />
+              <TextField label="Description *" name="description" value={formData.description} onChange={handleChange} required fullWidth size="small" variant="outlined" multiline rows={3} />
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label className="block text-gray-300 mb-2">Start Time *</label>
-                <input
-                  type="datetime-local"
-                  name="startTime"
-                  value={formData.startTime}
-                  onChange={handleChange}
-                  required
-                  className="w-full px-4 py-2 rounded-lg bg-[#271E37] border border-[#3b2a5e] text-white focus:outline-none focus:ring-2 focus:ring-[#a78bfa]"
-                />
+                <TextField label="Start Time *" name="startTime" type="datetime-local" value={formData.startTime} onChange={handleChange} InputLabelProps={{ shrink: true }} required fullWidth size="small" variant="outlined" />
               </div>
 
               <div>
-                <label className="block text-gray-300 mb-2">End Time *</label>
-                <input
-                  type="datetime-local"
-                  name="endTime"
-                  value={formData.endTime}
-                  onChange={handleChange}
-                  required
-                  className="w-full px-4 py-2 rounded-lg bg-[#271E37] border border-[#3b2a5e] text-white focus:outline-none focus:ring-2 focus:ring-[#a78bfa]"
-                />
+                <TextField label="End Time *" name="endTime" type="datetime-local" value={formData.endTime} onChange={handleChange} InputLabelProps={{ shrink: true }} required fullWidth size="small" variant="outlined" />
               </div>
             </div>
 
             <div>
-              <label className="block text-gray-300 mb-2">Registration Deadline *</label>
-              <input
-                type="datetime-local"
-                name="registrationDeadline"
-                value={formData.registrationDeadline}
-                onChange={handleChange}
-                required
-                className="w-full px-4 py-2 rounded-lg bg-[#271E37] border border-[#3b2a5e] text-white focus:outline-none focus:ring-2 focus:ring-[#a78bfa]"
-              />
+              <TextField label="Registration Deadline *" name="registrationDeadline" type="datetime-local" value={formData.registrationDeadline} onChange={handleChange} InputLabelProps={{ shrink: true }} required fullWidth size="small" variant="outlined" />
             </div>
 
             <div>
-              <label className="block text-gray-300 mb-2">Full Agenda *</label>
-              <textarea
-                name="fullAgenda"
-                value={formData.fullAgenda}
-                onChange={handleChange}
-                required
-                rows={4}
-                className="w-full px-4 py-2 rounded-lg bg-[#271E37] border border-[#3b2a5e] text-white focus:outline-none focus:ring-2 focus:ring-[#a78bfa]"
-              />
+              <TextField label="Full Agenda *" name="fullAgenda" value={formData.fullAgenda} onChange={handleChange} required fullWidth size="small" variant="outlined" multiline rows={4} />
             </div>
 
             <div>
-              <label className="block text-gray-300 mb-2">Faculty *</label>
-              <input
-                type="text"
-                name="faculty"
-                value={formData.faculty}
-                onChange={handleChange}
-                required
-                className="w-full px-4 py-2 rounded-lg bg-[#271E37] border border-[#3b2a5e] text-white focus:outline-none focus:ring-2 focus:ring-[#a78bfa]"
-              />
+              <TextField label="Faculty *" name="faculty" value={formData.faculty} onChange={handleChange} required fullWidth size="small" variant="outlined" />
             </div>
 
             <div>
-              <label className="block text-gray-300 mb-2">Participating Professors</label>
+              <Typography variant="subtitle2" sx={{ mb: 1 }}>Participating Professors</Typography>
               {loadingProfessors ? (
-                <div className="text-gray-400 text-sm">Loading professors...</div>
+                <Typography variant="body2" color="text.secondary">Loading professors...</Typography>
               ) : (
-                <div className="bg-[#271E37] border border-[#3b2a5e] rounded-lg p-3 max-h-48 overflow-y-auto">
+                <Box sx={{ p: 1, borderRadius: 1, border: `1px solid ${theme.palette.divider}`, maxHeight: 200, overflow: 'auto' }}>
                   {professors.length === 0 ? (
-                    <div className="text-gray-400 text-sm">No professors available</div>
+                    <Typography variant="body2" color="text.secondary">No professors available</Typography>
                   ) : (
-                    professors.map((prof) => {
-                      const profId = typeof prof === 'object' && '_id' in prof ? prof._id : prof
-                      const isSelected = formData.professorParticipants.some((p: string | { _id: string }) => 
-                        typeof p === 'string' ? p === profId : p._id === profId
-                      )
-                      
-                      return (
-                        <label key={profId} className="flex items-center gap-2 py-2 hover:bg-[#3b2a5e]/30 px-2 rounded cursor-pointer">
-                          <input
-                            type="checkbox"
-                            checked={isSelected}
-                            onChange={(e) => {
+                    <FormGroup>
+                      {professors.map((prof: Professor) => {
+                        const profId = prof._id
+                        const isSelected = formData.professorParticipants.some((p: string | { _id: string }) => (typeof p === 'string' ? p === profId : p._id === profId))
+                        const labelText = `${prof.firstName ?? ''} ${prof.lastName ?? ''} (${prof.email ?? ''})`
+                        return (
+                          <FormControlLabel
+                            key={profId}
+                            control={<Checkbox checked={isSelected} size="small" onChange={(e) => {
                               if (e.target.checked) {
-                                setFormData(prev => ({
-                                  ...prev,
-                                  professorParticipants: [...prev.professorParticipants, profId]
-                                }))
+                                setFormData(prev => ({ ...prev, professorParticipants: [...prev.professorParticipants, profId] }))
                               } else {
-                                setFormData(prev => ({
-                                  ...prev,
-                                  professorParticipants: prev.professorParticipants.filter((p: string | { _id: string }) => 
-                                    typeof p === 'string' ? p !== profId : p._id !== profId
-                                  )
-                                }))
+                                setFormData(prev => ({ ...prev, professorParticipants: prev.professorParticipants.filter((p: string | { _id: string }) => typeof p === 'string' ? p !== profId : p._id !== profId) }))
                               }
-                            }}
-                            className="rounded border-gray-400 text-[#a78bfa] focus:ring-[#a78bfa]"
+                            }} />}
+                            label={labelText}
                           />
-                          <span className="text-gray-200">
-                            {prof.firstName} {prof.lastName} ({prof.email})
-                          </span>
-                        </label>
-                      )
-                    })
+                        )
+                      })}
+                    </FormGroup>
                   )}
-                </div>
+                </Box>
               )}
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-gray-300 mb-2">Budget *</label>
-                <input
-                  type="number"
-                  name="budget"
-                  value={formData.budget}
-                  onChange={handleChange}
-                  required
-                  min="0"
-                  className="w-full px-4 py-2 rounded-lg bg-[#271E37] border border-[#3b2a5e] text-white focus:outline-none focus:ring-2 focus:ring-[#a78bfa]"
-                />
-              </div>
-
-              <div>
-                <label className="block text-gray-300 mb-2">Funding Source *</label>
-                <input
-                  type="text"
-                  name="fundingSource"
-                  value={formData.fundingSource}
-                  onChange={handleChange}
-                  required
-                  className="w-full px-4 py-2 rounded-lg bg-[#271E37] border border-[#3b2a5e] text-white focus:outline-none focus:ring-2 focus:ring-[#a78bfa]"
-                />
-              </div>
-            </div>
+            <Grid container spacing={2}>
+              <Grid item xs={12} md={6}>
+                <TextField label="Budget *" name="budget" type="number" value={formData.budget} onChange={handleChange} required fullWidth size="small" variant="outlined" inputProps={{ min: 0 }} />
+              </Grid>
+              <Grid item xs={12} md={6}>
+                <TextField label="Funding Source *" name="fundingSource" value={formData.fundingSource} onChange={handleChange} required fullWidth size="small" variant="outlined" />
+              </Grid>
+            </Grid>
 
             <div>
-              <label className="block text-gray-300 mb-2">Extra Resources</label>
-              <textarea
-                name="extraResources"
-                value={formData.extraResources}
-                onChange={handleChange}
-                rows={2}
-                className="w-full px-4 py-2 rounded-lg bg-[#271E37] border border-[#3b2a5e] text-white focus:outline-none focus:ring-2 focus:ring-[#a78bfa]"
-              />
+              <TextField label="Extra Resources" name="extraResources" value={formData.extraResources} onChange={handleChange} fullWidth size="small" variant="outlined" multiline rows={2} />
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <label className="block text-gray-300 mb-2">Capacity *</label>
-                <input
-                  type="number"
-                  name="capacity"
-                  value={formData.capacity}
-                  onChange={handleChange}
-                  required
-                  min="1"
-                  className="w-full px-4 py-2 rounded-lg bg-[#271E37] border border-[#3b2a5e] text-white focus:outline-none focus:ring-2 focus:ring-[#a78bfa]"
-                />
-              </div>
+            <Grid container spacing={2}>
+              <Grid item xs={12} md={6}>
+                <TextField label="Capacity *" name="capacity" type="number" value={formData.capacity} onChange={handleChange} required fullWidth size="small" variant="outlined" inputProps={{ min: 1 }} />
+              </Grid>
+              <Grid item xs={12} md={6}>
+                <TextField label="Price (USD)" name="price" type="number" value={formData.price} onChange={handleChange} fullWidth size="small" variant="outlined" inputProps={{ min: 0, max: 999999.99, step: 0.01 }} placeholder="0.00 (free)" />
+                <Typography variant="caption" color="text.secondary">Max: $999,999.99</Typography>
+              </Grid>
+            </Grid>
+          </Stack>
 
-              <div>
-                <label className="block text-gray-300 mb-2">Price (USD)</label>
-                <input
-                  type="number"
-                  name="price"
-                  value={formData.price}
-                  onChange={handleChange}
-                  min="0"
-                  max="999999.99"
-                  step="0.01"
-                  className="w-full px-4 py-2 rounded-lg bg-[#271E37] border border-[#3b2a5e] text-white focus:outline-none focus:ring-2 focus:ring-[#a78bfa]"
-                  placeholder="0.00 (free)"
-                />
-                <p className="text-xs text-gray-400 mt-1">Max: $999,999.99</p>
-              </div>
-            </div>
-          </div>
-
-          <div className="mt-6 flex justify-end gap-3">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-6 py-2 rounded-lg bg-gray-600 hover:bg-gray-700 text-white transition-colors"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={saving}
-              className="px-6 py-2 rounded-lg bg-[#a78bfa] hover:bg-[#8b5cf6] disabled:bg-gray-600 text-white transition-colors"
-            >
-              {saving ? 'Saving...' : 'Save Changes'}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+          <Box sx={{ mt: 3, display: 'flex', justifyContent: 'flex-end', gap: 1.5 }}>
+            <Button onClick={onClose} variant="outlined" color="inherit">Cancel</Button>
+            <Button type="submit" disabled={saving} variant="contained" color="primary">{saving ? 'Saving...' : 'Save Changes'}</Button>
+          </Box>
+        </Box>
+      </Box>
+    </Box>
   )
 }

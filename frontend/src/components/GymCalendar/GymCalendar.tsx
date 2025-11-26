@@ -1,4 +1,6 @@
 import React, { useMemo, useState, useEffect, KeyboardEvent } from 'react';
+import { useTheme } from '@mui/material/styles'
+import DashboardCard from '../DashboardCard/DashboardCard'
 import { isoDateLocal } from '../../utils/date';
 
 type GymSession = {
@@ -21,6 +23,7 @@ function addMonths(d: Date, n: number) {
 }
 
 export default function GymCalendar({ sessions, selectedDate, onSelectDate }: Props) {
+  const theme = useTheme()
   const [cursorMonth, setCursorMonth] = useState<Date>(() => startOfMonth(new Date()));
   const [focusedDate, setFocusedDate] = useState<string | undefined>(selectedDate);
 
@@ -97,9 +100,9 @@ export default function GymCalendar({ sessions, selectedDate, onSelectDate }: Pr
   }
 
   return (
-    <div className="bg-[#1a1629] bg-opacity-95 rounded-xl shadow-xl p-4 border border-[#271E37] mb-6">
-      <div className="flex items-center justify-between mb-3">
-        <h3 className="text-xl font-semibold text-[#a78bfa]">Gym Sessions Calendar</h3>
+    <DashboardCard className="mb-6" sx={{ p: 3 }}>
+        <div className="flex items-center justify-between mb-3">
+          <h3 className="text-xl font-semibold" style={{ color: theme.palette.primary.main }}>Gym Sessions Calendar</h3>
         <div className="flex gap-2">
           <button onClick={handlePrev} className="px-3 py-1 rounded bg-[#271E37] text-white">‹</button>
           <div className="px-3 py-1 text-sm text-gray-200">{monthYearDisplay}</div>
@@ -123,7 +126,11 @@ export default function GymCalendar({ sessions, selectedDate, onSelectDate }: Pr
               onClick={() => selectDate(day)}
               onKeyDown={(e) => onKeyDown(e as any, day)}
               aria-pressed={isSelected}
-              className={`p-2 rounded-md text-left focus:outline-none ${inMonth ? 'bg-[#271E37]' : 'bg-transparent text-gray-500'} ${isSelected ? 'ring-2 ring-[#a78bfa]' : ''}`}
+              className={`p-2 rounded-md text-left focus:outline-none ${isSelected ? 'ring-2' : ''}`}
+              style={{
+                background: inMonth ? (theme.palette.mode === 'dark' ? '#271E37' : 'rgba(255,255,255,0.85)') : 'transparent',
+                color: inMonth ? (theme.palette.mode === 'dark' ? '#fff' : '#111827') : '#9ca3af'
+              }}
               title={`${iso} - ${count} session(s)`}
             >
               <div className="flex items-center justify-between">
@@ -136,6 +143,6 @@ export default function GymCalendar({ sessions, selectedDate, onSelectDate }: Pr
           );
         })}
       </div>
-    </div>
+    </DashboardCard>
   );
 }

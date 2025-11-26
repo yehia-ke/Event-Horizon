@@ -2,7 +2,10 @@ import { useEffect, useState } from "react";
 import CourtService from "../../api/court";
 import type { CourtType } from "../../api/court";
 import { useNavigate } from 'react-router-dom'
+import Button from '@mui/material/Button'
+import { useTheme } from '@mui/material/styles'
 import CourtCalendar from "../../components/CourtCalendar/CourtCalendar";
+import DashboardCard from '../../components/DashboardCard/DashboardCard'
 import { formatDateUTC, isoDateLocal } from '../../utils/date';
 import DashboardLayout from '../Student/components/DashboardLayout'
 
@@ -13,6 +16,7 @@ export default function CourtSchedule() {
   const [date, setDate] = useState("");
   const [time, setTime] = useState("");
   const navigate = useNavigate()
+  const theme = useTheme()
 
   function getDashboardPath(): string {
     const token = localStorage.getItem('token')
@@ -90,16 +94,13 @@ export default function CourtSchedule() {
   return (
     <DashboardLayout>
       <div className="max-w-7xl mx-auto p-6">
-        <h1 className="text-3xl font-bold text-[#a78bfa] mb-8">Court Schedules</h1>
-        <button
-              onClick={() => navigate(getDashboardPath())}
-              className="bg-[#7c3aed] hover:bg-[#6d28d9] text-white px-4 py-2 rounded-lg transition-colors duration-200 font-medium"
-            >
+        <h1 className="text-3xl font-bold mb-8" style={{ color: theme.palette.primary.main }}>Court Schedules</h1>
+        <Button onClick={() => navigate(getDashboardPath())} variant="contained" color="primary">
               Back to dashboard
-            </button>
+            </Button>
         
         {/* All Courts Section (simplified: only court names) */}
-        <div className="bg-[#1a1629] bg-opacity-95 rounded-xl shadow-xl p-6 border border-[#271E37] mb-8">
+        <DashboardCard sx={{ mb: 4, p: 4 }}>
           <h2 className="text-2xl font-semibold text-[#a78bfa] mb-4">All Courts</h2>
           {courts.length === 0 ? (
             <p className="text-gray-300">No courts found.</p>
@@ -115,7 +116,7 @@ export default function CourtSchedule() {
               ))}
             </div>
           )}
-        </div>
+        </DashboardCard>
 
         {/* Calendar Section */}
         <CourtCalendar courts={courts} selectedDate={date} onSelectDate={(d) => {
@@ -132,7 +133,7 @@ export default function CourtSchedule() {
         }} />
 
         {/* Available Courts Section */}
-        <div className="bg-[#1a1629] bg-opacity-95 rounded-xl shadow-xl p-6 border border-[#271E37]">
+        <DashboardCard sx={{ p: 4 }}>
           <h2 className="text-2xl font-semibold text-[#a78bfa] mb-4">Find Available Courts</h2>
           <form onSubmit={fetchAvailableCourts} className="mb-6 flex flex-col gap-4">
             <input
@@ -198,7 +199,7 @@ export default function CourtSchedule() {
             </li>
           ))}
         </ul>
-        </div>
+        </DashboardCard>
       </div>
     </DashboardLayout>
   );

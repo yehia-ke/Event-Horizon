@@ -1,10 +1,13 @@
 import { useState, useEffect } from 'react';
+import DashboardCard from '../../components/DashboardCard/DashboardCard'
+import { useTheme } from '@mui/material/styles';
 import { getAllActiveLoyaltyPrograms } from '../../api/loyaltyProgram';
 import type { LoyaltyProgram } from '../../api/loyaltyProgram';
 import './LoyaltyPartners.css';
 import DashboardLayout from '../Student/components/DashboardLayout';
 
 export default function LoyaltyPartners() {
+  const theme = useTheme()
   const [partners, setPartners] = useState<LoyaltyProgram[]>([]);
   const [filteredPartners, setFilteredPartners] = useState<LoyaltyProgram[]>([]);
   const [loading, setLoading] = useState(true);
@@ -81,7 +84,7 @@ export default function LoyaltyPartners() {
       <div className="max-w-7xl mx-auto p-6">
         <div className="loyalty-partners-container">
           <div className="loyalty-partners-header">
-        <h1 className="page-title">🎁 GUC Loyalty Partners</h1>
+          <h1 className="page-title" style={{ color: theme.palette.primary.main }}>🎁 GUC Loyalty Partners</h1>
         <p className="page-subtitle">
           Exclusive discounts and offers for GUC students and staff
         </p>
@@ -129,7 +132,7 @@ export default function LoyaltyPartners() {
       ) : (
         <div className="partners-grid">
           {filteredPartners.map((partner) => (
-            <div key={partner._id} className="partner-card">
+            <DashboardCard key={partner._id} className="partner-card" sx={{ p: 3 }}>
               {partner.brandLogo && (
                 <div className="partner-logo">
                   <img src={partner.brandLogo} alt={partner.companyName} />
@@ -137,13 +140,13 @@ export default function LoyaltyPartners() {
               )}
 
               <div className="partner-header">
-                <h3 className="partner-name">{partner.companyName}</h3>
-                <span className="partner-category">{partner.category || 'Other'}</span>
+                <h3 className="partner-name" style={{ color: theme.palette.text.primary }}>{partner.companyName}</h3>
+                <span className="partner-category" style={{ color: theme.palette.secondary.main }}>{partner.category || 'Other'}</span>
               </div>
 
               <div className="discount-section">
                 <div className="discount-badge">
-                  <span className="discount-percentage">{partner.discountRate}%</span>
+                  <span className="discount-percentage" style={{ color: theme.palette.common.white }}>{partner.discountRate}%</span>
                   <span className="discount-label">OFF</span>
                 </div>
                 <div className="promo-code-box">
@@ -192,7 +195,7 @@ export default function LoyaltyPartners() {
                   <p className="terms-content">{partner.termsAndConditions}</p>
                 </details>
               </div>
-            </div>
+            </DashboardCard>
           ))}
         </div>
       )}

@@ -1,5 +1,7 @@
 import { useEffect, useState, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
+import Button from '@mui/material/Button'
+import { useTheme } from '@mui/material/styles'
 import CourtService, { CourtType } from '../../api/court';
 import { isoDateLocal, formatDateUTC } from '../../utils/date';
 import DashboardLayout from '../Student/components/DashboardLayout';
@@ -7,6 +9,7 @@ import DashboardLayout from '../Student/components/DashboardLayout';
 export default function CourtDayAvailability() {
   const { date } = useParams<{ date: string }>(); // yyyy-mm-dd
   const navigate = useNavigate();
+  const theme = useTheme()
   const [courts, setCourts] = useState<CourtType[]>([]);
   const [reservations, setReservations] = useState<any[]>([]);
   const [reserving, setReserving] = useState<string | null>(null);
@@ -111,8 +114,8 @@ export default function CourtDayAvailability() {
   return (
     <DashboardLayout>
       <div className="max-w-4xl mx-auto p-6">
-        <h1 className="text-3xl font-bold text-[#a78bfa] mb-6">Court Availability for {date}</h1>
-        <button onClick={() => navigate(-1)} className="mb-4 bg-[#7c3aed] hover:bg-[#6d28d9] text-white px-4 py-2 rounded-lg">Back</button>
+        <h1 className="text-3xl font-bold mb-6" style={{ color: theme.palette.primary.main }}>Court Availability for {date}</h1>
+        <Button onClick={() => navigate(-1)} variant="contained" color="primary" className="mb-4">Back</Button>
         {error && <div className="mb-4 text-red-400 text-sm">{error}</div>}
         {success && <div className="mb-4 text-green-400 text-sm">{success}</div>}
         {slotsByCourtToday.length === 0 && (
@@ -125,7 +128,7 @@ export default function CourtDayAvailability() {
             const isReserved = !!reserved;
             const isOwner = reserved?.userId && currentUserId && reserved.userId === currentUserId;
             return (
-              <div key={key} className="bg-[#1a1629] bg-opacity-95 border border-[#271E37] rounded-lg p-4 flex items-center justify-between">
+              <div key={key} className="bg-[#1a1629] bg-opacity-95 border border-[#271E37] rounded-xl p-4 flex items-center justify-between shadow-xl hover:shadow-2xl transition-all duration-200">
                 <div>
                   <div className="text-[#a78bfa] font-semibold capitalize">{court.courtType} Court</div>
                   <div className="text-sm text-gray-300">Slot: {formatDateUTC(slot)}</div>

@@ -86,17 +86,18 @@
 }
 
 .partner-card {
-  background: #2a2440;
-  border: 1px solid #3b2a5e;
+  background: #1a1629; /* dashboard background */
+  border: 1px solid #271E37;
   border-radius: 1rem;
-  padding: 1.5rem;
-  transition: all 0.3s;
+  padding: 1.25rem;
+  transition: all 0.25s ease;
+  box-shadow: 0 8px 20px rgba(0,0,0,0.35);
 }
 
 .partner-card:hover {
-  transform: translateY(-4px);
-  border-color: #f59e0b;
-  box-shadow: 0 8px 24px rgba(245, 158, 11, 0.2);
+  transform: translateY(-6px) scale(1.01);
+  border-color: #a78bfa;
+  box-shadow: 0 14px 40px rgba(167,139,250,0.12);
 }
 
 .partner-logo {

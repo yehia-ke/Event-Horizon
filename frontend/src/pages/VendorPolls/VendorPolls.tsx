@@ -3,6 +3,8 @@ import { api } from '../../api/client'
 import { useNavigate } from 'react-router-dom'
 import { getCurrentUser } from '../../api/auth'
 import DashboardLayout from '../Student/components/DashboardLayout'
+import Button from '@mui/material/Button'
+import { useTheme } from '@mui/material/styles'
 
 interface Poll {
   _id: string
@@ -20,6 +22,7 @@ interface Poll {
 }
 
 export default function VendorPolls() {
+  const theme = useTheme()
   const [polls, setPolls] = useState<Poll[]>([])
   const [loading, setLoading] = useState(false)
   const [autoRefresh, setAutoRefresh] = useState(true)
@@ -102,10 +105,10 @@ export default function VendorPolls() {
     <DashboardLayout>
       <div className="max-w-7xl mx-auto p-6">
         <div className="flex justify-between items-center mb-8">
-          <h1 className="text-3xl font-bold text-[#a78bfa]">Vendor Polls</h1>
+          <h1 className="text-3xl font-bold" style={{ color: theme.palette.primary.main }}>Vendor Polls</h1>
           <div className="flex gap-3">
-            <button onClick={() => navigate(-1)} className="px-4 py-2 bg-gray-700 text-white rounded">Back</button>
-            <button onClick={refreshNow} className="px-3 py-1 bg-[#7c3aed] text-white rounded">Refresh</button>
+            <Button variant="contained" color="primary" onClick={() => navigate(-1)} className="px-4 py-2">Back</Button>
+            <Button variant="contained" color="primary" onClick={refreshNow} className="px-3 py-1">Refresh</Button>
             <label className="text-sm text-gray-300 ml-3 items-center inline-flex gap-2"><input type="checkbox" checked={autoRefresh} onChange={e => setAutoRefresh(e.target.checked)} /> Auto-refresh</label>
           </div>
         </div>
@@ -118,10 +121,10 @@ export default function VendorPolls() {
           ) : (
             <div className="space-y-4">
               {polls.map(p => (
-                <div key={p._id} className="bg-[#271E37] p-4 rounded">
+                <div key={p._id} className="bg-[#1a1629] bg-opacity-95 rounded-xl border border-[#271E37] p-4 shadow-xl">
                   <div className="flex justify-between items-center">
                     <div>
-                      <h3 className="text-lg text-[#a78bfa] font-semibold">{p.title}</h3>
+                      <h3 className="text-lg font-semibold" style={{ color: theme.palette.primary.main }}>{p.title}</h3>
                       <p className="text-sm text-gray-400">Status: {p.status}</p>
                       {p.location && <p className="text-sm text-gray-400">Location: {p.location}</p>}
                       {p.durationWeeks && <p className="text-sm text-gray-400">Duration: {p.durationWeeks} weeks</p>}
@@ -183,7 +186,7 @@ export default function VendorPolls() {
                                   tabIndex={canVote ? 0 : -1}
                                   onKeyDown={handleKeyDown}
                                   onClick={() => { if (canVote) vote(p._id, v._id) }}
-                                  className="bg-[#1a1629] p-2 rounded border border-[#3b2a5e] flex items-center justify-between hover:bg-opacity-80" 
+                                  className="bg-[#1a1629] bg-opacity-95 rounded-xl p-3 border border-[#271E37] flex items-center justify-between hover:shadow-2xl transition-all duration-200"
                                   style={{ cursor: canVote ? 'pointer' : 'default' }}
                                 >
                                   <div>

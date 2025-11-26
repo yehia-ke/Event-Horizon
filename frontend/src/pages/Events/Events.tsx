@@ -1,4 +1,10 @@
 import { useNavigate } from 'react-router-dom'
+import Button from '@mui/material/Button'
+import ToggleButton from '@mui/material/ToggleButton'
+import ToggleButtonGroup from '@mui/material/ToggleButtonGroup'
+import GridViewIcon from '@mui/icons-material/GridView'
+import ViewListIcon from '@mui/icons-material/ViewList'
+import { useTheme } from '@mui/material/styles'
 import { useEffect, useState } from 'react'
 import type { Event } from '../../api/events'
 import { getAllEvents, archiveEvent, getEventAttendeesCount, getRegisteredUsersForExport } from '../../api/events'
@@ -20,6 +26,7 @@ interface UserReference {
 }
 
 export default function Events() {
+  const theme = useTheme()
   const navigate = useNavigate()
   const [events, setEvents] = useState<Event[]>([])
   const [loading, setLoading] = useState(true)
@@ -35,6 +42,7 @@ export default function Events() {
   const [showUpcomingOnly, setShowUpcomingOnly] = useState(false)
   const [showOnlyMine, setShowOnlyMine] = useState(false)
   const [showArchived, setShowArchived] = useState(false)
+  const [view, setView] = useState<'grid'|'list'>('grid')
   const [refreshTrigger, setRefreshTrigger] = useState(0)
   const useServerFilters = search.trim().length > 0 || professorFilter.trim().length > 0 || filterEventType !== '' || locationFilter.trim().length > 0 || startDateFilter !== '' || endDateFilter !== '' || sortBy !== ''
 
@@ -409,12 +417,15 @@ export default function Events() {
       <div className="max-w-7xl mx-auto p-6">
         <div className="flex flex-col sm:flex-row justify-between items-center gap-4 mb-8">
           <div>
-            <h1 className="text-3xl font-bold text-[#a78bfa] mb-2">Events</h1>
+            <h1 className="text-3xl font-bold mb-2" style={{ color: theme.palette.primary.main }}>Events</h1>
             <p className="text-gray-400">Discover and join upcoming events at your university</p>
           </div>
-          <button
+          <Button
             onClick={() => navigate(dashboardPath)}
-            className="bg-[#271E37] hover:bg-[#332447] text-white px-6 py-2.5 rounded-lg transition-all duration-200 font-medium flex items-center gap-2 group"
+            variant="contained"
+            color="primary"
+            size="large"
+            className="flex items-center gap-2"
           >
             <svg 
               className="w-5 h-5 transform transition-transform group-hover:-translate-x-1" 
@@ -425,7 +436,7 @@ export default function Events() {
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
             </svg>
             Back to Dashboard
-          </button>
+          </Button>
         </div>
 
         {/* Admin & Events Office Reports Toggle */}
@@ -609,6 +620,23 @@ export default function Events() {
             Refresh Events
           </button>
 
+          {/* View toggle */}
+          <ToggleButtonGroup
+            value={view}
+            exclusive
+            onChange={(e, v) => { if (v) setView(v) }}
+            size="small"
+            aria-label="view"
+            className="ml-auto"
+          >
+            <ToggleButton value="grid" aria-label="grid view">
+              <GridViewIcon fontSize="small" />
+            </ToggleButton>
+            <ToggleButton value="list" aria-label="list view">
+              <ViewListIcon fontSize="small" />
+            </ToggleButton>
+          </ToggleButtonGroup>
+
           {(currentUserType === 'events_office' || currentUserType === 'eventsoffice') && (
             <button
               onClick={() => navigate('/my-conferences')}
@@ -753,14 +781,15 @@ export default function Events() {
                     <p className="text-gray-500 mt-2">Try a different keyword or clear filters.</p>
                   </div>
                 ) : (
-                  <div className="space-y-6">
-                    {filteredEvents.map(event => (
+                  <div className={view === 'grid' ? 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6' : 'space-y-6'}>
+                      {filteredEvents.map(event => (
                       <EventCard 
                         key={event._id} 
                         event={event} 
                         onParticipantsUpdate={updateEventParticipants}
                         onEventUpdate={refreshEvents}
                         onFavoriteToggle={refreshEvents}
+                        view={view}
                       />
                     ))}
                   </div>
@@ -790,7 +819,7 @@ export default function Events() {
                       </svg>
                       Upcoming ({upcomingCreatedWorkshops.length})
                     </h3>
-                    <div className="space-y-6">
+                    <div className={view === 'grid' ? 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6' : 'space-y-6'}>
                       {upcomingCreatedWorkshops.map(event => (
                         <EventCard 
                           key={event._id} 
@@ -798,6 +827,7 @@ export default function Events() {
                           onParticipantsUpdate={updateEventParticipants}
                           onEventUpdate={refreshEvents}
                           onFavoriteToggle={refreshEvents}
+                          view={view}
                         />
                       ))}
                     </div>
@@ -813,7 +843,7 @@ export default function Events() {
                       </svg>
                       Past ({pastCreatedWorkshops.length})
                     </h3>
-                    <div className="space-y-6">
+                    <div className={view === 'grid' ? 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6' : 'space-y-6'}>
                       {pastCreatedWorkshops.map(event => (
                         <EventCard 
                           key={event._id} 
@@ -821,6 +851,7 @@ export default function Events() {
                           onParticipantsUpdate={updateEventParticipants}
                           onEventUpdate={refreshEvents}
                           onFavoriteToggle={refreshEvents}
+                          view={view}
                         />
                       ))}
                     </div>
@@ -848,7 +879,7 @@ export default function Events() {
                   <p className="text-gray-500 mt-2">Check back later for new events!</p>
                 </div>
               ) : (
-                <div className="space-y-6">
+                    <div className={view === 'grid' ? 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6' : 'space-y-6'}>
                   {upcomingEvents.map(event => (
                     <EventCard 
                       key={event._id} 
@@ -856,6 +887,7 @@ export default function Events() {
                       onParticipantsUpdate={updateEventParticipants}
                       onEventUpdate={refreshEvents}
                       onFavoriteToggle={refreshEvents}
+                      view={view}
                     />
                   ))}
                 </div>
@@ -889,6 +921,7 @@ export default function Events() {
                       onParticipantsUpdate={updateEventParticipants}
                       onEventUpdate={refreshEvents}
                       onFavoriteToggle={refreshEvents}
+                      view={view}
                     />
                   ))}
                 </div>
