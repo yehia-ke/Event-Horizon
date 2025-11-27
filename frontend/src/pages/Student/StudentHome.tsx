@@ -713,9 +713,17 @@ export default function StudentHome() {
     () => (selectedEvent ? registeredEvents.has(normalizeEventKey(selectedEvent.eventName)) : false),
     [normalizeEventKey, registeredEvents, selectedEvent],
   );
+  const registrationDeadlinePassed = React.useMemo(() => {
+    if (!selectedEvent?.registrationDeadline) {
+      return false;
+    }
+    const timestamp = new Date(selectedEvent.registrationDeadline).getTime();
+    return Number.isFinite(timestamp) && timestamp < Date.now();
+  }, [selectedEvent]);
 
   return (
-    <PageContainer>
+    <Box sx={{ bgcolor: 'common.white', minHeight: '100vh' }}>
+      <PageContainer>
       <Stack spacing={4}>
         <Box
           sx={{
@@ -1049,10 +1057,14 @@ export default function StudentHome() {
                   </Typography>
                 </Stack>
                 {!alreadyRegisteredSelectedEvent ? (
-                  <Alert severity={requiresRegistration(selectedEvent.eventType) ? 'warning' : 'success'}>
-                    {requiresRegistration(selectedEvent.eventType)
-                      ? 'Registration is required. Reserve your seat before the deadline to secure a spot.'
-                      : 'No registration required. Drop by the venue during the scheduled time.'}
+                  <Alert
+                    severity={registrationDeadlinePassed ? 'error' : requiresRegistration(selectedEvent.eventType) ? 'warning' : 'success'}
+                  >
+                    {registrationDeadlinePassed
+                      ? 'Registration deadline has passed for this experience.'
+                      : requiresRegistration(selectedEvent.eventType)
+                        ? 'Registration is required. Reserve your seat before the deadline to secure a spot.'
+                        : 'No registration required. Drop by the venue during the scheduled time.'}
                   </Alert>
                 ) : null}
                 {alreadyRegisteredSelectedEvent ? (
@@ -1087,12 +1099,15 @@ export default function StudentHome() {
                     Boolean(isRegisteringSelectedEvent) ||
                     Boolean(pendingPaymentForSelected) ||
                     activeRegistrationFeedback?.type === 'success' ||
-                    alreadyRegisteredSelectedEvent
+                    alreadyRegisteredSelectedEvent ||
+                    registrationDeadlinePassed
                   }
                   onClick={handleRegisterSelectedEvent}
                 >
                   {alreadyRegisteredSelectedEvent
                     ? 'Already registered'
+                    : registrationDeadlinePassed
+                      ? 'Registration closed'
                     : activeRegistrationFeedback?.type === 'success'
                       ? 'Registered'
                       : isRegisteringSelectedEvent
@@ -1143,6 +1158,7 @@ export default function StudentHome() {
           />
         ) : null}
       </Stack>
-    </PageContainer>
+      </PageContainer>
+    </Box>
   );
 }
