@@ -30,7 +30,9 @@ import PlaceRoundedIcon from '@mui/icons-material/PlaceRounded';
 import ArrowBackIosNewRoundedIcon from '@mui/icons-material/ArrowBackIosNewRounded';
 import ArrowForwardIosRoundedIcon from '@mui/icons-material/ArrowForwardIosRounded';
 import PageContainer from './components/PageContainer';
-import { getAllEvents, type Event } from '../../api/events';
+import PaymentModal from '../../components/PaymentModal/PaymentModal';
+import { getAllEvents, getUserRegistrations, registerForEvent, type Event } from '../../api/events';
+import { getCurrentUser, type CurrentUser } from '../../api/user';
 
 const heroImage = 'https://www.sphinxglass.com/wp-content/uploads/2023/10/Screen-Shot-2023-10-08-at-3.36.26-PM-1.png';
 
@@ -100,6 +102,26 @@ export default function StudentHome() {
     bazaar: 0,
     booth: 0,
   });
+  const [currentUser, setCurrentUser] = React.useState<CurrentUser | null>(null);
+  const [registeringEventId, setRegisteringEventId] = React.useState<string | null>(null);
+  const [registrationFeedback, setRegistrationFeedback] = React.useState<
+    { eventId: string; type: 'success' | 'error'; message: string } | null
+  >(null);
+  const [pendingPayment, setPendingPayment] = React.useState<
+    | {
+        eventId: string;
+        eventName: string;
+        amount: number;
+        registrationData: {
+          name: string;
+          email: string;
+          studentOrStaffId: string;
+        };
+      }
+    | null
+  >(null);
+  const [registeredEvents, setRegisteredEvents] = React.useState<Set<string>>(() => new Set());
+  const normalizeEventKey = React.useCallback((value?: string) => (value ? value.trim().toLowerCase() : ''), []);
 
   const clearActiveFocus = React.useCallback(() => {
     window.requestAnimationFrame(() => {
@@ -157,6 +179,155 @@ export default function StudentHome() {
       isMounted = false;
     };
   }, []);
+
+  React.useEffect(() => {
+    let isMounted = true;
+    const fetchProfile = async () => {
+      try {
+        const userProfile = await getCurrentUser();
+        if (isMounted) {
+          setCurrentUser(userProfile);
+        }
+      } catch (error) {
+        console.error('Failed to load current user', error);
+      }
+    };
+    fetchProfile();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  React.useEffect(() => {
+    let isMounted = true;
+    const fetchRegistrations = async () => {
+      try {
+        const registrations = await getUserRegistrations();
+        if (!isMounted) {
+          return;
+        }
+        if (Array.isArray(registrations)) {
+          const formatted = registrations
+            .map((registration) =>
+              normalizeEventKey(
+                typeof registration === 'object' && registration !== null
+                  ? (registration as { eventName?: string }).eventName
+                  : undefined,
+              ),
+            )
+            .filter((key): key is string => Boolean(key));
+          setRegisteredEvents(new Set(formatted));
+        }
+      } catch (error) {
+        console.error('Failed to load registrations for student home', error);
+      }
+    };
+    fetchRegistrations();
+    return () => {
+      isMounted = false;
+    };
+  }, [normalizeEventKey]);
+
+  const resolveRegistrationFields = React.useCallback(async () => {
+    let userProfile = currentUser;
+    if (!userProfile) {
+      try {
+        userProfile = await getCurrentUser();
+        setCurrentUser(userProfile);
+      } catch (error) {
+        console.error('Failed to fetch current user before registering', error);
+        throw new Error('We could not verify your profile. Please refresh the page and try again.');
+      }
+    }
+
+    if (!userProfile) {
+      throw new Error('Please sign in to register for events.');
+    }
+
+    const derivedName = [userProfile.firstName, userProfile.lastName].filter(Boolean).join(' ').trim();
+    const name = (userProfile.name ?? derivedName ?? '').trim();
+    const email = (userProfile.email ?? '').trim();
+    const rawId = userProfile.gucId ?? userProfile.studentOrStaffId ?? userProfile.id ?? userProfile._id;
+    const studentOrStaffId =
+      typeof rawId === 'string' ? rawId.trim() : rawId ? String(rawId).trim() : '';
+
+    if (!name || !email || !studentOrStaffId) {
+      throw new Error('Your profile is missing a name, email, or GUC ID. Please update it before registering.');
+    }
+
+    return { name, email, studentOrStaffId };
+  }, [currentUser]);
+
+  const requiresRegistration = React.useCallback(
+    (eventType: Event['eventType']) => eventType === 'trip' || eventType === 'workshop',
+    [],
+  );
+
+  const getEventPrice = React.useCallback((event?: Event | null) => {
+    if (!event) return null;
+    if ('price' in event) {
+      const rawPrice = (event as { price?: number | string }).price;
+      if (typeof rawPrice === 'number') {
+        return Number.isFinite(rawPrice) ? rawPrice : null;
+      }
+      if (typeof rawPrice === 'string') {
+        const parsed = Number(rawPrice);
+        return Number.isFinite(parsed) ? parsed : null;
+      }
+    }
+    return null;
+  }, []);
+
+  const handleRegisterSelectedEvent = React.useCallback(async () => {
+    if (!selectedEvent || !requiresRegistration(selectedEvent.eventType)) {
+      return;
+    }
+    setRegistrationFeedback(null);
+    setRegisteringEventId(selectedEvent._id);
+    try {
+      const registrationFields = await resolveRegistrationFields();
+      const eventPrice = getEventPrice(selectedEvent);
+      const requiresPayment = Boolean(
+        eventPrice && eventPrice > 0 &&
+        (selectedEvent.eventType === 'trip' || selectedEvent.eventType === 'workshop'),
+      );
+      if (requiresPayment && eventPrice) {
+        setPendingPayment({
+          eventId: selectedEvent._id,
+          eventName: selectedEvent.eventName,
+          amount: eventPrice,
+          registrationData: registrationFields,
+        });
+        return;
+      }
+      await registerForEvent({
+        ...registrationFields,
+        eventName: selectedEvent.eventName,
+        eventType: selectedEvent.eventType === 'trip' ? 'trip' : 'workshop',
+      });
+      setRegistrationFeedback({
+        eventId: selectedEvent._id,
+        type: 'success',
+        message: `You're registered for ${selectedEvent.eventName}.`,
+      });
+      setRegisteredEvents((prev) => {
+        const next = new Set(prev);
+        const key = normalizeEventKey(selectedEvent.eventName);
+        if (key) {
+          next.add(key);
+        }
+        return next;
+      });
+    } catch (error) {
+      setRegistrationFeedback({
+        eventId: selectedEvent?._id ?? 'unknown',
+        type: 'error',
+        message: error instanceof Error ? error.message : 'Registration failed. Please try again.',
+      });
+    } finally {
+      setRegisteringEventId(null);
+    }
+  }, [getEventPrice, normalizeEventKey, resolveRegistrationFields, requiresRegistration, selectedEvent]);
 
   const truncate = React.useCallback((value?: string, length = 120) => {
     if (!value) return 'Details coming soon. Check back for more info.';
@@ -257,6 +428,9 @@ export default function StudentHome() {
   const renderEventSection = React.useCallback(
     (title: string, events: Event[], eventType: DisplayEventType, emptyMessage: string) => {
       const handleCardClick = (eventItem: Event) => {
+        setRegistrationFeedback(null);
+        setPendingPayment(null);
+        setRegisteringEventId(null);
         setSelectedEvent(eventItem);
       };
 
@@ -520,11 +694,6 @@ export default function StudentHome() {
     [carouselIndex, eventsLoading, formatDateRange, getEventImage, handleCarouselNav, navigate, truncate],
   );
 
-  const requiresRegistration = React.useCallback(
-    (eventType: Event['eventType']) => eventType === 'trip' || eventType === 'workshop',
-    [],
-  );
-
   const canRegisterSelectedEvent = React.useMemo(() => {
     if (!selectedEvent || !requiresRegistration(selectedEvent.eventType)) {
       return false;
@@ -535,6 +704,15 @@ export default function StudentHome() {
     const deadline = new Date(selectedEvent.registrationDeadline).getTime();
     return Number.isFinite(deadline) ? deadline > Date.now() : true;
   }, [requiresRegistration, selectedEvent]);
+
+  const activeRegistrationFeedback =
+    selectedEvent && registrationFeedback?.eventId === selectedEvent._id ? registrationFeedback : null;
+  const isRegisteringSelectedEvent = selectedEvent && registeringEventId === selectedEvent._id;
+  const pendingPaymentForSelected = selectedEvent && pendingPayment?.eventId === selectedEvent._id;
+  const alreadyRegisteredSelectedEvent = React.useMemo(
+    () => (selectedEvent ? registeredEvents.has(normalizeEventKey(selectedEvent.eventName)) : false),
+    [normalizeEventKey, registeredEvents, selectedEvent],
+  );
 
   return (
     <PageContainer>
@@ -831,6 +1009,9 @@ export default function StudentHome() {
             open
             onClose={() => {
               setSelectedEvent(null);
+              setRegistrationFeedback(null);
+              setRegisteringEventId(null);
+              setPendingPayment(null);
               clearActiveFocus();
             }}
             maxWidth="sm"
@@ -867,17 +1048,32 @@ export default function StudentHome() {
                       : 'Not announced'}
                   </Typography>
                 </Stack>
-                <Alert severity={requiresRegistration(selectedEvent.eventType) ? 'warning' : 'success'}>
-                  {requiresRegistration(selectedEvent.eventType)
-                    ? 'Registration is required. Reserve your seat before the deadline to secure a spot.'
-                    : 'No registration required. Drop by the venue during the scheduled time.'}
-                </Alert>
+                {!alreadyRegisteredSelectedEvent ? (
+                  <Alert severity={requiresRegistration(selectedEvent.eventType) ? 'warning' : 'success'}>
+                    {requiresRegistration(selectedEvent.eventType)
+                      ? 'Registration is required. Reserve your seat before the deadline to secure a spot.'
+                      : 'No registration required. Drop by the venue during the scheduled time.'}
+                  </Alert>
+                ) : null}
+                {alreadyRegisteredSelectedEvent ? (
+                  <Alert severity="success">
+                    You're already registered for this experience.
+                  </Alert>
+                ) : null}
               </Stack>
+              {activeRegistrationFeedback ? (
+                <Alert severity={activeRegistrationFeedback.type} sx={{ mt: 2 }}>
+                  {activeRegistrationFeedback.message}
+                </Alert>
+              ) : null}
             </DialogContent>
             <DialogActions>
               <Button
                 onClick={() => {
                   setSelectedEvent(null);
+                  setRegistrationFeedback(null);
+                  setRegisteringEventId(null);
+                  setPendingPayment(null);
                   clearActiveFocus();
                 }}
               >
@@ -887,20 +1083,30 @@ export default function StudentHome() {
                 <Button
                   variant="contained"
                   color="primary"
-                  onClick={() => {
-                    const params = new URLSearchParams({ q: selectedEvent.eventName, eventType: selectedEvent.eventType });
-                    setSelectedEvent(null);
-                    clearActiveFocus();
-                    navigate(`/events?${params.toString()}`);
-                  }}
+                  disabled={
+                    Boolean(isRegisteringSelectedEvent) ||
+                    Boolean(pendingPaymentForSelected) ||
+                    activeRegistrationFeedback?.type === 'success' ||
+                    alreadyRegisteredSelectedEvent
+                  }
+                  onClick={handleRegisterSelectedEvent}
                 >
-                  Register now
+                  {alreadyRegisteredSelectedEvent
+                    ? 'Already registered'
+                    : activeRegistrationFeedback?.type === 'success'
+                      ? 'Registered'
+                      : isRegisteringSelectedEvent
+                        ? 'Registering…'
+                        : 'Register now'}
                 </Button>
               ) : null}
               <Button
                 variant="contained"
                 onClick={() => {
                   setSelectedEvent(null);
+                  setRegistrationFeedback(null);
+                  setRegisteringEventId(null);
+                  setPendingPayment(null);
                   clearActiveFocus();
                   navigate(`/events?eventType=${selectedEvent.eventType}`);
                 }}
@@ -909,6 +1115,32 @@ export default function StudentHome() {
               </Button>
             </DialogActions>
           </Dialog>
+        ) : null}
+        {pendingPayment ? (
+          <PaymentModal
+            isOpen
+            onClose={() => setPendingPayment(null)}
+            eventId={pendingPayment.eventId}
+            eventName={pendingPayment.eventName}
+            amount={pendingPayment.amount}
+            registrationData={pendingPayment.registrationData}
+            onPaymentSuccess={() => {
+              setRegistrationFeedback({
+                eventId: pendingPayment.eventId,
+                type: 'success',
+                message: `Payment successful! You're registered for ${pendingPayment.eventName}.`,
+              });
+              setRegisteredEvents((prev) => {
+                const next = new Set(prev);
+                const key = normalizeEventKey(pendingPayment.eventName);
+                if (key) {
+                  next.add(key);
+                }
+                return next;
+              });
+              setPendingPayment(null);
+            }}
+          />
         ) : null}
       </Stack>
     </PageContainer>
