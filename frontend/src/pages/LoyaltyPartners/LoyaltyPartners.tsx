@@ -1,16 +1,41 @@
 import { useState, useEffect } from 'react';
-import DashboardCard from '../../components/DashboardCard/DashboardCard'
-import { useTheme } from '@mui/material/styles';
-import { getAllActiveLoyaltyPrograms } from '../../api/loyaltyProgram';
-import type { LoyaltyProgram } from '../../api/loyaltyProgram';
-import './LoyaltyPartners.css';
+import {
+  Box,
+  Stack,
+  Typography,
+  TextField,
+  Chip,
+  Grid,
+  Card,
+  CardContent,
+  Divider,
+  Accordion,
+  AccordionSummary,
+  AccordionDetails,
+  Link,
+  List,
+  ListItem,
+  ListItemIcon,
+  ListItemText,
+  CircularProgress,
+  useTheme,
+} from '@mui/material';
+import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
+import MailOutlineIcon from '@mui/icons-material/MailOutline';
+import PhoneIcon from '@mui/icons-material/Phone';
+import LanguageIcon from '@mui/icons-material/Language';
 import DashboardLayout from '../Student/components/DashboardLayout';
 
+import { getAllActiveLoyaltyPrograms } from '../../api/loyaltyProgram';
+import type { LoyaltyProgram } from '../../api/loyaltyProgram';
+
 export default function LoyaltyPartners() {
-  const theme = useTheme()
+  const theme = useTheme();
+
   const [partners, setPartners] = useState<LoyaltyProgram[]>([]);
   const [filteredPartners, setFilteredPartners] = useState<LoyaltyProgram[]>([]);
   const [loading, setLoading] = useState(true);
+
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [searchTerm, setSearchTerm] = useState('');
 
@@ -39,15 +64,10 @@ export default function LoyaltyPartners() {
     setLoading(true);
     try {
       const result = await getAllActiveLoyaltyPrograms();
-      console.log('Loyalty programs API response:', result);
-      console.log('Is array?', Array.isArray(result));
-      console.log('Type:', typeof result);
-      
+
       if (Array.isArray(result)) {
         setPartners(result);
-        console.log('Set partners:', result.length, 'programs');
       } else {
-        console.warn('Result is not an array:', result);
         setPartners([]);
       }
     } catch (error) {
@@ -61,18 +81,19 @@ export default function LoyaltyPartners() {
   function filterPartners() {
     let filtered = [...partners];
 
-    // Filter by category
     if (selectedCategory !== 'all') {
-      filtered = filtered.filter(p => p.category?.toLowerCase() === selectedCategory.toLowerCase());
+      filtered = filtered.filter(
+        (p) => p.category?.toLowerCase() === selectedCategory.toLowerCase()
+      );
     }
 
-    // Filter by search term
     if (searchTerm.trim()) {
       const search = searchTerm.toLowerCase();
-      filtered = filtered.filter(p =>
-        p.companyName?.toLowerCase().includes(search) ||
-        p.promoCode?.toLowerCase().includes(search) ||
-        p.brandDescription?.toLowerCase().includes(search)
+      filtered = filtered.filter(
+        (p) =>
+          p.companyName?.toLowerCase().includes(search) ||
+          p.promoCode?.toLowerCase().includes(search) ||
+          p.brandDescription?.toLowerCase().includes(search)
       );
     }
 
@@ -81,126 +102,202 @@ export default function LoyaltyPartners() {
 
   return (
     <DashboardLayout>
-      <div className="max-w-7xl mx-auto p-6">
-        <div className="loyalty-partners-container">
-          <div className="loyalty-partners-header">
-          <h1 className="page-title" style={{ color: theme.palette.primary.main }}>🎁 GUC Loyalty Partners</h1>
-        <p className="page-subtitle">
-          Exclusive discounts and offers for GUC students and staff
-        </p>
-      </div>
+      <Box maxWidth="lg" mx="auto" p={3}>
+        {/* Page Header */}
+        <Stack textAlign="center" mb={4}>
+          <Typography variant="h4" fontWeight={700} color="text.primary">
+            🎁 GUC Loyalty Partners
+          </Typography>
+          <Typography variant="body1" color="text.secondary" mt={1}>
+            Exclusive discounts and offers for GUC students and staff
+          </Typography>
+        </Stack>
 
-      {/* Search and Filter */}
-      <div className="search-filter-section">
-        <div className="search-box">
-          <input
-            type="text"
+        {/* Search + Filters */}
+        <Stack spacing={2} mb={3}>
+          {/* Search */}
+          <TextField
+            fullWidth
+            variant="outlined"
             placeholder="Search by company name, promo code..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="search-input"
           />
-        </div>
 
-        <div className="category-filters">
-          {categories.map((category) => (
-            <button
-              key={category}
-              onClick={() => setSelectedCategory(category.toLowerCase())}
-              className={`category-btn ${selectedCategory === category.toLowerCase() ? 'active' : ''}`}
-            >
-              {category}
-            </button>
-          ))}
-        </div>
-      </div>
+          {/* Category Chips */}
+          <Stack direction="row" flexWrap="wrap" gap={1} justifyContent="center">
+            {categories.map((cat) => {
+              const lower = cat.toLowerCase();
+              return (
+                <Chip
+                  key={cat}
+                  label={cat}
+                  clickable
+                  color={selectedCategory === lower ? "success" : "default"}
+                  variant={selectedCategory === lower ? "filled" : "outlined"}
+                  onClick={() => setSelectedCategory(lower)}
+                  sx={{ borderRadius: "20px" }}
+                />
+              );
+            })}
+          </Stack>
+        </Stack>
 
-      {/* Partners Grid */}
-      {loading ? (
-        <div className="loading-state">
-          <p>Loading loyalty partners...</p>
-        </div>
-      ) : filteredPartners.length === 0 ? (
-        <div className="empty-state">
-          <p>No loyalty partners found</p>
-          <p className="text-sm text-gray-400 mt-2">
-            {searchTerm || selectedCategory !== 'all' 
-              ? 'Try adjusting your filters' 
-              : 'Check back later for new partners'}
-          </p>
-        </div>
-      ) : (
-        <div className="partners-grid">
-          {filteredPartners.map((partner) => (
-            <DashboardCard key={partner._id} className="partner-card" sx={{ p: 3 }}>
-              {partner.brandLogo && (
-                <div className="partner-logo">
-                  <img src={partner.brandLogo} alt={partner.companyName} />
-                </div>
-              )}
+        {/* Partners Grid */}
+        {loading ? (
+          <Stack alignItems="center" mt={5}>
+            <CircularProgress />
+            <Typography mt={2}>Loading loyalty partners...</Typography>
+          </Stack>
+        ) : filteredPartners.length === 0 ? (
+          <Stack textAlign="center" mt={6}>
+            <Typography variant="h6">No loyalty partners found</Typography>
+            <Typography variant="body2" color="text.secondary" mt={1}>
+              {searchTerm || selectedCategory !== 'all'
+                ? 'Try adjusting your filters'
+                : 'Check back later for new partners'}
+            </Typography>
+          </Stack>
+        ) : (
+          <Grid container spacing={3} mt={1}>
+            {filteredPartners.map((partner) => (
+              <Grid item xs={12} sm={6} md={4} key={partner._id}>
+                <Card
+                  sx={{
+                    borderRadius: 3,
+                    boxShadow: theme.shadows[1],
+                    height: "100%",
+                  }}
+                >
+                  <CardContent>
+                    {/* Logo */}
+                    {partner.brandLogo && (
+                      <Box
+                        component="img"
+                        src={partner.brandLogo}
+                        alt={partner.companyName}
+                        sx={{
+                          width: "100%",
+                          height: 110,
+                          objectFit: "contain",
+                          borderRadius: 2,
+                          mb: 2,
+                        }}
+                      />
+                    )}
 
-              <div className="partner-header">
-                <h3 className="partner-name" style={{ color: theme.palette.text.primary }}>{partner.companyName}</h3>
-                <span className="partner-category" style={{ color: theme.palette.secondary.main }}>{partner.category || 'Other'}</span>
-              </div>
+                    {/* Title */}
+                    <Stack direction="row" justifyContent="space-between" alignItems="center">
+                      <Typography variant="h6" fontWeight={600}>
+                        {partner.companyName}
+                      </Typography>
+                      <Chip
+                        label={partner.category || "Other"}
+                        size="small"
+                        color="success"
+                        variant="filled"
+                        sx={{ borderRadius: "10px" }}
+                      />
+                    </Stack>
 
-              <div className="discount-section">
-                <div className="discount-badge">
-                  <span className="discount-percentage" style={{ color: theme.palette.common.white }}>{partner.discountRate}%</span>
-                  <span className="discount-label">OFF</span>
-                </div>
-                <div className="promo-code-box">
-                  <span className="promo-label">Use Code:</span>
-                  <span className="promo-code">{partner.promoCode}</span>
-                </div>
-              </div>
+                    {/* Discount + Promo */}
+                    <Stack direction="row" spacing={2} mt={2}>
+                      <Box
+                        sx={{
+                          backgroundColor: theme.palette.success.light,
+                          color: theme.palette.success.dark,
+                          borderRadius: 2,
+                          px: 2,
+                          py: 1,
+                          textAlign: "center",
+                          minWidth: 70,
+                        }}
+                      >
+                        <Typography fontWeight={700}>{partner.discountRate}%</Typography>
+                        <Typography fontSize="0.7rem">OFF</Typography>
+                      </Box>
 
-              {partner.brandDescription && (
-                <p className="partner-description">{partner.brandDescription}</p>
-              )}
+                      <Box
+                        sx={{
+                          backgroundColor: theme.palette.grey[100],
+                          borderRadius: 2,
+                          px: 2,
+                          py: 1,
+                        }}
+                      >
+                        <Typography fontSize="0.75rem" color="text.secondary">
+                          Use Code:
+                        </Typography>
+                        <Typography fontWeight={600}>{partner.promoCode}</Typography>
+                      </Box>
+                    </Stack>
 
-              <div className="partner-contact">
-                {partner.contactEmail && (
-                  <div className="contact-item">
-                    <span className="contact-icon">✉️</span>
-                    <a href={`mailto:${partner.contactEmail}`} className="contact-link">
-                      {partner.contactEmail}
-                    </a>
-                  </div>
-                )}
-                {partner.contactPhone && (
-                  <div className="contact-item">
-                    <span className="contact-icon">📞</span>
-                    <span className="contact-text">{partner.contactPhone}</span>
-                  </div>
-                )}
-                {partner.website && (
-                  <div className="contact-item">
-                    <span className="contact-icon">🌐</span>
-                    <a 
-                      href={partner.website} 
-                      target="_blank" 
-                      rel="noopener noreferrer" 
-                      className="contact-link"
-                    >
-                      Visit Website
-                    </a>
-                  </div>
-                )}
-              </div>
+                    {/* Description */}
+                    {partner.brandDescription && (
+                      <Typography variant="body2" mt={2} color="text.secondary">
+                        {partner.brandDescription}
+                      </Typography>
+                    )}
 
-              <div className="terms-section">
-                <details>
-                  <summary className="terms-header">Terms & Conditions</summary>
-                  <p className="terms-content">{partner.termsAndConditions}</p>
-                </details>
-              </div>
-            </DashboardCard>
-          ))}
-        </div>
-      )}
-        </div>
-      </div>
+                    {/* Contact */}
+                    <List dense sx={{ mt: 1 }}>
+                      {partner.contactEmail && (
+                        <ListItem disableGutters>
+                          <ListItemIcon><MailOutlineIcon fontSize="small" /></ListItemIcon>
+                          <ListItemText
+                            primary={
+                              <Link href={`mailto:${partner.contactEmail}`} underline="hover">
+                                {partner.contactEmail}
+                              </Link>
+                            }
+                          />
+                        </ListItem>
+                      )}
+
+                      {partner.contactPhone && (
+                        <ListItem disableGutters>
+                          <ListItemIcon><PhoneIcon fontSize="small" /></ListItemIcon>
+                          <ListItemText primary={partner.contactPhone} />
+                        </ListItem>
+                      )}
+
+                      {partner.website && (
+                        <ListItem disableGutters>
+                          <ListItemIcon><LanguageIcon fontSize="small" /></ListItemIcon>
+                          <ListItemText
+                            primary={
+                              <Link
+                                href={partner.website}
+                                target="_blank"
+                                underline="hover"
+                              >
+                                Visit Website
+                              </Link>
+                            }
+                          />
+                        </ListItem>
+                      )}
+                    </List>
+
+                    {/* Terms */}
+                    <Accordion sx={{ mt: 2 }}>
+                      <AccordionSummary expandIcon={<ExpandMoreIcon />}>
+                        <Typography fontWeight={600}>Terms & Conditions</Typography>
+                      </AccordionSummary>
+                      <AccordionDetails>
+                        <Typography variant="body2" color="text.secondary">
+                          {partner.termsAndConditions}
+                        </Typography>
+                      </AccordionDetails>
+                    </Accordion>
+
+                  </CardContent>
+                </Card>
+              </Grid>
+            ))}
+          </Grid>
+        )}
+      </Box>
     </DashboardLayout>
   );
 }

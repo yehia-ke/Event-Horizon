@@ -3,8 +3,32 @@ import { api } from '../../api/client'
 import { useNavigate } from 'react-router-dom'
 import { getCurrentUser } from '../../api/auth'
 import DashboardLayout from '../Student/components/DashboardLayout'
-import Button from '@mui/material/Button'
-import { useTheme } from '@mui/material/styles'
+import {
+  Box,
+  Stack,
+  Typography,
+  Button,
+  Checkbox,
+  Card,
+  CardContent,
+  CardHeader,
+  Grid,
+  Avatar,
+  List,
+  ListItem,
+  ListItemAvatar,
+  ListItemText,
+  IconButton,
+  LinearProgress,
+  Tooltip,
+  CircularProgress,
+  useTheme,
+} from '@mui/material'
+import RefreshIcon from '@mui/icons-material/Refresh'
+import ArrowBackIcon from '@mui/icons-material/ArrowBack'
+import MailOutlineIcon from '@mui/icons-material/MailOutline'
+import PhoneIcon from '@mui/icons-material/Phone'
+import LanguageIcon from '@mui/icons-material/Language'
 
 interface Poll {
   _id: string
@@ -38,10 +62,11 @@ export default function VendorPolls() {
   }, [])
 
   useEffect(() => {
+    let id: number | undefined
     const fetch = async () => {
       try {
         setLoading(true)
-        const data = await api('/api/polls') as Poll[]
+        const data = (await api('/api/polls')) as Poll[]
         setPolls(data)
       } catch (err) {
         console.error('Error loading polls', err)
@@ -49,9 +74,9 @@ export default function VendorPolls() {
         setLoading(false)
       }
     }
+
     fetch()
 
-    let id: number | undefined
     if (autoRefresh) {
       id = window.setInterval(() => fetch(), 10000)
     }
@@ -62,7 +87,7 @@ export default function VendorPolls() {
   async function refreshNow() {
     try {
       setLoading(true)
-      const data = await api('/api/polls') as Poll[]
+      const data = (await api('/api/polls')) as Poll[]
       setPolls(data)
     } catch (err) {
       console.error('Error loading polls', err)
@@ -72,159 +97,203 @@ export default function VendorPolls() {
   }
 
   async function vote(pollId: string, vendorRequestId: string | null) {
-    // optimistic update: update UI immediately while request runs
     try {
+      // optimistic update
       setPolls(prev => prev.map(p => {
         if (p._id !== pollId) return p
         const prevMy = p.myVote || null
         const counts = { ...(p.voteCounts || {}) }
         if (vendorRequestId === null) {
-          // unvote: remove previous vote
           if (prevMy) counts[prevMy] = Math.max(0, (counts[prevMy] || 1) - 1)
           return { ...p, voteCounts: counts, myVote: null }
         }
-        // decrement previous vote
         if (prevMy) counts[prevMy] = Math.max(0, (counts[prevMy] || 1) - 1)
-        // increment new vote
         counts[vendorRequestId] = (counts[vendorRequestId] || 0) + 1
         return { ...p, voteCounts: counts, myVote: vendorRequestId }
       }))
 
       await api(`/api/polls/${pollId}/vote`, { method: 'POST', body: { vendorRequestId } })
-      // re-sync with server to ensure counts match authoritative source
       await refreshNow()
     } catch (err) {
       console.error('Vote failed', err)
       alert('Vote failed: ' + (err as Error).message)
-      // revert optimistic update by reloading
       await refreshNow()
     }
   }
 
+  // utility: compute vote totals and percentages per vendor for a poll
+  function computeVoteStats(p: Poll) {
+    const counts = p.voteCounts || {}
+    const vendors = p.vendorRequests || []
+    const totals = vendors.map(v => ({ id: v._id, name: v.companyName || v.vendorId?.companyName || 'Vendor', count: counts[v._id] || 0 }))
+    const totalVotes = totals.reduce((s, t) => s + t.count, 0)
+    // if no votes yet, show equal distribution (but tinted very light)
+    const stats = totals.map(t => ({ ...t, percent: totalVotes === 0 ? (100 / Math.max(1, totals.length)) : (t.count / Math.max(1, totalVotes) * 100) }))
+    return { totals, totalVotes, stats }
+  }
+
+  // color palette for segments (soft, dashboard-friendly)
+  const SEGMENT_COLORS = [
+    theme.palette.primary.main,
+    theme.palette.success.main,
+    theme.palette.info.main,
+    theme.palette.warning.main,
+    theme.palette.error.main,
+    theme.palette.secondary.main,
+    theme.palette.grey[500],
+  ]
+
   return (
     <DashboardLayout>
-      <div className="max-w-7xl mx-auto p-6">
-        <div className="flex justify-between items-center mb-8">
-          <h1 className="text-3xl font-bold" style={{ color: theme.palette.primary.main }}>Vendor Polls</h1>
-          <div className="flex gap-3">
-            <Button variant="contained" color="primary" onClick={() => navigate(-1)} className="px-4 py-2">Back</Button>
-            <Button variant="contained" color="primary" onClick={refreshNow} className="px-3 py-1">Refresh</Button>
-            <label className="text-sm text-gray-300 ml-3 items-center inline-flex gap-2"><input type="checkbox" checked={autoRefresh} onChange={e => setAutoRefresh(e.target.checked)} /> Auto-refresh</label>
-          </div>
-        </div>
+      <Box maxWidth="lg" mx="auto" p={3}>
+        <Stack direction="row" justifyContent="space-between" alignItems="center" mb={3}>
+          <Typography variant="h4" fontWeight={700} color="text.primary">Vendor Polls</Typography>
 
-        <div className="bg-[#1a1629] bg-opacity-95 rounded-xl shadow-xl p-6 border border-[#271E37]">
-          {loading ? (
-            <p className="text-gray-300">Loading...</p>
-          ) : polls.length === 0 ? (
-            <p className="text-gray-300">No polls found.</p>
-          ) : (
-            <div className="space-y-4">
-              {polls.map(p => (
-                <div key={p._id} className="bg-[#1a1629] bg-opacity-95 rounded-xl border border-[#271E37] p-4 shadow-xl">
-                  <div className="flex justify-between items-center">
-                    <div>
-                      <h3 className="text-lg font-semibold" style={{ color: theme.palette.primary.main }}>{p.title}</h3>
-                      <p className="text-sm text-gray-400">Status: {p.status}</p>
-                      {p.location && <p className="text-sm text-gray-400">Location: {p.location}</p>}
-                      {p.durationWeeks && <p className="text-sm text-gray-400">Duration: {p.durationWeeks} weeks</p>}
-                    </div>
-                    <div className="text-right">
-                      <p className="text-sm text-gray-400">Options: {p.vendorRequests?.length || 0}</p>
-                    </div>
-                  </div>
+          <Stack direction="row" spacing={1} alignItems="center">
+            <Button startIcon={<ArrowBackIcon />} variant="outlined" onClick={() => navigate(-1)}>Back</Button>
+            <Button startIcon={<RefreshIcon />} variant="contained" onClick={refreshNow} color="primary">Refresh</Button>
+            <Stack direction="row" alignItems="center" spacing={1}>
+              <Checkbox checked={autoRefresh} onChange={(e) => setAutoRefresh(e.target.checked)} />
+              <Typography variant="body2" color="text.secondary">Auto-refresh</Typography>
+            </Stack>
+          </Stack>
+        </Stack>
 
-                  {p.vendorRequests && p.vendorRequests.length > 0 && (
-                    <div className="mt-3">
-                      <div className="w-full bg-[#0f0c12] rounded overflow-hidden border border-[#2f2542] p-1">
-                        <div className="flex h-12 rounded" style={{ gap: '2px' }}>
-                          {p.vendorRequests.map((v, idx) => {
-                            const total = p.vendorRequests ? p.vendorRequests.length : 1
-                            const widthPercent = `${100 / total}%`
-                            const colors = ['#7c3aed', '#06b6d4', '#f97316', '#ef4444', '#10b981', '#f43f5e', '#60a5fa']
-                            const bg = colors[idx % colors.length]
-                            const name = v.companyName || v.vendorId?.companyName || 'Vendor'
-                            const initials = name.split(' ').map(s => s[0]).slice(0,2).join('').toUpperCase()
-                            return (
-                              <div key={v._id} title={name}
-                                style={{ flexBasis: widthPercent, background: bg }}
-                                className="flex items-center justify-center text-sm font-semibold text-white">
-                                {initials}
-                              </div>
-                            )
-                          })}
-                        </div>
-                      </div>
+        <Card sx={{ borderRadius: 3, boxShadow: theme.shadows[2], background: theme.palette.background.paper }}>
+          <CardContent>
+            {loading ? (
+              <Stack alignItems="center" py={6}>
+                <CircularProgress />
+                <Typography mt={2} color="text.secondary">Loading...</Typography>
+              </Stack>
+            ) : polls.length === 0 ? (
+              <Stack alignItems="center" py={6}>
+                <Typography color="text.secondary">No polls found.</Typography>
+              </Stack>
+            ) : (
+              <Stack spacing={3}>
+                {polls.map(p => {
+                  const { totals, totalVotes, stats } = computeVoteStats(p)
+                  return (
+                    <Card key={p._id} variant="outlined" sx={{ borderRadius: 2, background: theme.palette.background.default }}>
+                      <CardContent>
+                        <Grid container spacing={2} alignItems="center">
+                          <Grid item xs={12} md={8}>
+                            <Typography variant="h6" fontWeight={600} color="text.primary">{p.title}</Typography>
+                            <Typography variant="body2" color="text.secondary">Status: {p.status || 'unknown'}</Typography>
+                            {p.location && <Typography variant="body2" color="text.secondary">Location: {p.location}</Typography>}
+                            {p.durationWeeks && <Typography variant="body2" color="text.secondary">Duration: {p.durationWeeks} weeks</Typography>}
+                          </Grid>
 
-                      <div className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-3">
-                        <div className="flex items-center space-x-3">
-                          <p className="text-gray-300">Total Options:</p>
-                          <p className="text-white font-bold text-lg">{p.vendorRequests.length}</p>
-                        </div>
+                          <Grid item xs={12} md={4}>
+                            <Typography variant="body2" color="text.secondary" textAlign={{ xs: 'left', md: 'right' }}>Options: {p.vendorRequests?.length || 0}</Typography>
+                            <Typography variant="body2" color="text.secondary" textAlign={{ xs: 'left', md: 'right' }}>Total votes: {totalVotes}</Typography>
+                          </Grid>
+                        </Grid>
 
-                        <div>
-                          <p className="text-gray-400 mb-2">Vendors:</p>
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                            {p.vendorRequests.map(v => {
-                              const count = p.voteCounts && v._id ? (p.voteCounts[v._id] || 0) : 0
-                              const myVoted = p.myVote && v._id ? p.myVote === v._id : false
-                              // allow voting only if user role allowed AND poll is open
-                              // and user hasn't already voted for a different vendor in this poll
-                              const baseRoleAllowed = user && ['student', 'staff', 'ta', 'professor'].includes((user.role || '').toLowerCase())
-                              const canVote = !!(baseRoleAllowed && p.status === 'open')
-                              const handleKeyDown = (e: React.KeyboardEvent) => {
-                                if (!canVote) return
-                                if (e.key === 'Enter' || e.key === ' ') {
-                                  e.preventDefault()
-                                  vote(p._id, v._id)
-                                }
-                              }
+                        {/* proportional vote bar */}
+                        <Box mt={2} borderRadius={2} overflow="hidden" sx={{ border: `1px solid ${theme.palette.divider}` }}>
+                          <Box display="flex" height={36}>
+                            {stats.map((s, idx) => {
+                              const color = SEGMENT_COLORS[idx % SEGMENT_COLORS.length]
+                              const opacity = totalVotes === 0 ? 0.15 : 1
                               return (
-                                <div
-                                  key={v._id}
-                                  role={canVote ? 'button' : undefined}
-                                  tabIndex={canVote ? 0 : -1}
-                                  onKeyDown={handleKeyDown}
-                                  onClick={() => { if (canVote) vote(p._id, v._id) }}
-                                  className="bg-[#1a1629] bg-opacity-95 rounded-xl p-3 border border-[#271E37] flex items-center justify-between hover:shadow-2xl transition-all duration-200"
-                                  style={{ cursor: canVote ? 'pointer' : 'default' }}
-                                >
-                                  <div>
-                                    <p className="text-white font-medium">{v.companyName || v.vendorId?.companyName || 'Vendor'}</p>
-                                    <p className="text-sm text-gray-400">{v.vendorId?.contactEmail || ''}</p>
-                                  </div>
-                                  <div className="ml-4 text-right flex items-center gap-3">
-                                    <p className="text-sm text-gray-300">Votes: <span className="font-bold text-white">{count}</span></p>
-                                    <button
-                                      onClick={(e) => {
-                                        e.stopPropagation()
-                                        if (!user) return navigate('/login')
-                                        // if already voted this vendor -> unvote
-                                        if (myVoted) return vote(p._id, null)
-                                        if (!baseRoleAllowed || p.status !== 'open') return
-                                        vote(p._id, v._id)
-                                      }}
-                                      disabled={!baseRoleAllowed || p.status !== 'open'}
-                                      title={!user ? 'Login to vote' : (!baseRoleAllowed ? 'Your role cannot vote' : (p.status !== 'open' ? 'Poll is closed' : 'Vote for this vendor'))}
-                                      className={`mt-0 px-2 py-1 rounded text-white text-sm ${myVoted ? 'bg-green-600' : (baseRoleAllowed && p.status === 'open' ? 'bg-blue-600' : 'bg-gray-500 cursor-not-allowed')}`}
-                                    >
-                                      {myVoted ? 'Voted' : 'Vote'}
-                                    </button>
-                                  </div>
-                                </div>
+                                <Tooltip key={s.id} title={`${s.name}: ${s.count} vote${s.count !== 1 ? 's' : ''} (${s.percent.toFixed(1)}%)`}>
+                                  <Box
+                                    sx={{
+                                      width: `${s.percent}%`,
+                                      minWidth: '2%', // keeps tiny segments visible
+                                      backgroundColor: color,
+                                      opacity,
+                                      display: 'flex',
+                                      alignItems: 'center',
+                                      justifyContent: 'center',
+                                      color: theme.palette.getContrastText(color),
+                                      fontWeight: 600,
+                                      fontSize: '0.9rem',
+                                      transition: 'width 400ms ease',
+                                    }}
+                                  >
+                                    {/* show initials when segment small to avoid overflow */}
+                                    <Box sx={{ px: 1, textAlign: 'center', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                      {s.percent >= 8 ? `${s.name} (${s.count})` : `${s.name.split(' ').map(t => t[0]).slice(0,2).join('')}`}
+                                    </Box>
+                                  </Box>
+                                </Tooltip>
                               )
                             })}
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      </div>
+                          </Box>
+                        </Box>
+
+                        {/* content below: counts + vendor list */}
+                        {p.vendorRequests && p.vendorRequests.length > 0 && (
+                          <Grid container spacing={2} mt={2}>
+                            <Grid item xs={12} md={4}>
+                              <Stack spacing={1}>
+                                <Typography variant="body2" color="text.secondary">Total Options:</Typography>
+                                <Typography variant="h6" fontWeight={700}>{p.vendorRequests.length}</Typography>
+                              </Stack>
+                            </Grid>
+
+                            <Grid item xs={12} md={8}>
+                              <List disablePadding>
+                                {p.vendorRequests.map((v, idx) => {
+                                  const count = (p.voteCounts && v._id) ? (p.voteCounts[v._id] || 0) : 0
+                                  const myVoted = p.myVote && v._id ? p.myVote === v._id : false
+                                  const baseRoleAllowed = user && ['student', 'staff', 'ta', 'professor'].includes((user.role || '').toLowerCase())
+                                  const canVote = !!(baseRoleAllowed && p.status === 'open')
+
+                                  const handleVoteClick = async (e: React.MouseEvent) => {
+                                    e.stopPropagation()
+                                    if (!user) return navigate('/login')
+                                    if (myVoted) return vote(p._id, null)
+                                    if (!baseRoleAllowed || p.status !== 'open') return
+                                    vote(p._id, v._id)
+                                  }
+
+                                  return (
+                                    <ListItem key={v._id} sx={{ background: theme.palette.background.paper, borderRadius: 1, mb: 1 }} secondaryAction={
+                                      <Stack direction="row" spacing={1} alignItems="center">
+                                        <Typography variant="body2" color="text.secondary">Votes: <Box component="span" fontWeight={700} color="text.primary">{count}</Box></Typography>
+                                        <Button
+                                          variant={myVoted ? 'contained' : 'outlined'}
+                                          color={myVoted ? 'success' : 'primary'}
+                                          size="small"
+                                          onClick={handleVoteClick}
+                                          disabled={!canVote}
+                                        >
+                                          {myVoted ? 'Voted' : 'Vote'}
+                                        </Button>
+                                      </Stack>
+                                    }>
+                                      <ListItemAvatar>
+                                        <Avatar sx={{ bgcolor: SEGMENT_COLORS[idx % SEGMENT_COLORS.length] }}>
+                                          { (v.companyName || v.vendorId?.companyName || 'V').split(' ').map(s => s[0]).slice(0,2).join('') }
+                                        </Avatar>
+                                      </ListItemAvatar>
+
+                                      <ListItemText
+                                        primary={v.companyName || v.vendorId?.companyName || 'Vendor'}
+                                        secondary={v.vendorId?.contactEmail}
+                                      />
+                                    </ListItem>
+                                  )
+                                })}
+                              </List>
+                            </Grid>
+
+                          </Grid>
+                        )}
+
+                      </CardContent>
+                    </Card>
+                  )
+                })}
+              </Stack>
+            )}
+          </CardContent>
+        </Card>
+      </Box>
     </DashboardLayout>
   )
 }
