@@ -1,12 +1,25 @@
-import React, { useEffect, useState, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom'
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useTheme } from '@mui/material/styles';
+import Box from '@mui/material/Box';
+import Container from '@mui/material/Container';
+import Typography from '@mui/material/Typography';
+import Button from '@mui/material/Button';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
+import Grid from '@mui/material/Grid2';
+import Chip from '@mui/material/Chip';
+import Alert from '@mui/material/Alert';
+import CircularProgress from '@mui/material/CircularProgress';
+import Stack from '@mui/material/Stack';
+import Fade from '@mui/material/Fade';
+import FitnessCenterIcon from '@mui/icons-material/FitnessCenter';
+import CalendarTodayIcon from '@mui/icons-material/CalendarToday';
+import AccessTimeIcon from '@mui/icons-material/AccessTime';
+import PeopleIcon from '@mui/icons-material/People';
 import GymCalendar from '../../components/GymCalendar/GymCalendar';
+import DashboardLayout from '../Student/components/DashboardLayout';
 import { isoDateLocal } from '../../utils/date';
 import { getAllSessions } from '../../api/sessions';
-import Button from '@mui/material/Button'
-import { useTheme } from '@mui/material/styles'
-import DashboardCard from '../../components/DashboardCard/DashboardCard'
-import DashboardLayout from '../Student/components/DashboardLayout'
 
 interface Session {
   _id: string;
@@ -17,99 +30,108 @@ interface Session {
   maxParticipants: number;
 }
 
+// API responses sometimes return a bare array or wrap it in { sessions }; normalize to one shape.
+function normalizeSessions(payload: unknown): Session[] {
+  if (Array.isArray(payload)) {
+    return payload as Session[];
+  }
+  if (payload && typeof payload === 'object') {
+    const maybeSessions = (payload as { sessions?: unknown }).sessions;
+    if (Array.isArray(maybeSessions)) {
+      return maybeSessions as Session[];
+    }
+  }
+  return [];
+}
+
 const GymSchedule: React.FC = () => {
   const [sessions, setSessions] = useState<Session[]>([]);
-  const [month, setMonth] = useState(() => {
-    const now = new Date();
-    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-  });
+  const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [joiningSessionId, setJoiningSessionId] = useState<string | null>(null);
   const [leavingSessionId, setLeavingSessionId] = useState<string | null>(null);
-  const navigate = useNavigate()
-  const theme = useTheme()
+  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
 
-  // Get current user ID from JWT
-  function getCurrentUserId() {
-    const token = localStorage.getItem('token')
-    if (!token) return null
+  useEffect(() => {
+    const token = localStorage.getItem('token');
+    if (!token) return;
     try {
-      const payload = JSON.parse(atob(token.split('.')[1]))
-      return payload.id || payload._id || null
+      const payload = JSON.parse(atob(token.split('.')[1]));
+      setCurrentUserId(payload?.id || payload?._id || null);
     } catch {
-      return null
+      setCurrentUserId(null);
     }
-  }
+  }, []);
 
-  const currentUserId = getCurrentUserId();
-
-  // Get dashboard path based on user type
-  function getDashboardPath(): string {
-    const token = localStorage.getItem('token')
-    if (!token) return '/dashboard'
-    try {
-      const payload = JSON.parse(atob(token.split('.')[1]))
-      const userType = payload.role || payload.userType
-      switch (userType) {
-        case 'student': return '/student'
-        case 'staff': return '/staff'
-        case 'professor': return '/professor'
-        case 'ta': return '/ta'
-        case 'events_office': return '/events-office'
-        case 'admin': return '/admin'
-        default: return '/dashboard'
-      }
-    } catch {
-      return '/dashboard'
-    }
-  }
-
-  // Fetch sessions
-  const fetchSessions = useCallback(async (monthParam?: string) => {
-    const target = monthParam ?? month
+  const fetchSessions = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const token = localStorage.getItem('token');
-      const response = await fetch(`http://localhost:4000/api/sessions?month=${target}`, {
-        headers: token ? { Authorization: `Bearer ${token}` } : {}
-      });
-      if (!response.ok) {
-        const text = await response.text().catch(() => null)
-        throw new Error(text || 'Failed to fetch sessions')
-      }
-      const data: unknown = await response.json();
-      let sessionsData: Session[] = []
-      if (Array.isArray(data)) {
-        sessionsData = data as Session[];
-      } else if (data && typeof data === 'object' && 'sessions' in data) {
-        if (Array.isArray((data as any).sessions)) sessionsData = (data as any).sessions as Session[];
-      }
-      
-      // Filter sessions by selected month
-      try {
-        const [yearStr, monthStr] = (target ?? month).split('-')
-        const year = Number(yearStr)
-        const mon = Number(monthStr) - 1
-        const monthStart = new Date(year, mon, 1, 0, 0, 0, 0)
-        const nextMonthStart = new Date(year, mon + 1, 1, 0, 0, 0, 0)
-        const filtered = sessionsData.filter(s => {
-          const sd = new Date(s.startDate)
-          return sd >= monthStart && sd < nextMonthStart
-        })
-        setSessions(filtered)
-      } catch {
-        setSessions(sessionsData)
-      }
+      const response = await getAllSessions();
+      const parsedSessions = normalizeSessions(response);
+      setSessions(parsedSessions);
     } catch (err) {
       console.error(err);
-      setError(err instanceof Error ? err.message : 'Unknown error');
+      setError(err instanceof Error ? err.message : 'Failed to load sessions');
       setSessions([]);
     } finally {
       setLoading(false);
     }
-  }, [month]);
+  }, []);
+
+  useEffect(() => {
+    fetchSessions();
+  }, [fetchSessions]);
+
+  const filteredSessions = useMemo(() => {
+    if (!selectedDate) return [];
+    return sessions.filter(session => {
+      try {
+        return isoDateLocal(new Date(session.startDate)) === selectedDate;
+      } catch {
+        return false;
+      }
+    });
+  }, [sessions, selectedDate]);
+
+  // Get unique session types for All Sessions section
+  const uniqueSessionTypes = useMemo(() => {
+    const sessionTypeMap = new Map<string, Session>();
+    sessions.forEach(session => {
+      if (!sessionTypeMap.has(session.sessionType)) {
+        sessionTypeMap.set(session.sessionType, session);
+      }
+    });
+    return Array.from(sessionTypeMap.values());
+  }, [sessions]);
+
+  // Helper function to get session type emoji
+  function getSessionTypeEmoji(type: string): string {
+    switch(type) {
+      case 'yoga': return '🧘';
+      case 'pilates': return '🤸';
+      case 'zumba': return '💃';
+      case 'cross_circuit': return '🏃';
+      case 'aerobics': return '🕺';
+      case 'kickboxing': return '🥊';
+      default: return '💪';
+    }
+  }
+
+  // Helper function to get session type color
+  function getSessionTypeColor(type: string): string {
+    switch(type) {
+      case 'yoga': return '#6b21a8';
+      case 'pilates': return '#be185d';
+      case 'zumba': return '#c2410c';
+      case 'cross_circuit': return '#b91c1c';
+      case 'aerobics': return '#1d4ed8';
+      case 'kickboxing': return '#15803d';
+      default: return '#4b5563';
+    }
+  }
+
 
   // Join session
   async function handleJoinSession(sessionId: string) {
@@ -176,183 +198,748 @@ const GymSchedule: React.FC = () => {
     return session.maxParticipants - session.participants.length;
   }
 
+  const theme = useTheme();
+  const isLight = theme.palette.mode === 'light';
+  const lightPalette = {
+    background: '#ffffff',
+    surface: '#f7f9fc',
+    surfaceAlt: '#eff4fb',
+    card: '#ffffff',
+    cardMuted: '#f1f5f9',
+    border: '#e2e8f0',
+    borderStrong: '#cbd5e1',
+    heading: '#0f172a',
+    subheading: '#1e293b',
+    body: '#334155',
+    muted: '#64748b',
+    icon: '#1d4ed8',
+    accent: '#2563eb',
+    accentSoft: '#3b82f6',
+    success: '#16a34a',
+    warning: '#d97706',
+    danger: '#dc2626',
+    shadowXs: '0 1px 3px rgba(15,23,42,0.06)',
+    shadowSm: '0 2px 8px rgba(15,23,42,0.08)',
+    shadowMd: '0 12px 32px rgba(15,23,42,0.12)',
+    shadowLg: '0 18px 48px rgba(15,23,42,0.18)'
+  };
+
   // Format session type for display
   function formatSessionType(type: string): string {
     return type.split('_').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
   }
 
-  // Get session type color
-  function getSessionTypeColor(type: string): string {
-    const map: Record<string, string> = {
-      yoga: '#7c3aed',
-      pilates: '#ec4899',
-      zumba: '#f97316',
-      cross_circuit: '#ef4444',
-      aerobics: '#3b82f6',
-      kickboxing: '#10b981'
-    }
-    return map[type] || '#6b7280' // gray-500
-  }
-
-  useEffect(() => { fetchSessions(); }, [fetchSessions]);
-
   return (
     <DashboardLayout>
-      <div className="max-w-7xl mx-auto p-6">
-        {/* Header */}
-        <div className="flex justify-between items-center mb-8">
-          <h1 className="text-3xl font-bold" style={{ color: theme.palette.primary.main }}>🏋️ Gym Schedule</h1>
-          <Button onClick={() => navigate(getDashboardPath())} variant="contained" color="primary" size="medium" className="flex items-center gap-2">
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-            </svg>
-            Back to Dashboard
-          </Button>
-        </div>
+      <Box
+        sx={{
+          bgcolor: isLight ? lightPalette.background : 'background.default',
+          minHeight: '100vh',
+          py: 4
+        }}
+      >
+        <Container maxWidth="xl">
+          {/* Header with gradient background */}
+          <Box
+            sx={{
+              background: isLight
+                ? `linear-gradient(135deg, ${lightPalette.surface} 0%, ${lightPalette.surfaceAlt} 100%)`
+                : 'linear-gradient(135deg, rgba(76, 57, 124, 0.08) 0%, rgba(69, 72, 161, 0.08) 100%)',
+              borderRadius: 4,
+              p: 4,
+              mb: 4,
+              border: isLight ? `1px solid ${lightPalette.border}` : '1px solid rgba(107, 89, 170, 0.2)',
+              boxShadow: isLight ? lightPalette.shadowSm : '0 8px 32px rgba(67, 59, 130, 0.08)'
+            }}
+          >
+            <Stack direction="row" alignItems="center" spacing={3}>
+              <Box
+                sx={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  width: 80,
+                  height: 80,
+                  borderRadius: 3,
+                  background: isLight
+                    ? `linear-gradient(135deg, ${lightPalette.card} 0%, ${lightPalette.surfaceAlt} 100%)`
+                    : 'linear-gradient(135deg, #4c4a7a 0%, #5a4072 100%)',
+                  boxShadow: isLight ? lightPalette.shadowMd : '0 8px 24px rgba(76, 74, 122, 0.25)',
+                  transform: 'rotate(-5deg)',
+                  transition: 'transform 0.3s ease',
+                  '&:hover': {
+                    transform: 'rotate(0deg) scale(1.05)'
+                  }
+                }}
+              >
+                <FitnessCenterIcon sx={{ fontSize: 48, color: isLight ? lightPalette.icon : '#fff', transform: 'rotate(5deg)' }} />
+              </Box>
+              <Box sx={{ flex: 1 }}>
+                <Typography
+                  variant="h2"
+                  component="h1"
+                  sx={{
+                    fontWeight: 800,
+                    color: isLight ? lightPalette.heading : undefined,
+                    background: isLight
+                      ? undefined
+                      : 'linear-gradient(135deg, #8b7eb8 0%, #9b86bd 100%)',
+                    WebkitBackgroundClip: isLight ? undefined : 'text',
+                    WebkitTextFillColor: isLight ? undefined : 'transparent',
+                    mb: 1,
+                    letterSpacing: '-0.02em'
+                  }}
+                >
+                  Gym Sessions
+                </Typography>
+                <Typography
+                  variant="h6"
+                  sx={{ color: isLight ? lightPalette.muted : 'rgba(255,255,255,0.7)', fontWeight: 400 }}
+                >
+                  🏋️ Choose your workout, build your strength, achieve your goals
+                </Typography>
+              </Box>
+            </Stack>
+          </Box>
 
-        {/* Month Selector */}
-        <DashboardCard sx={{ p: 2, mb: 6 }}>
-          <div className="flex items-center gap-4">
-            <label className="text-gray-300 font-medium">Select Month:</label>
-            <input
-              type="month"
-              value={month}
-              onChange={e => setMonth(e.target.value)}
-              className="px-4 py-2 rounded-lg bg-[#271E37] text-white border border-[#3b2a5e] focus:ring-2 focus:ring-[#a78bfa] focus:outline-none"
-            />
-            <button
-              onClick={() => fetchSessions()}
-              disabled={loading}
-              className="bg-[#7c3aed] hover:bg-[#6d28d9] disabled:bg-gray-600 text-white px-4 py-2 rounded-lg transition-colors duration-200 font-medium"
-            >
-              {loading ? 'Loading...' : 'Refresh'}
-            </button>
-          </div>
-        </DashboardCard>
+          {/* All Session Types Section */}
+          <Card
+            sx={{
+              background: isLight
+                ? `linear-gradient(135deg, ${lightPalette.card} 0%, ${lightPalette.surface} 100%)`
+                : 'linear-gradient(135deg, rgba(76, 57, 124, 0.06) 0%, rgba(69, 72, 161, 0.06) 100%)',
+              border: isLight ? `1px solid ${lightPalette.border}` : '1px solid rgba(107, 89, 170, 0.2)',
+              borderRadius: 4,
+              mb: 3,
+              boxShadow: isLight ? lightPalette.shadowSm : '0 8px 32px rgba(67, 59, 130, 0.1)'
+            }}
+          >
+            <CardContent sx={{ p: 4 }}>
+              <Stack direction="row" alignItems="center" spacing={2} sx={{ mb: 4 }}>
+                <Box
+                  sx={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    width: 48,
+                    height: 48,
+                    borderRadius: 2,
+                    background: isLight
+                      ? `linear-gradient(135deg, ${lightPalette.card} 0%, ${lightPalette.surfaceAlt} 100%)`
+                      : 'linear-gradient(135deg, #4c4a7a 0%, #5a4072 100%)',
+                    boxShadow: isLight ? lightPalette.shadowSm : '0 4px 12px rgba(76, 74, 122, 0.3)'
+                  }}
+                >
+                  <FitnessCenterIcon sx={{ fontSize: 26, color: isLight ? lightPalette.icon : '#fff' }} />
+                </Box>
+                <Box>
+                  <Typography variant="h5" sx={{ color: isLight ? lightPalette.heading : '#fff', fontWeight: 700, mb: 0.5 }}>
+                    All Session Types
+                  </Typography>
+                  <Typography variant="body2" sx={{ color: isLight ? lightPalette.muted : 'rgba(255,255,255,0.6)' }}>
+                    {uniqueSessionTypes.length} session type{uniqueSessionTypes.length !== 1 ? 's' : ''} available
+                  </Typography>
+                </Box>
+              </Stack>
+              {uniqueSessionTypes.length === 0 ? (
+                <Box
+                  sx={{
+                    textAlign: 'center',
+                    py: 6,
+                    background: isLight
+                      ? `linear-gradient(135deg, ${lightPalette.card} 0%, ${lightPalette.surfaceAlt} 100%)`
+                      : 'linear-gradient(135deg, rgba(20, 18, 45, 0.4) 0%, rgba(54, 44, 98, 0.2) 100%)',
+                    borderRadius: 3,
+                    border: isLight ? `1px dashed ${lightPalette.border}` : '1px dashed rgba(107, 89, 170, 0.3)'
+                  }}
+                >
+                  <FitnessCenterIcon sx={{ fontSize: 48, color: isLight ? lightPalette.muted : 'rgba(255,255,255,0.3)', mb: 2 }} />
+                  <Typography sx={{ color: isLight ? lightPalette.body : 'rgba(255,255,255,0.7)', fontWeight: 500 }}>
+                    No session types found.
+                  </Typography>
+                </Box>
+              ) : (
+                <Box
+                  sx={{
+                    display: 'grid',
+                    gap: 2,
+                    gridTemplateColumns: {
+                      xs: 'repeat(1, minmax(0,1fr))',
+                      sm: `repeat(${Math.min(uniqueSessionTypes.length, 2)}, minmax(0,1fr))`,
+                      md: `repeat(${Math.min(uniqueSessionTypes.length, 3)}, minmax(0,1fr))`,
+                      lg: `repeat(${uniqueSessionTypes.length}, minmax(0,1fr))`
+                    },
+                    alignItems: 'stretch',
+                    justifyItems: 'stretch'
+                  }}
+                >
+                  {uniqueSessionTypes.map((session) => {
+                    const hasSessions =
+                      selectedDate &&
+                      sessions.some(
+                        (s) => s.sessionType === session.sessionType && isoDateLocal(new Date(s.startDate)) === selectedDate
+                      );
+
+                    return (
+                      <Box
+                        key={session.sessionType}
+                        sx={{
+                          position: 'relative',
+                          background: isLight
+                            ? hasSessions
+                              ? `linear-gradient(135deg, ${lightPalette.card} 0%, ${lightPalette.surface} 100%)`
+                              : `linear-gradient(135deg, ${lightPalette.card} 0%, ${lightPalette.cardMuted} 100%)`
+                            : hasSessions
+                              ? `linear-gradient(135deg, ${getSessionTypeColor(session.sessionType)}dd 0%, ${getSessionTypeColor(
+                                  session.sessionType
+                                )}aa 100%)`
+                              : 'linear-gradient(135deg, rgba(76, 74, 122, 0.2) 0%, rgba(90, 64, 114, 0.2) 100%)',
+                          border: isLight
+                            ? hasSessions
+                              ? '1px solid rgba(37,99,235,0.35)'
+                              : `1px solid ${lightPalette.border}`
+                            : hasSessions
+                              ? '2px solid rgba(139, 126, 184, 0.5)'
+                              : '1px solid rgba(107, 89, 170, 0.3)',
+                          borderRadius: 3,
+                          p: 3,
+                          height: '100%',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          justifyContent: 'center',
+                          alignItems: 'center',
+                          textAlign: 'center',
+                          transition: 'all 0.25s ease',
+                          cursor: hasSessions ? 'pointer' : 'default',
+                          boxShadow: isLight ? (hasSessions ? lightPalette.shadowMd : lightPalette.shadowSm) : 'none',
+                          '&:hover': {
+                            boxShadow: isLight
+                              ? lightPalette.shadowMd
+                              : hasSessions
+                                ? '0 8px 24px rgba(76, 74, 122, 0.3)'
+                                : 'none',
+                            transform: 'translateY(-2px)',
+                            borderColor: isLight ? '#d1d5db' : hasSessions ? 'rgba(139, 126, 184, 0.7)' : 'rgba(107, 89, 170, 0.3)'
+                          }
+                        }}
+                      >
+                        {hasSessions && (
+                          <Box
+                            sx={{
+                              position: 'absolute',
+                              top: 8,
+                              right: 8,
+                              width: 10,
+                              height: 10,
+                              borderRadius: '50%',
+                              background: isLight
+                                ? `linear-gradient(135deg, ${lightPalette.success} 0%, #22c55e 100%)`
+                                : 'linear-gradient(135deg, #15803d 0%, #166534 100%)',
+                              boxShadow: isLight ? '0 0 8px rgba(34, 197, 94, 0.35)' : '0 0 8px rgba(21, 128, 61, 0.6)'
+                            }}
+                          />
+                        )}
+                        <Box sx={{ fontSize: '2rem', mb: 1 }}>{getSessionTypeEmoji(session.sessionType)}</Box>
+                        <Typography
+                          sx={{
+                            color: isLight ? (hasSessions ? lightPalette.heading : lightPalette.body) : hasSessions ? '#fff' : 'rgba(255,255,255,0.6)',
+                            fontWeight: hasSessions ? 700 : 600,
+                            fontSize: '0.95rem',
+                            textTransform: 'capitalize',
+                            letterSpacing: '0.5px'
+                          }}
+                        >
+                          {formatSessionType(session.sessionType)}
+                        </Typography>
+                        {hasSessions && (
+                          <Typography sx={{ color: isLight ? lightPalette.accent : 'rgba(255,255,255,0.8)', fontSize: '0.72rem', mt: 0.5, fontWeight: 600 }}>
+                            Available Today
+                          </Typography>
+                        )}
+                      </Box>
+                    );
+                  })}
+                </Box>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Calendar Section */}
+        <Box sx={{ mb: 3 }}>
+          <GymCalendar 
+            sessions={sessions}
+            selectedDate={selectedDate || undefined}
+            onSelectDate={(d) => {
+              setSelectedDate(d);
+            }}
+          />
+        </Box>
 
         {/* Error Message */}
         {error && (
-          <div className="mb-6 p-4 bg-red-900 bg-opacity-30 rounded-lg border border-red-800">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 text-red-400">
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-                <span><strong>Error:</strong> {error}</span>
-              </div>
-              <button 
-                onClick={() => fetchSessions()} 
+          <Alert 
+            severity="error" 
+            onClose={() => setError(null)}
+            action={
+              <Button 
+                color="inherit" 
+                size="small" 
+                onClick={() => fetchSessions()}
                 disabled={loading}
-                className="bg-red-700 hover:bg-red-600 text-white px-3 py-1 rounded transition-colors"
               >
                 Retry
-              </button>
-            </div>
-          </div>
+              </Button>
+            }
+            sx={{ mb: 3 }}
+          >
+            <strong>Error:</strong> {error}
+          </Alert>
         )}
 
         {/* Sessions Grid */}
         {loading && !error ? (
-          <div className="text-center py-12">
-            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[#a78bfa] mx-auto"></div>
-            <p className="mt-4 text-gray-300">Loading sessions...</p>
-          </div>
-        ) : sessions.length === 0 ? (
-          <div className="bg-[#1a1629] rounded-xl p-12 text-center border border-[#271E37]">
-            <svg className="w-16 h-16 text-gray-600 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-            </svg>
-            <p className="text-gray-400 text-lg">No gym sessions available for this month</p>
-            <p className="text-gray-500 mt-2">Check back later or select a different month</p>
-          </div>
+          <Box sx={{ textAlign: 'center', py: 8 }}>
+            <CircularProgress size={60} sx={{ color: isLight ? lightPalette.accent : '#a78bfa' }} />
+            <Typography sx={{ mt: 3, color: isLight ? lightPalette.muted : 'rgba(255,255,255,0.7)' }}>
+              Loading sessions...
+            </Typography>
+          </Box>
+        ) : !selectedDate ? (
+          <Fade in timeout={600}>
+            <Card
+              sx={{
+                background: isLight
+                  ? `linear-gradient(135deg, ${lightPalette.card} 0%, ${lightPalette.surface} 100%)`
+                  : 'linear-gradient(135deg, rgba(76, 57, 124, 0.06) 0%, rgba(69, 72, 161, 0.06) 100%)',
+                border: isLight ? `1px solid ${lightPalette.border}` : '1px solid rgba(107, 89, 170, 0.2)',
+                borderRadius: 4,
+                py: 10,
+                boxShadow: isLight ? lightPalette.shadowMd : '0 8px 32px rgba(67, 59, 130, 0.1)'
+              }}
+            >
+              <CardContent>
+                <Stack alignItems="center" spacing={4}>
+                  <Box
+                    sx={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      width: 140,
+                      height: 140,
+                      borderRadius: '50%',
+                      background: isLight
+                        ? `linear-gradient(135deg, ${lightPalette.surface} 0%, ${lightPalette.card} 100%)`
+                        : 'linear-gradient(135deg, #4c4a7a 0%, #5a4072 100%)',
+                      boxShadow: isLight ? lightPalette.shadowMd : '0 12px 40px rgba(76, 74, 122, 0.2)',
+                      animation: 'pulse 2s ease-in-out infinite',
+                      '@keyframes pulse': {
+                        '0%, 100%': { transform: 'scale(1)' },
+                        '50%': { transform: 'scale(1.05)' }
+                      }
+                    }}
+                  >
+                    <CalendarTodayIcon sx={{ fontSize: 72, color: isLight ? lightPalette.icon : '#fff' }} />
+                  </Box>
+                  <Stack alignItems="center" spacing={2}>
+                    <Typography
+                      variant="h4"
+                      sx={{
+                        color: isLight ? lightPalette.heading : '#fff',
+                        fontWeight: 700,
+                        textAlign: 'center'
+                      }}
+                    >
+                      📅 Pick Your Training Day
+                    </Typography>
+                    <Typography
+                      variant="body1"
+                      sx={{
+                        color: isLight ? lightPalette.muted : 'rgba(255,255,255,0.7)',
+                        textAlign: 'center',
+                        maxWidth: 500,
+                        fontSize: '1.05rem'
+                      }}
+                    >
+                      Select a date from the calendar above to discover available gym sessions and start your fitness journey
+                    </Typography>
+                  </Stack>
+                </Stack>
+              </CardContent>
+            </Card>
+          </Fade>
+        ) : filteredSessions.length === 0 ? (
+          <Fade in timeout={600}>
+            <Card
+              sx={{
+                background: isLight
+                  ? 'linear-gradient(135deg, #fff5f5 0%, #ffe4e6 100%)'
+                  : 'linear-gradient(135deg, rgba(239, 68, 68, 0.1) 0%, rgba(249, 115, 22, 0.1) 100%)',
+                border: isLight ? '2px solid #fecaca' : '2px solid rgba(239, 68, 68, 0.3)',
+                borderRadius: 4,
+                py: 10,
+                boxShadow: isLight ? '0 12px 32px rgba(251, 113, 133, 0.25)' : '0 8px 32px rgba(239, 68, 68, 0.15)'
+              }}
+            >
+              <CardContent>
+                <Stack alignItems="center" spacing={4}>
+                  <Box
+                    sx={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      width: 140,
+                      height: 140,
+                      borderRadius: '50%',
+                      background: isLight
+                        ? 'linear-gradient(135deg, #fee2e2 0%, #fecaca 100%)'
+                        : 'linear-gradient(135deg, rgba(239, 68, 68, 0.2) 0%, rgba(249, 115, 22, 0.2) 100%)',
+                      border: isLight ? '3px dashed #fca5a5' : '3px dashed rgba(239, 68, 68, 0.4)'
+                    }}
+                  >
+                    <FitnessCenterIcon sx={{ fontSize: 72, color: isLight ? '#ef4444' : '#f87171' }} />
+                  </Box>
+                  <Stack alignItems="center" spacing={2}>
+                    <Typography variant="h4" sx={{ color: isLight ? lightPalette.danger : '#fff', fontWeight: 700, textAlign: 'center' }}>
+                      😴 Rest Day
+                    </Typography>
+                    <Typography
+                      variant="body1"
+                      sx={{
+                        color: isLight ? lightPalette.muted : 'rgba(255,255,255,0.7)',
+                        textAlign: 'center',
+                        fontSize: '1.05rem'
+                      }}
+                    >
+                      No gym sessions scheduled for {selectedDate}
+                    </Typography>
+                    <Typography
+                      sx={{
+                        color: isLight ? '#ef4444' : 'rgba(255,255,255,0.5)',
+                        textAlign: 'center',
+                        fontSize: '0.95rem'
+                      }}
+                    >
+                      Try selecting another date or check back later
+                    </Typography>
+                  </Stack>
+                </Stack>
+              </CardContent>
+            </Card>
+          </Fade>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {sessions.map(session => {
+          <Grid container spacing={3}>
+            {filteredSessions.map(session => {
               const isRegistered = isUserRegistered(session);
               const availableSpots = getAvailableSpots(session);
               const isFull = availableSpots === 0;
               const isPast = new Date(session.startDate) <= new Date();
               
               return (
-                <div
-                  key={session._id}
-                  className="bg-[#1a1629] rounded-xl border border-[#271E37] overflow-hidden hover:border-[#a78bfa] transition-all duration-200 shadow-xl hover:shadow-2xl hover:-translate-y-1"
-                >
-                  {/* Session Type Badge */}
-                  <div style={{ background: getSessionTypeColor(session.sessionType) }} className="px-4 py-3">
-                    <h3 className="text-white font-bold text-lg">
-                      {formatSessionType(session.sessionType)}
-                    </h3>
-                  </div>
+                <Grid size={{ xs: 12, md: 6, lg: 4 }} key={session._id}>
+                  <Fade in timeout={400}>
+                    <Card
+                      sx={{
+                        background: isLight
+                          ? 'linear-gradient(135deg, rgba(255,255,255,0.92) 0%, rgba(241,245,249,0.75) 100%)'
+                          : 'linear-gradient(135deg, rgba(20, 18, 45, 0.9) 0%, rgba(54, 44, 98, 0.15) 100%)',
+                        border: isLight ? `1px solid ${lightPalette.border}` : '1px solid rgba(107, 89, 170, 0.25)',
+                        borderRadius: 3,
+                        '&:hover': {
+                          borderColor: isLight ? lightPalette.borderStrong : 'rgba(107, 89, 170, 0.5)',
+                          transform: 'translateY(-8px) scale(1.02)',
+                          boxShadow: isLight ? lightPalette.shadowLg : '0 16px 48px rgba(67, 59, 130, 0.2)',
+                          '& .session-type-badge': {
+                            transform: 'scale(1.05)'
+                          }
+                        },
+                        transition: 'all 0.4s cubic-bezier(0.4, 0, 0.2, 1)',
+                        height: '100%',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        overflow: 'hidden',
+                        position: 'relative'
+                      }}
+                    >
+                      {/* Decorative gradient overlay */}
+                      <Box
+                        sx={{
+                          position: 'absolute',
+                          top: 0,
+                          right: 0,
+                          width: '200px',
+                          height: '200px',
+                          background: isLight
+                            ? 'radial-gradient(circle, rgba(148,163,184,0.25) 0%, transparent 70%)'
+                            : session.sessionType === 'yoga'
+                              ? 'radial-gradient(circle, rgba(147, 51, 234, 0.2) 0%, transparent 70%)'
+                              : session.sessionType === 'pilates'
+                                ? 'radial-gradient(circle, rgba(236, 72, 153, 0.2) 0%, transparent 70%)'
+                                : session.sessionType === 'zumba'
+                                  ? 'radial-gradient(circle, rgba(249, 115, 22, 0.2) 0%, transparent 70%)'
+                                  : session.sessionType === 'cross_circuit'
+                                    ? 'radial-gradient(circle, rgba(239, 68, 68, 0.2) 0%, transparent 70%)'
+                                    : session.sessionType === 'aerobics'
+                                      ? 'radial-gradient(circle, rgba(59, 130, 246, 0.2) 0%, transparent 70%)'
+                                      : session.sessionType === 'kickboxing'
+                                        ? 'radial-gradient(circle, rgba(34, 197, 94, 0.2) 0%, transparent 70%)'
+                                        : 'radial-gradient(circle, rgba(107, 114, 128, 0.2) 0%, transparent 70%)',
+                          pointerEvents: 'none',
+                          zIndex: 0
+                        }}
+                      />
+                      
+                      {/* Session Type Badge with Icon */}
+                      <Box
+                        className="session-type-badge"
+                        sx={{
+                          background: session.sessionType === 'yoga' ? 'linear-gradient(135deg, #6b21a8 0%, #581c87 100%)' :
+                                      session.sessionType === 'pilates' ? 'linear-gradient(135deg, #be185d 0%, #9f1239 100%)' :
+                                      session.sessionType === 'zumba' ? 'linear-gradient(135deg, #c2410c 0%, #9a3412 100%)' :
+                                      session.sessionType === 'cross_circuit' ? 'linear-gradient(135deg, #b91c1c 0%, #991b1b 100%)' :
+                                      session.sessionType === 'aerobics' ? 'linear-gradient(135deg, #1d4ed8 0%, #1e40af 100%)' :
+                                      session.sessionType === 'kickboxing' ? 'linear-gradient(135deg, #15803d 0%, #166534 100%)' :
+                                      'linear-gradient(135deg, #4b5563 0%, #374151 100%)',
+                          px: 3,
+                          py: 2.5,
+                          position: 'relative',
+                          zIndex: 1,
+                          borderRadius: 3,
+                          transition: 'transform 0.3s ease',
+                          boxShadow: '0 4px 12px rgba(0, 0, 0, 0.3)'
+                        }}
+                      >
+                        <Stack direction="row" alignItems="center" spacing={1.5}>
+                          <Box sx={{ fontSize: '1.5rem' }}>
+                            {session.sessionType === 'yoga'
+                              ? '🧘'
+                              : session.sessionType === 'pilates'
+                                ? '🤸'
+                                : session.sessionType === 'zumba'
+                                  ? '💃'
+                                  : session.sessionType === 'cross_circuit'
+                                    ? '🏃'
+                                    : session.sessionType === 'aerobics'
+                                      ? '🕺'
+                                      : session.sessionType === 'kickboxing'
+                                        ? '🥊'
+                                        : '💪'}
+                          </Box>
+                          <Typography variant="h6" sx={{ color: 'white', fontWeight: 700, letterSpacing: '0.5px' }}>
+                            {formatSessionType(session.sessionType)}
+                          </Typography>
+                        </Stack>
+                      </Box>
 
-                  <div className="p-4 space-y-3">
-                    {/* Date & Time */}
-                    <div className="flex items-center gap-2 text-gray-300">
-                      <svg className="w-5 h-5 text-[#a78bfa]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                      </svg>
-                      <span>{new Date(session.startDate).toLocaleString('en-US', {
-                        weekday: 'short',
-                        month: 'short',
-                        day: 'numeric',
-                        hour: '2-digit',
-                        minute: '2-digit'
-                      })}</span>
-                    </div>
+                      <CardContent sx={{ flexGrow: 1, position: 'relative', zIndex: 1, p: 3 }}>
+                        <Stack spacing={2.5}>
+                          {/* Date & Time */}
+                          <Stack direction="row" spacing={1.5} alignItems="center">
+                            <Box
+                              sx={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                width: 36,
+                                height: 36,
+                                borderRadius: 2,
+                                background: isLight
+                                  ? `linear-gradient(135deg, ${lightPalette.card} 0%, ${lightPalette.surface} 100%)`
+                                  : 'linear-gradient(135deg, rgba(167, 139, 250, 0.2) 0%, rgba(139, 92, 246, 0.2) 100%)',
+                                border: isLight
+                                  ? `1px solid ${lightPalette.border}`
+                                  : '1px solid rgba(167, 139, 250, 0.3)'
+                              }}
+                            >
+                              <CalendarTodayIcon sx={{ fontSize: 18, color: isLight ? lightPalette.icon : '#a78bfa' }} />
+                            </Box>
+                            <Typography sx={{ color: isLight ? lightPalette.body : '#fff', fontWeight: 500, fontSize: '0.95rem' }}>
+                              {new Date(session.startDate).toLocaleString('en-US', {
+                                weekday: 'short',
+                                month: 'short',
+                                day: 'numeric',
+                                hour: '2-digit',
+                                minute: '2-digit'
+                              })}
+                            </Typography>
+                          </Stack>
 
-                    {/* Duration */}
-                    <div className="flex items-center gap-2 text-gray-300">
-                      <svg className="w-5 h-5 text-[#a78bfa]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-                      </svg>
-                      <span>{session.duration} hour{session.duration !== 1 ? 's' : ''}</span>
-                    </div>
+                          {/* Duration */}
+                          <Stack direction="row" spacing={1.5} alignItems="center">
+                            <Box
+                              sx={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                width: 36,
+                                height: 36,
+                                borderRadius: 2,
+                                background: isLight
+                                  ? `linear-gradient(135deg, ${lightPalette.card} 0%, ${lightPalette.surface} 100%)`
+                                  : 'linear-gradient(135deg, rgba(107, 89, 170, 0.12) 0%, rgba(99, 72, 166, 0.12) 100%)',
+                                border: isLight
+                                  ? `1px solid ${lightPalette.border}`
+                                  : '1px solid rgba(107, 89, 170, 0.2)'
+                              }}
+                            >
+                              <AccessTimeIcon sx={{ fontSize: 18, color: isLight ? lightPalette.icon : '#a78bfa' }} />
+                            </Box>
+                            <Typography sx={{ color: isLight ? lightPalette.body : '#fff', fontWeight: 500, fontSize: '0.95rem' }}>
+                              {session.duration} hour{session.duration !== 1 ? 's' : ''} session
+                            </Typography>
+                          </Stack>
 
-                    {/* Capacity */}
-                    <div className="flex items-center gap-2">
-                      <svg className="w-5 h-5 text-[#a78bfa]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
-                      </svg>
-                      <span className={`${isFull ? 'text-red-400' : availableSpots <= 5 ? 'text-yellow-400' : 'text-green-400'}`}>
-                        {availableSpots} / {session.maxParticipants} spots available
-                      </span>
-                    </div>
+                          {/* Capacity */}
+                          <Stack direction="row" spacing={1.5} alignItems="center">
+                            <Box
+                              sx={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                width: 36,
+                                height: 36,
+                                borderRadius: 2,
+                                background: isLight
+                                  ? `linear-gradient(135deg, ${lightPalette.card} 0%, ${lightPalette.surface} 100%)`
+                                  : 'linear-gradient(135deg, rgba(107, 89, 170, 0.12) 0%, rgba(99, 72, 166, 0.12) 100%)',
+                                border: isLight
+                                  ? `1px solid ${lightPalette.border}`
+                                  : '1px solid rgba(107, 89, 170, 0.2)'
+                              }}
+                            >
+                              <PeopleIcon sx={{ fontSize: 18, color: isLight ? lightPalette.icon : '#a78bfa' }} />
+                            </Box>
+                            <Chip
+                              label={`${availableSpots} / ${session.maxParticipants} spots`}
+                              size="small"
+                              icon={<Box component="span" sx={{ fontSize: '1rem', ml: 1 }}>{isFull ? '❌' : availableSpots <= 5 ? '⚠️' : '✅'}</Box>}
+                              sx={{
+                                background: isLight
+                                  ? isFull
+                                    ? '#fef2f2'
+                                    : availableSpots <= 5
+                                      ? '#fff7ed'
+                                      : lightPalette.cardMuted
+                                  : isFull
+                                    ? 'linear-gradient(135deg, #991b1b 0%, #7f1d1d 100%)'
+                                    : availableSpots <= 5
+                                      ? 'linear-gradient(135deg, #b45309 0%, #92400e 100%)'
+                                      : 'linear-gradient(135deg, #15803d 0%, #166534 100%)',
+                                color: isLight ? lightPalette.heading : 'white',
+                                fontWeight: 700,
+                                px: 1.5,
+                                py: 0.5,
+                                fontSize: '0.875rem',
+                                boxShadow: isLight ? lightPalette.shadowSm : '0 2px 8px rgba(0, 0, 0, 0.2)',
+                                border: isLight
+                                  ? `1px solid ${isFull ? '#fecaca' : availableSpots <= 5 ? '#fed7aa' : lightPalette.border}`
+                                  : undefined,
+                                '& .MuiChip-icon': {
+                                  color: isLight ? lightPalette.heading : 'white',
+                                  ml: 0
+                                }
+                              }}
+                            />
+                          </Stack>
 
-                    {/* Action Button */}
-                    <div className="pt-3">
-                      {isPast ? (
-                        <div className="text-center py-2 text-gray-500 text-sm">
-                          Session Completed
-                        </div>
-                      ) : isRegistered ? (
-                        <button
-                          onClick={() => handleLeaveSession(session._id)}
-                          disabled={leavingSessionId === session._id}
-                          className="w-full bg-red-600 hover:bg-red-700 disabled:bg-gray-600 text-white px-4 py-2 rounded-lg transition-colors duration-200 font-medium"
-                        >
-                          {leavingSessionId === session._id ? 'Leaving...' : '✓ Registered - Click to Leave'}
-                        </button>
-                      ) : isFull ? (
-                        <div className="w-full bg-gray-700 text-gray-400 px-4 py-2 rounded-lg text-center font-medium">
-                          Session Full
-                        </div>
-                      ) : (
-                        <button
-                          onClick={() => handleJoinSession(session._id)}
-                          disabled={joiningSessionId === session._id}
-                          className="w-full bg-[#7c3aed] hover:bg-[#6d28d9] disabled:bg-gray-600 text-white px-4 py-2 rounded-lg transition-colors duration-200 font-medium"
-                        >
-                          {joiningSessionId === session._id ? 'Joining...' : 'Join Session'}
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                </div>
+                          {/* Action Button */}
+                          <Box sx={{ pt: 2 }}>
+                            {isPast ? (
+                              <Box
+                                sx={{
+                                  textAlign: 'center',
+                                  py: 2,
+                                  px: 3,
+                                  borderRadius: 2,
+                                  background: isLight ? lightPalette.cardMuted : 'rgba(107, 114, 128, 0.2)',
+                                  border: isLight ? `1px dashed ${lightPalette.borderStrong}` : '1px solid rgba(107, 114, 128, 0.3)'
+                                }}
+                              >
+                                <Typography sx={{ color: isLight ? lightPalette.muted : 'rgba(255,255,255,0.5)', fontWeight: 600 }}>
+                                  ✔️ Session Completed
+                                </Typography>
+                              </Box>
+                            ) : isRegistered ? (
+                              <Button
+                                fullWidth
+                                variant="contained"
+                                onClick={() => handleLeaveSession(session._id)}
+                                disabled={leavingSessionId === session._id}
+                                startIcon={<Box component="span" sx={{ fontSize: '1.2rem' }}>❌</Box>}
+                                sx={{
+                                  background: 'linear-gradient(135deg, #3b82f6 0%, #2563eb 100%)',
+                                  border: '1px solid rgba(59,130,246,0.4)',
+                                  '&:disabled': {
+                                    background: 'rgba(148, 163, 184, 0.4)',
+                                    color: 'rgba(51,65,85,0.5)'
+                                  },
+                                  textTransform: 'none',
+                                  fontWeight: 700,
+                                  py: 1.5,
+                                  fontSize: '1rem',
+                                  borderRadius: 2,
+                                  boxShadow: '0 4px 16px rgba(59,130,246,0.35)',
+                                  transition: 'all 0.3s ease'
+                                }}
+                              >
+                                {leavingSessionId === session._id ? 'Leaving...' : 'Registered - Leave Session'}
+                              </Button>
+                            ) : isFull ? (
+                              <Button
+                                fullWidth
+                                variant="contained"
+                                disabled
+                                startIcon={<Box component="span" sx={{ fontSize: '1.2rem' }}>🚫</Box>}
+                                sx={{
+                                  bgcolor: 'rgba(75, 85, 99, 0.5)',
+                                  color: 'rgba(255,255,255,0.4)',
+                                  textTransform: 'none',
+                                  fontWeight: 700,
+                                  py: 1.5,
+                                  fontSize: '1rem',
+                                  borderRadius: 2,
+                                  border: '1px solid rgba(75, 85, 99, 0.3)'
+                                }}
+                              >
+                                Session Full
+                              </Button>
+                            ) : (
+                              <Button
+                                fullWidth
+                                variant="contained"
+                                onClick={() => handleJoinSession(session._id)}
+                                disabled={joiningSessionId === session._id}
+                                startIcon={<Box component="span" sx={{ fontSize: '1.2rem' }}>✨</Box>}
+                                sx={{
+                                  background: 'linear-gradient(135deg, #3b82f6 0%, #2563eb 100%)',
+                                  border: '1px solid rgba(59,130,246,0.4)',
+                                  '&:disabled': {
+                                    background: 'rgba(148, 163, 184, 0.4)',
+                                    color: 'rgba(51,65,85,0.5)'
+                                  },
+                                  textTransform: 'none',
+                                  fontWeight: 700,
+                                  py: 1.5,
+                                  fontSize: '1rem',
+                                  borderRadius: 2,
+                                  boxShadow: '0 4px 16px rgba(59,130,246,0.35)',
+                                  transition: 'all 0.3s ease'
+                                }}
+                              >
+                                {joiningSessionId === session._id ? 'Joining...' : 'Join This Session'}
+                              </Button>
+                            )}
+                          </Box>
+                        </Stack>
+                      </CardContent>
+                    </Card>
+                  </Fade>
+                </Grid>
               );
             })}
-          </div>
+          </Grid>
         )}
-      </div>
+      </Container>
+    </Box>
     </DashboardLayout>
   );
 };

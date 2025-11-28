@@ -163,9 +163,9 @@ export const getDesignTokens = (mode: PaletteMode) => {
       },
       divider: mode === 'dark' ? alpha(gray[700], 0.6) : alpha(gray[300], 0.4),
       background: {
-        default: 'hsl(0, 0%, 99%)',
-        paper: 'hsl(220, 35%, 97%)',
-        ...(mode === 'dark' && { default: gray[900], paper: 'hsl(220, 30%, 7%)' }),
+        default: '#05070a',
+        paper: '#05070a',
+        ...(mode === 'dark' && { default: '#05070a', paper: '#05070a' }),
       },
       text: {
         primary: gray[800],
@@ -273,8 +273,8 @@ export const colorSchemes = {
       },
       divider: alpha(gray[300], 0.4),
       background: {
-        default: 'hsl(0, 0%, 99%)',
-        paper: 'hsl(220, 35%, 97%)',
+        default: '#05070a',
+        paper: '#05070a',
       },
       text: {
         primary: gray[800],
@@ -323,8 +323,8 @@ export const colorSchemes = {
       },
       divider: alpha(gray[700], 0.6),
       background: {
-        default: gray[900],
-        paper: 'hsl(220, 30%, 7%)',
+        default: '#05070a',
+        paper: '#05070a',
       },
       text: {
         primary: 'hsl(0, 0%, 100%)',

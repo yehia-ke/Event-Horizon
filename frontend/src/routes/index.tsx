@@ -26,6 +26,7 @@ import NotFound from '../pages/NotFound/NotFound'
 import WorkshopCreate from '../pages/Workshop/WorkshopCreate.tsx'
 import CourtSchedule from '../pages/CourtSchedules/CourtSchedule'
 import CourtDayAvailability from '../pages/CourtSchedules/CourtDayAvailability'
+import CourtReserveByType from '../pages/CourtSchedules/CourtReserveByType'
 import CreateBazaar from '../pages/Bazaar/CreateBazaar'
 import EditBazaar from '../pages/EditBazaar/editBazaar';
 import VendorApplyPage from "../pages/Vendorapply/VendorApply";
@@ -106,6 +107,7 @@ const AppRoutes: React.FC = () => {
       <Route path="/vendor" element={<ProtectedRoute allowedRoles={['vendor']}><VendorHome /></ProtectedRoute>} />
       <Route path="/workshops/create" element={<ProtectedRoute allowedRoles={['professor']}><WorkshopCreate /></ProtectedRoute>} />
       <Route path="/court-schedules" element={<ProtectedRoute allowedRoles={['student','staff','professor','ta']}><CourtSchedule /></ProtectedRoute>} />
+      <Route path="/courts/reserve/:type" element={<ProtectedRoute allowedRoles={['student','staff','professor','ta']}><CourtReserveByType /></ProtectedRoute>} />
       <Route path="/courts/day/:date" element={<ProtectedRoute allowedRoles={['student','staff','professor','ta']}><CourtDayAvailability /></ProtectedRoute>} />
       <Route path="/gym-schedule" element={<ProtectedRoute allowedRoles={['student','staff','ta','professor','events_office']}><GymSchedule /></ProtectedRoute>} />
       <Route path="/loyalty-partners" element={<ProtectedRoute allowedRoles={['student','staff','ta','professor','events_office','admin']}><LoyaltyPartners /></ProtectedRoute>} />

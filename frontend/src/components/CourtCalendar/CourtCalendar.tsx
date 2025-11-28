@@ -1,5 +1,10 @@
-import React, { useMemo, useState, useEffect, KeyboardEvent } from 'react';
+import React, { useMemo, useState, useEffect, KeyboardEvent, useRef } from 'react';
 import { useTheme } from '@mui/material/styles'
+import TextField from '@mui/material/TextField';
+import Box from '@mui/material/Box';
+import Stack from '@mui/material/Stack';
+import Typography from '@mui/material/Typography';
+import CalendarTodayIcon from '@mui/icons-material/CalendarToday';
 import DashboardCard from '../DashboardCard/DashboardCard'
 import { isoDateLocal } from '../../utils/date';
 
@@ -19,8 +24,11 @@ function addMonths(d: Date, n: number) {
 
 export default function CourtCalendar({ courts, selectedDate, onSelectDate }: Props) {
   const theme = useTheme()
+  const isLight = theme.palette.mode === 'light';
   const [cursorMonth, setCursorMonth] = useState<Date>(() => startOfMonth(new Date()));
   const [focusedDate, setFocusedDate] = useState<string | undefined>(selectedDate);
+  const [showMonthPicker, setShowMonthPicker] = useState(false);
+  const monthInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     setFocusedDate(selectedDate || undefined);
@@ -108,6 +116,26 @@ export default function CourtCalendar({ courts, selectedDate, onSelectDate }: Pr
     setCursorMonth(prev => addMonths(prev, 1));
   }
 
+  function handleMonthChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const value = e.target.value; // format: yyyy-mm
+    if (!value) return;
+    const [year, month] = value.split('-').map(Number);
+    if (year && month) {
+      setCursorMonth(new Date(year, month - 1, 1));
+      setShowMonthPicker(false);
+    }
+  }
+
+  function handleMonthDisplayClick() {
+    setShowMonthPicker(true);
+    // Focus the input after it renders
+    setTimeout(() => {
+      monthInputRef.current?.showPicker?.();
+    }, 0);
+  }
+
+  const monthInputValue = `${cursorMonth.getFullYear()}-${String(cursorMonth.getMonth() + 1).padStart(2, '0')}`;
+
   function selectDate(d: Date) {
     const iso = isoDateLocal(d);
     setFocusedDate(iso);
@@ -141,18 +169,114 @@ export default function CourtCalendar({ courts, selectedDate, onSelectDate }: Pr
   }
 
   return (
-    <DashboardCard className="mb-8" sx={{ p: 3 }}>
-      <div className="flex items-center justify-between mb-3">
-        <h3 className="text-xl font-semibold" style={{ color: theme.palette.primary.main }}>Court Availability Calendar</h3>
-        <div className="flex gap-2">
-          <button onClick={handlePrev} className="px-3 py-1 rounded bg-[#271E37] text-white">‹</button>
-          <div className="px-3 py-1 text-sm text-gray-200">{monthYearDisplay}</div>
-          <button onClick={handleNext} className="px-3 py-1 rounded bg-[#271E37] text-white">›</button>
+    <DashboardCard
+      className="mb-6"
+      sx={{
+        p: 4,
+        background: 'linear-gradient(135deg, rgba(76, 57, 124, 0.08) 0%, rgba(69, 72, 161, 0.08) 100%)',
+        border: '1px solid rgba(107, 89, 170, 0.25)',
+        borderRadius: 4,
+        boxShadow: '0 8px 32px rgba(67, 59, 130, 0.12)'
+      }}
+    >
+        <div className="flex items-center justify-between mb-5 flex-wrap gap-3">
+          <Stack direction="row" alignItems="center" spacing={2}>
+            <Box
+              sx={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                width: 48,
+                height: 48,
+                borderRadius: 2,
+                background: 'linear-gradient(135deg, #4c4a7a 0%, #5a4072 100%)',
+                boxShadow: '0 4px 12px rgba(76, 74, 122, 0.2)'
+              }}
+            >
+              <CalendarTodayIcon sx={{ fontSize: 24, color: '#fff' }} />
+            </Box>
+            <Typography variant="h5" sx={{ fontWeight: 700, color: theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.9)' : theme.palette.primary.main }}>
+              📅 Court Availability
+            </Typography>
+          </Stack>
+        <div className="flex gap-2 items-center">
+          <button 
+            onClick={handlePrev} 
+            className="px-4 py-2 rounded-lg text-white font-bold transition-all duration-300 hover:scale-110 shadow-lg"
+            style={{
+              background: isLight
+                ? 'linear-gradient(135deg, #22c55e 0%, #16a34a 100%)'
+                : 'linear-gradient(135deg, #4c4a7a 0%, #5a4072 100%)',
+              boxShadow: isLight
+                ? '0 6px 16px rgba(34, 197, 94, 0.3)'
+                : '0 4px 12px rgba(76, 74, 122, 0.2)'
+            }}
+          >
+            ‹
+          </button>
+          {showMonthPicker ? (
+            <TextField
+              inputRef={monthInputRef}
+              type="month"
+              value={monthInputValue}
+              onChange={handleMonthChange}
+              onBlur={() => setShowMonthPicker(false)}
+              size="small"
+              autoFocus
+              sx={{
+                minWidth: '140px',
+                '& .MuiInputBase-root': {
+                  bgcolor: 'transparent',
+                  color: isLight ? '#047857' : '#a78bfa',
+                  height: '32px',
+                  fontSize: '0.875rem'
+                },
+                '& .MuiOutlinedInput-notchedOutline': { borderColor: 'transparent' },
+                '&:hover .MuiOutlinedInput-notchedOutline': { borderColor: 'transparent' },
+                '& .Mui-focused .MuiOutlinedInput-notchedOutline': { borderColor: 'transparent' }
+              }}
+            />
+          ) : (
+            <button 
+              onClick={handleMonthDisplayClick}
+              className="px-5 py-2 text-base font-bold rounded-lg cursor-pointer transition-all duration-300 hover:scale-105 shadow-md" 
+              style={{ 
+                background: isLight
+                  ? 'linear-gradient(135deg, rgba(34, 197, 94, 0.12) 0%, rgba(16, 185, 129, 0.12) 100%)'
+                  : 'linear-gradient(135deg, rgba(76, 74, 122, 0.12) 0%, rgba(90, 64, 114, 0.12) 100%)',
+                color: isLight ? '#047857' : 'rgba(255,255,255,0.85)',
+                border: isLight ? '1px solid rgba(34, 197, 94, 0.35)' : '1px solid rgba(107, 89, 170, 0.3)',
+                minWidth: '180px',
+                textAlign: 'center'
+              }}
+            >
+              {monthYearDisplay}
+            </button>
+          )}
+          <button 
+            onClick={handleNext} 
+            className="px-4 py-2 rounded-lg text-white font-bold transition-all duration-300 hover:scale-110 shadow-lg"
+            style={{
+              background: isLight
+                ? 'linear-gradient(135deg, #22c55e 0%, #16a34a 100%)'
+                : 'linear-gradient(135deg, #4c4a7a 0%, #5a4072 100%)',
+              boxShadow: isLight
+                ? '0 6px 16px rgba(34, 197, 94, 0.3)'
+                : '0 4px 12px rgba(76, 74, 122, 0.2)'
+            }}
+          >
+            ›
+          </button>
         </div>
       </div>
-      <div className="grid grid-cols-7 gap-1 text-center">
+      <div className="grid grid-cols-7 gap-2 text-center mt-4 mb-2">
         {['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(wk => (
-          <div key={wk} className="text-xs text-gray-400">{wk}</div>
+          <div key={wk} className="text-sm font-bold" style={{ 
+            color: theme.palette.mode === 'dark' ? 'rgba(139, 116, 184, 0.8)' : theme.palette.primary.main,
+            padding: '8px 0'
+          }}>
+            {wk}
+          </div>
         ))}
       </div>
       <div className="grid grid-cols-7 gap-2 mt-2">
@@ -167,17 +291,55 @@ export default function CourtCalendar({ courts, selectedDate, onSelectDate }: Pr
               onClick={() => selectDate(day)}
               onKeyDown={(e) => onKeyDown(e as any, day)}
               aria-pressed={isSelected}
-              className={`p-2 rounded-md text-left focus:outline-none ${isSelected ? 'ring-2' : ''}`}
+              className={`p-3 rounded-xl text-left focus:outline-none transition-all duration-300 ${isSelected ? 'ring-2 ring-offset-2' : ''}`}
               style={{
-                background: inMonth ? (theme.palette.mode === 'dark' ? '#271E37' : 'rgba(255,255,255,0.85)') : 'transparent',
-                color: inMonth ? (theme.palette.mode === 'dark' ? '#fff' : '#111827') : '#9ca3af'
+                background: isSelected 
+                  ? (isLight
+                    ? 'linear-gradient(135deg, #34d399 0%, #059669 100%)'
+                    : 'linear-gradient(135deg, #4c4a7a 0%, #5a4072 100%)')
+                  : inMonth 
+                  ? (theme.palette.mode === 'dark'
+                    ? 'linear-gradient(135deg, rgba(29, 25, 43, 0.6) 0%, rgba(41, 32, 62, 0.4) 100%)'
+                    : 'linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%)')
+                  : 'transparent',
+                color: isSelected
+                  ? '#fff'
+                  : (inMonth
+                    ? (isLight ? '#065f46' : 'rgba(255,255,255,0.85)')
+                    : '#6b7280'),
+                border: isSelected
+                  ? (isLight ? '1px solid rgba(34, 197, 94, 0.5)' : '1px solid rgba(107, 89, 170, 0.5)')
+                  : inMonth
+                    ? (isLight ? '1px solid rgba(34, 197, 94, 0.18)' : '1px solid rgba(107, 89, 170, 0.15)')
+                    : 'none',
+                transform: isSelected ? 'scale(1.05)' : 'scale(1)',
+                boxShadow: isSelected
+                  ? (isLight ? '0 10px 20px rgba(34, 197, 94, 0.25)' : '0 8px 16px rgba(76, 74, 122, 0.25)')
+                  : count > 0
+                    ? (isLight ? '0 4px 12px rgba(21, 128, 61, 0.15)' : '0 2px 8px rgba(21, 128, 61, 0.15)')
+                    : 'none',
+                cursor: 'pointer',
+                fontWeight: isSelected || count > 0 ? '700' : '500'
               }}
               title={`${iso} - ${count} available slot(s)`}
             >
               <div className="flex items-center justify-between">
-                <span className={`font-medium ${inMonth ? 'text-white' : 'text-gray-500'}`}>{day.getDate()}</span>
+                <span style={{ fontSize: '1rem' }}>{day.getDate()}</span>
                 {count > 0 && (
-                  <span className="inline-flex items-center justify-center bg-green-500 text-white text-xs px-2 py-0.5 rounded-full">{count}</span>
+                  <span 
+                    className="inline-flex items-center justify-center text-white text-xs px-2 py-1 rounded-full font-bold shadow-lg"
+                    style={{
+                      background: isLight
+                        ? 'linear-gradient(135deg, #16a34a 0%, #047857 100%)'
+                        : 'linear-gradient(135deg, #15803d 0%, #166534 100%)',
+                      boxShadow: isLight
+                        ? '0 4px 12px rgba(21, 128, 61, 0.2)'
+                        : '0 2px 8px rgba(21, 128, 61, 0.25)',
+                      minWidth: '24px'
+                    }}
+                  >
+                    {count}
+                  </span>
                 )}
               </div>
             </button>
