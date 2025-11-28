@@ -503,7 +503,7 @@ export default function StudentHome() {
                   </IconButton>
                 </>
               )}
-              <Box sx={{ overflow: 'hidden', position: 'relative' }}>
+              <Box sx={{ overflow: 'hidden', position: 'relative', py: { xs: 1, sm: 1.5 } }}>
                 <Box
                   sx={{
                     display: 'flex',
@@ -722,7 +722,7 @@ export default function StudentHome() {
   }, [selectedEvent]);
 
   return (
-    <Box sx={{ bgcolor: 'common.white', minHeight: '100vh' }}>
+    <Box sx={{ bgcolor: (theme) => theme.palette.background.default, minHeight: '100vh' }}>
       <PageContainer>
       <Stack spacing={4}>
         <Box
