@@ -31,6 +31,7 @@ import DialogActions from '@mui/material/DialogActions'
 import Alert from '@mui/material/Alert'
 import Rating from '@mui/material/Rating'
 import CircularProgress from '@mui/material/CircularProgress'
+import Badge from '@mui/material/Badge'
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore'
 import CheckCircleIcon from '@mui/icons-material/CheckCircle'
 import PersonAddIcon from '@mui/icons-material/PersonAdd'
@@ -38,28 +39,45 @@ import PersonIcon from '@mui/icons-material/Person'
 import Card from '@mui/material/Card'
 import CardHeader from '@mui/material/CardHeader'
 import CardContent from '@mui/material/CardContent'
-import CardActions from '@mui/material/CardActions'
+import CardMedia from '@mui/material/CardMedia'
+import Divider from '@mui/material/Divider'
 import IconButton from '@mui/material/IconButton'
 import EditIcon from '@mui/icons-material/Edit'
 import ArchiveIcon from '@mui/icons-material/Archive'
 import CloseIcon from '@mui/icons-material/Close'
 import DeleteIcon from '@mui/icons-material/Delete'
 import Grid from '@mui/material/Grid'
+import Menu from '@mui/material/Menu'
+import useMediaQuery from '@mui/material/useMediaQuery'
 import Box from '@mui/material/Box'
 import Typography from '@mui/material/Typography'
 import Stack from '@mui/material/Stack'
 import FavoriteIcon from '@mui/icons-material/Favorite'
 import FavoriteBorderIcon from '@mui/icons-material/FavoriteBorder'
-import MoreVertIcon from '@mui/icons-material/MoreVert'
 import SchoolIcon from '@mui/icons-material/School'
 import StorefrontIcon from '@mui/icons-material/Storefront'
+import MoreVertIcon from '@mui/icons-material/MoreVert'
+import ChatBubbleOutlineIcon from '@mui/icons-material/ChatBubbleOutline'
 
 interface EventCardProps {
   event: Event
   onParticipantsUpdate?: (eventId: string, userId: string, isRegistering: boolean) => void
   onEventUpdate?: () => void
   onFavoriteToggle?: () => void
-  view?: 'grid' | 'list'
+}
+
+const EVENT_TYPE_IMAGES: Record<string, string> = {
+  workshop: 'https://images.unsplash.com/photo-1529333166437-7750a6dd5a70?auto=format&fit=crop&w=900&q=80',
+  trip: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=900&q=80',
+  bazaar: 'https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&fit=crop&w=900&q=80',
+  booth: 'https://images.unsplash.com/photo-1523475472560-d2df97ec485c?auto=format&fit=crop&w=900&q=80',
+  conference: 'https://images.unsplash.com/photo-1503424886307-b090341d25d1?auto=format&fit=crop&w=900&q=80',
+  default: 'https://images.unsplash.com/photo-1469474968028-56623f02e42e?auto=format&fit=crop&w=900&q=80'
+}
+
+const getEventImage = (eventType?: string) => {
+  const normalized = eventType?.toLowerCase() ?? ''
+  return EVENT_TYPE_IMAGES[normalized] || EVENT_TYPE_IMAGES.default
 }
 
 interface EventComment {
@@ -70,7 +88,7 @@ interface EventComment {
   userId?: string
 }
 
-export default function EventCard({ event, onParticipantsUpdate, onEventUpdate, onFavoriteToggle, view = 'grid' }: EventCardProps) {
+export default function EventCard({ event, onParticipantsUpdate, onEventUpdate, onFavoriteToggle }: EventCardProps) {
   const navigate = useNavigate()
   const [organizer, setOrganizer] = useState<User | null>(null)
   const [professorParticipants, setProfessorParticipants] = useState<User[]>([])
@@ -108,6 +126,9 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate, 
   const [showParticipantsList, setShowParticipantsList] = useState(false)
   const [workshopParticipants, setWorkshopParticipants] = useState<User[]>([])
   const [loadingParticipants, setLoadingParticipants] = useState(false)
+  const [expandedDescription, setExpandedDescription] = useState(false)
+  const [expandedCardOpen, setExpandedCardOpen] = useState(false)
+  const [actionsAnchorEl, setActionsAnchorEl] = useState<HTMLElement | null>(null)
   const isUpcoming = new Date(event.startTime) > new Date()
   // Get current user info from JWT in localStorage
   function getCurrentUserInfo() {
@@ -536,7 +557,11 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate, 
           variant="contained"
           color="success"
           startIcon={<CheckCircleIcon />}
-          sx={{ textTransform: 'none' }}
+          sx={{
+            ...pillButtonSx,
+            boxShadow: '0 12px 25px rgba(46, 125, 50, 0.35)',
+            '&:hover': { boxShadow: '0 18px 35px rgba(46, 125, 50, 0.45)' }
+          }}
           title="Click to unregister (if event is 14+ days away)"
         >
           {isCancelling ? <CircularProgress size={16} color="inherit" /> : 'Registered (Click to Cancel)'}
@@ -563,7 +588,7 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate, 
           variant="contained"
           color="primary"
           startIcon={isRegistering ? <CircularProgress size={16} color="inherit" /> : <PersonAddIcon />}
-          sx={{ textTransform: 'none' }}
+          sx={gradientButtonSx}
         >
           {isRegistering ? 'Registering...' : 'Register Now'}
         </Button>
@@ -851,81 +876,103 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate, 
   };
 
   const theme = useTheme()
-  const registrationControls = renderRegistrationControls()
-  if (view === 'list') {
-    return (
-      <Card sx={{ p: 2, mb: 2, transition: 'transform 0.12s, box-shadow 0.12s', '&:hover': { transform: 'translateY(-4px)', boxShadow: theme.shadows?.[8] ?? '0 8px 32px rgba(0,0,0,0.2)' } }}>
-        <CardContent>
-          <Grid container spacing={2} alignItems="center">
-            <Grid item sx={{ width: 80 }}>
-              <Avatar sx={{ width: 64, height: 64 }} aria-hidden>
-                {event.eventName ? event.eventName.charAt(0) : event.eventType?.charAt(0) || 'E'}
-              </Avatar>
-            </Grid>
-            <Grid item xs>
-              <Box>
-                <Typography variant="h6" sx={{ color: theme.palette.primary.main }}>{event.eventName}</Typography>
-                <Box sx={{ display: 'flex', gap: 1, mt: 1, alignItems: 'center' }}>
-                  <Chip size="small" label={event.eventType.toUpperCase()} />
-                  {isOwner && event.eventType === 'workshop' && (
-                    <Chip size="small" label="Owner" color="success" />
-                  )}
-                  {((isOwner || isEventsOffice) && editRequestedFlag && event.eventType === 'workshop') && (
-                    <Chip size="small" label="Edit Requested" color="warning" />
-                  )}
-                  {event.eventType === 'workshop' && event.status && (
-                    <Chip size="small" label={event.status.charAt(0).toUpperCase() + event.status.slice(1)} color={event.status === 'published' ? 'success' : 'primary'} />
-                  )}
-                </Box>
-              </Box>
-            </Grid>
-            <Grid item>
-              <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1 }}>
-                {isUpcoming && canRegister && (
-                  <IconButton
-                    onClick={handleToggleFavorite}
-                    disabled={isTogglingFavorite}
-                    aria-label={isFavorited ? 'Remove from Favorites' : 'Add to Favorites'}
-                  >
-                    {isFavorited ? <FavoriteIcon color="error" /> : <FavoriteBorderIcon />}
-                  </IconButton>
-                )}
-                {!isUpcoming && (
-                  <Chip size="small" label="Past Event" />
-                )}
-              </Box>
-            </Grid>
-          </Grid>
-        </CardContent>
-        <CardContent>
-          {/* Main content (dates, description, organizer, etc.). Converted to MUI components */}
-          <Box sx={{ mb: 2 }}>
-            {event.eventType && <Typography variant="body2" sx={{ mb: 0.5 }}>{formatDate(event.startTime)} - {formatDate(event.endTime)}</Typography>}
-            <Typography variant="body2" color="text.secondary">{event.location || 'Location not specified'}</Typography>
-          </Box>
-          <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>{event.description}</Typography>
-        </CardContent>
-        <CardActions>
-          {isUpcoming && registrationControls && (
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-              {registrationControls}
-            </Box>
-          )}
-          {/* Right side actions - archive/edit/delete etc. */}
-          <Box sx={{ ml: 'auto' }}>
-            {isEventsOffice && event.eventType === 'trip' && (
-              <IconButton onClick={handleEditTrip}><MoreVertIcon /></IconButton>
-            )}
-          </Box>
-        </CardActions>
-      </Card>
-    )
+  const isSmall = useMediaQuery(theme.breakpoints.down('sm'))
+  const pillButtonSx = {
+    borderRadius: 999,
+    textTransform: 'none',
+    fontWeight: 600,
+    px: 3
   }
+  const gradientButtonSx = {
+    ...pillButtonSx,
+    backgroundImage: `linear-gradient(135deg, ${theme.palette.primary.main}, ${theme.palette.secondary?.main ?? theme.palette.primary.light})`,
+    boxShadow: '0 12px 25px rgba(0,0,0,0.25)',
+    '&:hover': {
+      boxShadow: '0 18px 35px rgba(0,0,0,0.35)',
+      opacity: 0.95
+    }
+  }
+  const registrationControls = renderRegistrationControls()
   
-  // Default grid view
   return (
     <>
-    <Card sx={{ p: 2, mb: 2, transition: 'transform 0.12s, box-shadow 0.12s', '&:hover': { transform: 'translateY(-4px)', boxShadow: theme.shadows?.[8] ?? '0 8px 32px rgba(0,0,0,0.2)' } }}>
+      {/* Compact summary card - click to open full details */}
+      {!expandedCardOpen && (
+        <Card
+          onClick={() => setExpandedCardOpen(true)}
+          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') setExpandedCardOpen(true) }}
+          role="button"
+          tabIndex={0}
+          sx={{
+            p: 1,
+            mb: 2,
+            cursor: 'pointer',
+            height: 'auto',
+            display: 'flex',
+            gap: 2,
+            alignItems: 'center',
+            border: '1px solid rgba(255,255,255,0.04)',
+            transition: 'transform 0.18s ease, box-shadow 0.18s ease',
+            '&:hover': {
+              transform: 'translateY(-4px)',
+              boxShadow: '0 8px 20px rgba(0,0,0,0.12)'
+            }
+          }}
+        >
+          <CardMedia
+            component="img"
+            image={getEventImage(event.eventType)}
+            alt={`${event.eventType ?? 'event'} hero image`}
+            loading="lazy"
+            sx={{ width: 160, height: 96, objectFit: 'cover', borderRadius: 1, flexShrink: 0 }}
+          />
+          <Box sx={{ flex: 1, minWidth: 0 }}>
+            <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>{event.eventName}</Typography>
+            <Stack direction="row" spacing={1} alignItems="center" sx={{ my: 0.5, flexWrap: 'wrap' }}>
+              <Chip size="small" label={event.eventType.toUpperCase()} />
+              <Typography variant="caption" color="text.secondary">{formatDate(event.startTime)}</Typography>
+            </Stack>
+            <Typography variant="body2" color="text.secondary" sx={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{event.description}</Typography>
+          </Box>
+        </Card>
+      )}
+
+      {/* Full card - hidden until expandedCardOpen is true */}
+      <Card
+        sx={{
+          p: 2,
+          mb: 2,
+          height: '100%',
+          display: expandedCardOpen ? 'flex' : 'none',
+          flexDirection: 'column',
+          border: '1px solid rgba(255,255,255,0.05)',
+          transition: 'transform 0.25s ease, box-shadow 0.25s ease, border 0.25s ease',
+          '&:hover': {
+            transform: 'translateY(-6px) scale(1.01)',
+            boxShadow: '0 25px 50px rgba(0,0,0,0.35)',
+            borderColor: 'rgba(167,139,250,0.45)'
+          }
+        }}
+      >
+        {/* Close button for expanded full view */}
+        {expandedCardOpen && (
+          <IconButton
+            onClick={() => setExpandedCardOpen(false)}
+            aria-label="Close details"
+            size="small"
+            sx={{ position: 'absolute', right: 8, top: 8, zIndex: 6 }}
+          >
+            <CloseIcon />
+          </IconButton>
+        )}
+      <CardMedia
+        component="img"
+        image={getEventImage(event.eventType)}
+        alt={`${event.eventType ?? 'event'} hero image`}
+        loading="lazy"
+        sx={{ borderRadius: 2, height: 200, objectFit: 'cover', objectPosition: 'center', mb: 2 }}
+      />
+      <Divider sx={{ mb: 2, borderColor: 'rgba(255,255,255,0.08)', borderBottomWidth: 2 }} />
       <CardHeader
         title={<Typography variant="h6" sx={{ color: theme.palette.primary.main }}>{event.eventName}</Typography>}
         subheader={
@@ -936,7 +983,7 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate, 
             {event.eventType === 'workshop' && event.status && <Chip size="small" label={event.status.charAt(0).toUpperCase() + event.status.slice(1)} color={event.status === 'published' ? 'success' : 'primary'} />}
           </Stack>
         }
-        action={<Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
+        action={<Box sx={{ display: 'flex', gap: 1, alignItems: 'center', minWidth: 0 }}>
           {isUpcoming && canRegister && (
             <IconButton
               onClick={handleToggleFavorite}
@@ -950,54 +997,185 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate, 
         </Box>}
       />
       <CardContent>
-        <Typography variant="body2" color="text.secondary">{event.description}</Typography>
-        <Grid container spacing={2} sx={{ mt: 2 }}>
-          <Grid item xs={12} sm={6} md={3}>
-            <Box sx={{ bgcolor: 'background.paper', p: 2, borderRadius: 1 }}>
-              <Typography variant="overline" color="text.secondary">Location</Typography>
-              <Typography variant="body2">{event.location}</Typography>
-            </Box>
-          </Grid>
-          <Grid item xs={12} sm={6} md={3}>
-            <Box sx={{ bgcolor: 'background.paper', p: 2, borderRadius: 1 }}>
-              <Typography variant="overline" color="text.secondary">Organized by</Typography>
-              <Typography variant="body2">{organizer ? getDisplayName(organizer) : 'Loading...'}</Typography>
-              {organizer && <Typography variant="caption" color="text.secondary">{organizer.email}</Typography>}
-            </Box>
-          </Grid>
-          <Grid item xs={12} sm={6} md={3}>
-            <Box sx={{ bgcolor: 'background.paper', p: 2, borderRadius: 1 }}>
-              <Typography variant="overline" color="text.secondary">Start Time</Typography>
+        {/* Keep card functionality intact; this clamp only affects presentation */}
+        {!expandedDescription ? (
+          <Typography
+            variant="body2"
+            color="text.secondary"
+            title={event.description}
+            sx={{
+              display: '-webkit-box',
+              WebkitLineClamp: 4,
+              WebkitBoxOrient: 'vertical',
+              overflow: 'hidden',
+              minHeight: 96
+            }}
+          >
+            {event.description}
+          </Typography>
+        ) : (
+          <Typography variant="body2" color="text.secondary" title={event.description} sx={{ minHeight: 24 }}>
+            {event.description}
+          </Typography>
+        )}
+        {event.description && event.description.length > 220 && (
+          <Box sx={{ mt: 1 }}>
+            <Button size="small" onClick={() => setExpandedDescription(s => !s)} sx={{ textTransform: 'none' }}>
+              {expandedDescription ? 'Show less' : 'Read more'}
+            </Button>
+          </Box>
+        )}
+        <Stack
+          direction={{ xs: 'column', lg: 'row' }}
+          spacing={2}
+          useFlexGap
+          sx={{ mt: 3, flexWrap: 'wrap', zIndex: 0 }}
+        >
+          {[{
+            label: 'Location',
+            content: (
+              <Typography variant="body2" sx={{ wordBreak: 'break-word' }}>
+                {event.location || 'Location not specified'}
+              </Typography>
+            )
+          }, {
+            label: 'Organized by',
+            content: (
+              <Box>
+                <Typography variant="body2" sx={{ wordBreak: 'break-word' }}>
+                  {organizer ? getDisplayName(organizer) : 'Loading...'}
+                </Typography>
+                {organizer && (
+                  <Typography
+                    variant="caption"
+                    color="text.secondary"
+                    sx={{ wordBreak: 'break-word', display: 'block' }}
+                  >
+                    {organizer.email}
+                  </Typography>
+                )}
+              </Box>
+            )
+          }, {
+            label: 'Start Time',
+            content: (
               <Typography variant="body2">{formatDate(event.startTime)}</Typography>
-            </Box>
-          </Grid>
-          <Grid item xs={12} sm={6} md={3}>
-            <Box sx={{ bgcolor: 'background.paper', p: 2, borderRadius: 1 }}>
-              <Typography variant="overline" color="text.secondary">End Time</Typography>
+            )
+          }, {
+            label: 'End Time',
+            content: (
               <Typography variant="body2">{formatDate(event.endTime)}</Typography>
+            )
+          }].map(({ label, content }) => (
+            <Box
+              key={label}
+              sx={{
+                flex: { xs: '1 1 100%', lg: '1 1 220px' },
+                minWidth: { xs: '100%', lg: 180 },
+                bgcolor: 'background.paper',
+                p: 2,
+                borderRadius: 1,
+                display: 'flex',
+                flexDirection: 'row',
+                alignItems: 'flex-start',
+                gap: 1.5,
+                justifyContent: 'flex-start'
+              }}
+            >
+              {/* Reminder: keep functionality intact while changing layout */}
+              <Typography
+                variant="overline"
+                color="text.secondary"
+                sx={{ letterSpacing: '0.08em', width: 110, flexShrink: 0, textAlign: 'left' }}
+              >
+                {label}
+              </Typography>
+              <Box sx={{ flex: 1, minWidth: 0, textAlign: 'left' }}>{content}</Box>
             </Box>
-          </Grid>
-        </Grid>
+          ))}
+        </Stack>
       </CardContent>
 
       {/* Reviews / Ratings */}
       <Box sx={{ mt: 4, mb: 4, borderTop: `1px solid ${theme.palette.divider}`, pt: 3 }}>
-        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2 }}>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2, flexWrap: 'wrap', gap: 1 }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, minWidth: 0 }}>
             {avgRating ? (
               <Rating value={Number(avgRating)} precision={0.5} readOnly />
             ) : (
               <Typography variant="body2" color="text.secondary">No ratings yet</Typography>
             )}
-            <Typography variant="body2" color="text.secondary">{comments.length} comment{comments.length !== 1 ? 's' : ''}</Typography>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+              <Badge badgeContent={comments.length} color="primary" max={99}>
+                <ChatBubbleOutlineIcon fontSize="small" color="action" />
+              </Badge>
+              <Box
+                onClick={() => {
+                  try {
+                    const el = document.getElementById(`event-comments-${event._id}`)
+                    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                  } catch (e) {
+                    /* ignore in non-browser env */
+                  }
+                }}
+                sx={{ cursor: 'pointer' }}
+                role="button"
+                tabIndex={0}
+                title={`${comments.length} comment${comments.length !== 1 ? 's' : ''}`}
+                aria-label={`View ${comments.length} comment${comments.length !== 1 ? 's' : ''}`}
+              >
+                <Typography variant="body2" color="text.secondary">
+                  comments
+                </Typography>
+              </Box>
+            </Box>
           </Box>
 
           {allowedToComment && currentUserId && (
-            <Box>
-              <Button size="small" variant={showRatingForm ? 'outlined' : 'contained'} color="primary" onClick={() => { const next = !showRatingForm; if (next) { const userEntry = comments.find((c: EventComment) => c.rating && ((c.userId && String(c.userId) === String(currentUserId)) || (c.user && (c.user._id ? String(c.user._id) === String(currentUserId) : false)))); if (userEntry) setReviewRating(Number(userEntry.rating)); } else { setReviewRating(undefined) } setShowRatingForm(next) }} sx={{ mr: 1 }}>{showRatingForm ? 'Cancel' : (hasUserRated ? 'Change Rating' : 'Rate')}</Button>
-              <Button size="small" variant="outlined" color="primary" onClick={() => setShowReviewForm(s => !s)}>{showReviewForm ? 'Cancel' : 'Comment'}</Button>
-              {hasUserRated && <Typography variant="caption" color="text.secondary" sx={{ ml: 1 }}>(You have rated this event)</Typography>}
-            </Box>
+            isSmall ? (
+              <>
+                <IconButton size="small" onClick={(e) => setActionsAnchorEl(e.currentTarget as HTMLElement)} aria-label="Open actions">
+                  <MoreVertIcon />
+                </IconButton>
+                <Menu anchorEl={actionsAnchorEl} open={Boolean(actionsAnchorEl)} onClose={() => setActionsAnchorEl(null)}>
+                  <MenuItem onClick={() => {
+                    const next = !showRatingForm
+                    if (next) {
+                      const userEntry = comments.find((c: EventComment) => c.rating && ((c.userId && String(c.userId) === String(currentUserId)) || (c.user && (c.user._id ? String(c.user._id) === String(currentUserId) : false))))
+                      if (userEntry) setReviewRating(Number(userEntry.rating))
+                    } else {
+                      setReviewRating(undefined)
+                    }
+                    setShowRatingForm(next)
+                    setActionsAnchorEl(null)
+                  }}>{showRatingForm ? 'Cancel Rating' : (hasUserRated ? 'Change Rating' : 'Rate')}</MenuItem>
+                  <MenuItem onClick={() => { setShowReviewForm(s => !s); setActionsAnchorEl(null) }}>{showReviewForm ? 'Cancel Comment' : 'Comment'}</MenuItem>
+                </Menu>
+                {hasUserRated && <Typography variant="caption" color="text.secondary" sx={{ ml: 1 }}>(You have rated this event)</Typography>}
+              </>
+            ) : (
+              <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', justifyContent: 'flex-end', flexWrap: 'wrap', minWidth: 0 }}>
+                <Button
+                  size="small"
+                  variant={showRatingForm ? 'outlined' : 'contained'}
+                  color="primary"
+                  onClick={() => { const next = !showRatingForm; if (next) { const userEntry = comments.find((c: EventComment) => c.rating && ((c.userId && String(c.userId) === String(currentUserId)) || (c.user && (c.user._id ? String(c.user._id) === String(currentUserId) : false)))); if (userEntry) setReviewRating(Number(userEntry.rating)); } else { setReviewRating(undefined) } setShowRatingForm(next) }}
+                  sx={{ ...pillButtonSx, px: { xs: 1.25, sm: 2 }, whiteSpace: 'nowrap' }}
+                >
+                  {showRatingForm ? 'Cancel' : (hasUserRated ? 'Change Rating' : 'Rate')}
+                </Button>
+                <Button
+                  size="small"
+                  variant="outlined"
+                  color="primary"
+                  onClick={() => setShowReviewForm(s => !s)}
+                  sx={{ ...pillButtonSx, px: { xs: 1.25, sm: 2 }, whiteSpace: 'nowrap' }}
+                >
+                  {showReviewForm ? 'Cancel' : 'Comment'}
+                </Button>
+                {hasUserRated && <Typography variant="caption" color="text.secondary" sx={{ ml: 1 }}>(You have rated this event)</Typography>}
+              </Box>
+            )
           )}
         </Box>
 
@@ -1008,7 +1186,15 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate, 
               <MenuItem value="">Select</MenuItem>
               {[1,2,3,4,5].map(n => <MenuItem key={n} value={String(n)}>{n}</MenuItem>)}
             </TextField>
-            <Button type="button" disabled={submittingRating || reviewRating === undefined} onClick={handleSubmitRatingOnly} variant="contained">{submittingRating ? 'Submitting...' : 'Submit Rating'}</Button>
+            <Button
+              type="button"
+              disabled={submittingRating || reviewRating === undefined}
+              onClick={handleSubmitRatingOnly}
+              variant="contained"
+              sx={gradientButtonSx}
+            >
+              {submittingRating ? 'Submitting...' : 'Submit Rating'}
+            </Button>
           </Box>
         )}
 
@@ -1016,26 +1202,38 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate, 
           <Box sx={{ mb: 2 }}>
             <TextField value={reviewText} onChange={e => setReviewText(e.target.value)} placeholder="Write a short comment" multiline minRows={3} fullWidth sx={{ mb: 1 }} />
             <Box sx={{ display: 'flex', gap: 1 }}>
-              <Button type="button" disabled={submittingComment || reviewText.trim() === ''} onClick={handleSubmitCommentOnly} variant="contained">{submittingComment ? 'Submitting...' : 'Submit Comment'}</Button>
+              <Button
+                type="button"
+                disabled={submittingComment || reviewText.trim() === ''}
+                onClick={handleSubmitCommentOnly}
+                variant="contained"
+                sx={gradientButtonSx}
+              >
+                {submittingComment ? 'Submitting...' : 'Submit Comment'}
+              </Button>
             </Box>
           </Box>
         )}
 
         {comments.length > 0 && (
-          <List>
+          <List id={`event-comments-${event._id}`}>
             {comments.map(c => (
               <div key={c._id}>
-                <ListItem alignItems="flex-start" sx={{ bgcolor: 'background.paper', borderRadius: 1, mb: 1 }}>
+                <ListItem alignItems="flex-start" sx={{ bgcolor: 'background.paper', borderRadius: 1, mb: 1, position: 'relative' }}>
                   <ListItemAvatar>
                     <Avatar>{c.user?.firstName?.charAt(0) ?? c.user?.name?.charAt(0) ?? 'U'}</Avatar>
                   </ListItemAvatar>
-                  <ListItemText primary={c.user?.firstName || c.user?.name || c.user?.email || 'User'} secondary={
+                  <ListItemText sx={{ pr: 6, wordBreak: 'break-word' }} primary={c.user?.firstName || c.user?.name || c.user?.email || 'User'} secondary={
                     <Box>
                       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>{c.rating ? <Rating value={Number(c.rating)} size="small" readOnly /> : null}</Box>
                         {isAdmin && (
                           <ListItemSecondaryAction>
-                            <Button size="small" color="error" onClick={async () => {
+                            <Button
+                              size="small"
+                              color="error"
+                              sx={{ ...pillButtonSx, px: 2 }}
+                              onClick={async () => {
                               if (!confirm('Remove comment text? This will preserve the numeric rating.')) return
                               try {
                                 await deleteEventComment(event._id, c._id)
@@ -1053,7 +1251,7 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate, 
                           </ListItemSecondaryAction>
                         )}
                       </Box>
-                      {c.text && <Typography sx={{ mt: 1 }}>{c.text}</Typography>}
+                      {c.text && <Typography sx={{ mt: 1, overflowWrap: 'anywhere' }}>{c.text}</Typography>}
                     </Box>
                   }/>
                 </ListItem>
@@ -1115,7 +1313,12 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate, 
                   <Typography variant="overline" color="text.secondary">Workshop Participants</Typography>
                   <Typography variant="body2">{event.participants?.length || 0} / {event.capacity} spots filled {event.capacity - (event.participants?.length || 0) > 0 && (<Typography component="span" sx={{ color: 'success.main', ml: 1 }}>({event.capacity - (event.participants?.length || 0)} spots remaining)</Typography>)}</Typography>
                 </Box>
-                <Button size="small" onClick={handleToggleParticipantsList} endIcon={<ExpandMoreIcon sx={{ transform: showParticipantsList ? 'rotate(180deg)' : 'rotate(0deg)' }} />}>
+                <Button
+                  size="small"
+                  onClick={handleToggleParticipantsList}
+                  endIcon={<ExpandMoreIcon sx={{ transform: showParticipantsList ? 'rotate(180deg)' : 'rotate(0deg)' }} />}
+                  sx={{ ...pillButtonSx, px: 2 }}
+                >
                   {showParticipantsList ? 'Hide' : 'View'} List
                 </Button>
               </Box>
@@ -1183,12 +1386,29 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate, 
               <Grid container spacing={2}>
                 {event.companies.map((company, index) => (
                   <Grid item xs={12} md={6} key={index}>
-                    <Box sx={{ bgcolor: 'background.paper', p: 2, borderRadius: 1, border: `1px solid ${theme.palette.divider}` }}>
+                    <Box
+                      sx={{
+                        bgcolor: 'background.paper',
+                        p: 2,
+                        borderRadius: 1,
+                        border: `1px solid ${theme.palette.divider}`,
+                        minHeight: 96,
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: 0.5
+                      }}
+                    >
                       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
                         <Typography variant="body2">Vendor #{index + 1}</Typography>
                         <Chip label={`${company.boothSize} booth`} size="small" />
                       </Box>
-                      <Typography variant="caption" color="text.secondary">ID: {company.vendorParticipants}</Typography>
+                      <Typography
+                        variant="caption"
+                        color="text.secondary"
+                        sx={{ wordBreak: 'break-word', display: 'block' }}
+                      >
+                        ID: {company.vendorParticipants}
+                      </Typography>
                     </Box>
                   </Grid>
                 ))}
@@ -1206,9 +1426,26 @@ export default function EventCard({ event, onParticipantsUpdate, onEventUpdate, 
                 <Grid container spacing={2}>
                   {event.vendorParticipants.map((vendor, index) => (
                     <Grid item xs={12} md={6} key={index}>
-                      <Box sx={{ p: 2, borderRadius: 1, border: `1px solid ${theme.palette.divider}`, bgcolor: 'background.paper' }}>
+                      <Box
+                        sx={{
+                          p: 2,
+                          borderRadius: 1,
+                          border: `1px solid ${theme.palette.divider}`,
+                          bgcolor: 'background.paper',
+                          minHeight: 96,
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: 0.5
+                        }}
+                      >
                         <Typography variant="body2">Vendor #{index + 1}</Typography>
-                        <Typography variant="caption" color="text.secondary">ID: {vendor}</Typography>
+                        <Typography
+                          variant="caption"
+                          color="text.secondary"
+                          sx={{ wordBreak: 'break-word', display: 'block' }}
+                        >
+                          ID: {vendor}
+                        </Typography>
                       </Box>
                     </Grid>
                   ))}

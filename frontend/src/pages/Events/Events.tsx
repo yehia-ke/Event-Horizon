@@ -1,9 +1,10 @@
 import { useNavigate } from 'react-router-dom'
 import Button from '@mui/material/Button'
-import ToggleButton from '@mui/material/ToggleButton'
-import ToggleButtonGroup from '@mui/material/ToggleButtonGroup'
-import GridViewIcon from '@mui/icons-material/GridView'
-import ViewListIcon from '@mui/icons-material/ViewList'
+import Grid from '@mui/material/Grid'
+import SearchRoundedIcon from '@mui/icons-material/SearchRounded'
+import EventAvailableIcon from '@mui/icons-material/EventAvailable'
+import HistoryToggleOffIcon from '@mui/icons-material/HistoryToggleOff'
+import EmojiEventsIcon from '@mui/icons-material/EmojiEvents'
 import { useTheme } from '@mui/material/styles'
 import { useEffect, useState } from 'react'
 import type { Event } from '../../api/events'
@@ -12,6 +13,8 @@ import EventCard from '../../components/EventCard/EventCard'
 import DashboardLayout from '../Student/components/DashboardLayout'
 import { getSalesReport, type SalesReportEvent } from '../../api/sales'
 import ExcelJS from 'exceljs'
+
+// NOTE: This page uses MUI components; keep all existing functionality intact when refining layout/styling.
 
 // Type for user objects that might be in ownerId
 interface UserReference {
@@ -42,7 +45,6 @@ export default function Events() {
   const [showUpcomingOnly, setShowUpcomingOnly] = useState(false)
   const [showOnlyMine, setShowOnlyMine] = useState(false)
   const [showArchived, setShowArchived] = useState(false)
-  const [view, setView] = useState<'grid'|'list'>('grid')
   const [refreshTrigger, setRefreshTrigger] = useState(0)
   const useServerFilters = search.trim().length > 0 || professorFilter.trim().length > 0 || filterEventType !== '' || locationFilter.trim().length > 0 || startDateFilter !== '' || endDateFilter !== '' || sortBy !== ''
 
@@ -426,6 +428,13 @@ export default function Events() {
             color="primary"
             size="large"
             className="flex items-center gap-2"
+            sx={{
+              borderRadius: '999px',
+              textTransform: 'none',
+              px: 3,
+              boxShadow: '0 15px 30px rgba(0,0,0,0.35)',
+              backgroundImage: `linear-gradient(135deg, ${theme.palette.primary.main}, ${theme.palette.secondary?.main || '#c084fc'})`
+            }}
           >
             <svg 
               className="w-5 h-5 transform transition-transform group-hover:-translate-x-1" 
@@ -620,23 +629,6 @@ export default function Events() {
             Refresh Events
           </button>
 
-          {/* View toggle */}
-          <ToggleButtonGroup
-            value={view}
-            exclusive
-            onChange={(e, v) => { if (v) setView(v) }}
-            size="small"
-            aria-label="view"
-            className="ml-auto"
-          >
-            <ToggleButton value="grid" aria-label="grid view">
-              <GridViewIcon fontSize="small" />
-            </ToggleButton>
-            <ToggleButton value="list" aria-label="list view">
-              <ViewListIcon fontSize="small" />
-            </ToggleButton>
-          </ToggleButtonGroup>
-
           {(currentUserType === 'events_office' || currentUserType === 'eventsoffice') && (
             <button
               onClick={() => navigate('/my-conferences')}
@@ -759,6 +751,7 @@ export default function Events() {
             {useServerFilters ? (
               <section className="mb-12">
                 <div className="flex items-center gap-3 mb-6">
+                  <SearchRoundedIcon className="text-blue-400" fontSize="small" />
                   <div className="h-8 w-1 bg-blue-500 rounded-full"></div>
                   <h2 className="text-2xl font-semibold text-[#a78bfa]">
                     Search Results
@@ -781,18 +774,20 @@ export default function Events() {
                     <p className="text-gray-500 mt-2">Try a different keyword or clear filters.</p>
                   </div>
                 ) : (
-                  <div className={view === 'grid' ? 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6' : 'space-y-6'}>
-                      {filteredEvents.map(event => (
-                      <EventCard 
-                        key={event._id} 
-                        event={event} 
-                        onParticipantsUpdate={updateEventParticipants}
-                        onEventUpdate={refreshEvents}
-                        onFavoriteToggle={refreshEvents}
-                        view={view}
-                      />
+                  <Grid container spacing={{ xs: 2, md: 3 }} sx={{ alignItems: 'stretch' }}>
+                    {filteredEvents.map(event => (
+                      <Grid key={event._id} item xs={12} sm={6} lg={4} sx={{ display: 'flex' }}>
+                        <div className="w-full">
+                          <EventCard 
+                            event={event} 
+                            onParticipantsUpdate={updateEventParticipants}
+                            onEventUpdate={refreshEvents}
+                            onFavoriteToggle={refreshEvents}
+                          />
+                        </div>
+                      </Grid>
                     ))}
-                  </div>
+                  </Grid>
                 )}
               </section>
             ) : (
@@ -801,6 +796,7 @@ export default function Events() {
             {currentUserType === 'professor' && myCreatedWorkshops.length > 0 && (
               <section className="mb-12">
                 <div className="flex items-center gap-3 mb-6">
+                  <EmojiEventsIcon className="text-purple-300" fontSize="small" />
                   <div className="h-8 w-1 bg-purple-500 rounded-full"></div>
                   <h2 className="text-2xl font-semibold text-[#a78bfa]">
                     My Created Workshops
@@ -819,18 +815,20 @@ export default function Events() {
                       </svg>
                       Upcoming ({upcomingCreatedWorkshops.length})
                     </h3>
-                    <div className={view === 'grid' ? 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6' : 'space-y-6'}>
+                    <Grid container spacing={{ xs: 2, md: 3 }} sx={{ alignItems: 'stretch' }}>
                       {upcomingCreatedWorkshops.map(event => (
-                        <EventCard 
-                          key={event._id} 
-                          event={event} 
-                          onParticipantsUpdate={updateEventParticipants}
-                          onEventUpdate={refreshEvents}
-                          onFavoriteToggle={refreshEvents}
-                          view={view}
-                        />
+                        <Grid key={event._id} item xs={12} sm={6} lg={4} sx={{ display: 'flex' }}>
+                          <div className="w-full">
+                            <EventCard 
+                              event={event} 
+                              onParticipantsUpdate={updateEventParticipants}
+                              onEventUpdate={refreshEvents}
+                              onFavoriteToggle={refreshEvents}
+                            />
+                          </div>
+                        </Grid>
                       ))}
-                    </div>
+                    </Grid>
                   </div>
                 )}
                 
@@ -843,18 +841,20 @@ export default function Events() {
                       </svg>
                       Past ({pastCreatedWorkshops.length})
                     </h3>
-                    <div className={view === 'grid' ? 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6' : 'space-y-6'}>
+                    <Grid container spacing={{ xs: 2, md: 3 }} sx={{ alignItems: 'stretch' }}>
                       {pastCreatedWorkshops.map(event => (
-                        <EventCard 
-                          key={event._id} 
-                          event={event} 
-                          onParticipantsUpdate={updateEventParticipants}
-                          onEventUpdate={refreshEvents}
-                          onFavoriteToggle={refreshEvents}
-                          view={view}
-                        />
+                        <Grid key={event._id} item xs={12} sm={6} lg={4} sx={{ display: 'flex' }}>
+                          <div className="w-full">
+                            <EventCard 
+                              event={event} 
+                              onParticipantsUpdate={updateEventParticipants}
+                              onEventUpdate={refreshEvents}
+                              onFavoriteToggle={refreshEvents}
+                            />
+                          </div>
+                        </Grid>
                       ))}
-                    </div>
+                    </Grid>
                   </div>
                 )}
               </section>
@@ -862,6 +862,7 @@ export default function Events() {
 
             <section className="mb-12">
               <div className="flex items-center gap-3 mb-6">
+                <EventAvailableIcon className="text-green-300" fontSize="small" />
                 <div className="h-8 w-1 bg-green-500 rounded-full"></div>
                 <h2 className="text-2xl font-semibold text-[#a78bfa]">
                   Upcoming Events
@@ -879,23 +880,26 @@ export default function Events() {
                   <p className="text-gray-500 mt-2">Check back later for new events!</p>
                 </div>
               ) : (
-                    <div className={view === 'grid' ? 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6' : 'space-y-6'}>
+                <Grid container spacing={{ xs: 2, md: 3 }} sx={{ alignItems: 'stretch' }}>
                   {upcomingEvents.map(event => (
-                    <EventCard 
-                      key={event._id} 
-                      event={event} 
-                      onParticipantsUpdate={updateEventParticipants}
-                      onEventUpdate={refreshEvents}
-                      onFavoriteToggle={refreshEvents}
-                      view={view}
-                    />
+                    <Grid key={event._id} item xs={12} sm={6} lg={4} sx={{ display: 'flex' }}>
+                      <div className="w-full">
+                        <EventCard 
+                          event={event} 
+                          onParticipantsUpdate={updateEventParticipants}
+                          onEventUpdate={refreshEvents}
+                          onFavoriteToggle={refreshEvents}
+                        />
+                      </div>
+                    </Grid>
                   ))}
-                </div>
+                </Grid>
               )}
             </section>
 
             <section>
               <div className="flex items-center gap-3 mb-6">
+                <HistoryToggleOffIcon className="text-gray-300" fontSize="small" />
                 <div className="h-8 w-1 bg-gray-500 rounded-full"></div>
                 <h2 className="text-2xl font-semibold text-[#a78bfa]">
                   Past Events
@@ -913,18 +917,20 @@ export default function Events() {
                   <p className="text-gray-500 mt-2">Events will appear here after they end.</p>
                 </div>
               ) : (
-                <div className="space-y-6">
+                <Grid container spacing={{ xs: 2, md: 3 }} sx={{ alignItems: 'stretch' }}>
                   {pastEvents.map(event => (
-                    <EventCard 
-                      key={event._id} 
-                      event={event} 
-                      onParticipantsUpdate={updateEventParticipants}
-                      onEventUpdate={refreshEvents}
-                      onFavoriteToggle={refreshEvents}
-                      view={view}
-                    />
+                    <Grid key={event._id} item xs={12} sm={6} lg={4} sx={{ display: 'flex' }}>
+                      <div className="w-full">
+                        <EventCard 
+                          event={event} 
+                          onParticipantsUpdate={updateEventParticipants}
+                          onEventUpdate={refreshEvents}
+                          onFavoriteToggle={refreshEvents}
+                        />
+                      </div>
+                    </Grid>
                   ))}
-                </div>
+                </Grid>
               )}
             </section>
             </>
