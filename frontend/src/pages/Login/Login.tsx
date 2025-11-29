@@ -226,7 +226,14 @@ function Login() {
 
   return (
     <PageContainer component="main">
-      <Box sx={{ position: 'fixed', top: '1rem', right: '1rem' }}>
+      <Box
+        sx={(theme) => ({
+          position: 'fixed',
+          top: '1rem',
+          right: '1rem',
+          zIndex: theme.zIndex.appBar,
+        })}
+      >
         <ColorModeIconDropdown size="small" />
       </Box>
       <Stack
