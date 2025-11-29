@@ -70,21 +70,20 @@ h1 {
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
+  html:not([data-mui-color-scheme]) {
     color-scheme: dark;
     color: rgba(255, 255, 255, 0.9);
     background-color: #05070a;
   }
-  html,
-  body,
-  #root {
+  html:not([data-mui-color-scheme]) body,
+  html:not([data-mui-color-scheme]) #root {
     background-color: #05070a;
     color: rgba(255, 255, 255, 0.9);
   }
-  a {
+  html:not([data-mui-color-scheme]) a {
     color: hsl(210, 98%, 70%);
   }
-  a:hover {
+  html:not([data-mui-color-scheme]) a:hover {
     color: hsl(210, 98%, 82%);
   }
 }
