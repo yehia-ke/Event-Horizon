@@ -17,6 +17,7 @@ import AccessTimeIcon from '@mui/icons-material/AccessTime';
 import PeopleIcon from '@mui/icons-material/People';
 import GymCalendar from './GymCalendar';
 import DashboardLayout from '../Student/components/DashboardLayout';
+import PageContainer from '../EventsOffice/components/PageContainer';
 import { isoDateLocal } from '../../utils/date';
 import { getAllSessions } from '../../api/sessions';
 
@@ -241,7 +242,10 @@ const GymSchedule: React.FC = () => {
   }, [sessions]);
 
   return (
-    <DashboardLayout>
+    <PageContainer
+      title="Gym Schedule"
+      breadcrumbs={[{ title: 'Dashboard', href: '/events-office' }, { title: 'Gym Schedule' }]}
+    >
       <Box
         sx={{
           bgcolor: isLight ? lightPalette.background : 'background.default',
@@ -889,7 +893,7 @@ const GymSchedule: React.FC = () => {
         )}
       </Container>
     </Box>
-    </DashboardLayout>
+    </PageContainer>
   );
 };
 

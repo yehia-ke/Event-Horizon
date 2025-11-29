@@ -18,6 +18,7 @@ import SearchIcon from '@mui/icons-material/Search';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import CancelIcon from '@mui/icons-material/Cancel';
 import DashboardCard from '../../components/DashboardCard/DashboardCard';
+import PageContainer from '../EventsOffice/components/PageContainer';
 import { getPendingLoyaltyPrograms, approveLoyaltyProgram, rejectLoyaltyProgram } from '../../api/loyaltyProgram';
 import type { LoyaltyProgram } from '../../api/loyaltyProgram';
 
@@ -210,6 +211,10 @@ export default function LoyaltyProgramRequests() {
     : null;
 
   return (
+    <PageContainer
+      title="Loyalty Program Requests"
+      breadcrumbs={[{ title: 'Dashboard', href: '/events-office' }, { title: 'Loyalty Requests' }]}
+    >
     <Box
       sx={{
         px: { xs: 2, md: 4 },
@@ -506,5 +511,6 @@ export default function LoyaltyProgramRequests() {
         </>
       )}
     </Box>
+    </PageContainer>
   );
 }

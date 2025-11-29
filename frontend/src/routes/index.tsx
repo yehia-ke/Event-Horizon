@@ -90,6 +90,7 @@ const AppRoutes: React.FC = () => {
         <Route path="vendor-requests" element={<VendorRequests />} />
         <Route path="loyalty-requests" element={<LoyaltyProgramRequests />} />
         <Route path="sessions" element={<SessionManagement />} />
+        <Route path="gym-schedule" element={<GymSchedule />} />
         <Route path="documents" element={<Documents />} />
         <Route path="polls" element={<Polls />} />
         <Route path="trips" element={<TripsManagement />} />
@@ -112,7 +113,8 @@ const AppRoutes: React.FC = () => {
               'staff',
               'professor',
               'ta',
-              'admin'
+              'admin',
+              'events_office'
             ]}
           >
             <Events />
@@ -125,7 +127,6 @@ const AppRoutes: React.FC = () => {
       <Route path="/court-schedules" element={<ProtectedRoute allowedRoles={['student','staff','professor','ta']}><CourtSchedule /></ProtectedRoute>} />
       <Route path="/courts/reserve/:type" element={<ProtectedRoute allowedRoles={['student','staff','professor','ta']}><CourtReserveByType /></ProtectedRoute>} />
       <Route path="/courts/day/:date" element={<ProtectedRoute allowedRoles={['student','staff','professor','ta']}><CourtDayAvailability /></ProtectedRoute>} />
-      <Route path="/gym-schedule" element={<ProtectedRoute allowedRoles={['student','staff','ta','professor','events_office']}><GymSchedule /></ProtectedRoute>} />
       <Route path="/loyalty-partners" element={<ProtectedRoute allowedRoles={['student','staff','ta','professor','events_office','admin']}><LoyaltyPartners /></ProtectedRoute>} />
 
       <Route path="*" element={<NotFound />} />

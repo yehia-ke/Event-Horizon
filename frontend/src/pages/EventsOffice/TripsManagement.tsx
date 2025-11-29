@@ -147,32 +147,27 @@ export default function TripsManagement() {
                       <Typography variant="body2" color="primary.main" sx={{ fontWeight: 600 }}>
                         💰 ${trip.price ?? 'N/A'}
                       </Typography>
-                      <Button
-                        variant="contained"
-                        size="small"
-                        startIcon={<EditIcon />}
-                        disabled={isPast}
-                        onClick={() => {
-                          if (!isPast) {
+                      {!isPast && (
+                        <Button
+                          variant="contained"
+                          size="small"
+                          startIcon={<EditIcon />}
+                          onClick={() => {
                             setSelectedTrip(trip);
                             setShowManageTrips(true);
-                          }
-                        }}
-                        sx={{
-                          mt: 1,
-                          background: (theme) => !isPast 
-                            ? `linear-gradient(135deg, ${theme.palette.primary.main}, ${theme.palette.primary.dark})`
-                            : undefined,
-                          boxShadow: 'none',
-                          '&:hover': {
-                            boxShadow: (theme) => !isPast 
-                              ? `0 4px 16px ${theme.palette.primary.main}50`
-                              : undefined,
-                          },
-                        }}
-                      >
-                        {isPast ? 'Cannot Edit' : 'Edit Trip'}
-                      </Button>
+                          }}
+                          sx={{
+                            mt: 1,
+                            background: (theme) => `linear-gradient(135deg, ${theme.palette.primary.main}, ${theme.palette.primary.dark})`,
+                            boxShadow: 'none',
+                            '&:hover': {
+                              boxShadow: (theme) => `0 4px 16px ${theme.palette.primary.main}50`,
+                            },
+                          }}
+                        >
+                          Edit Trip
+                        </Button>
+                      )}
                     </Stack>
                   </CardContent>
                 </Card>

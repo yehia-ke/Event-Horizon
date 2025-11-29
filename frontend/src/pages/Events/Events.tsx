@@ -10,6 +10,7 @@ import type { Event } from '../../api/events'
 import { getAllEvents, archiveEvent, getEventAttendeesCount, getRegisteredUsersForExport } from '../../api/events'
 import EventCard from '../../components/EventCard/EventCard'
 import DashboardLayout from '../Student/components/DashboardLayout'
+import PageContainer from '../EventsOffice/components/PageContainer'
 import { getSalesReport, type SalesReportEvent } from '../../api/sales'
 import ExcelJS from 'exceljs'
 
@@ -411,6 +412,252 @@ export default function Events() {
 
   const upcomingCreatedWorkshops = myCreatedWorkshops.filter(event => new Date(event.startTime) > new Date())
   const pastCreatedWorkshops = myCreatedWorkshops.filter(event => new Date(event.startTime) <= new Date())
+
+  // If inside Events Office role (nested route /events-office/events), render within existing dashboard chrome
+  if (currentUserType === 'events_office') {
+    return (
+      <PageContainer
+        title="Events"
+        breadcrumbs={[{ title: 'Dashboard', href: '/events-office' }, { title: 'Events' }]}
+        subtitle="Browse and manage all campus events"
+        actions={
+          <Button size="small" variant="contained" onClick={() => navigate('/events-office')}>Dashboard</Button>
+        }
+      >
+        {/* Reports Toggle */}
+        {(currentUserType === 'events_office' || currentUserType === 'admin') && (
+          <div className="bg-[#1a1629] rounded-xl p-4 mb-6 border border-[#271E37]">
+            <div className="flex gap-2">
+              <button
+                onClick={() => setShowReports(false)}
+                className={`px-4 py-2 rounded-lg transition-colors ${
+                  !showReports
+                    ? 'bg-[#7c3aed] text-white'
+                    : 'bg-[#271E37] text-gray-300 hover:bg-[#3d2b5a]'
+                }`}
+              >
+                📋 Events List
+              </button>
+              <button
+                onClick={() => {setShowReports(true); setReportView('sales')}}
+                className={`px-4 py-2 rounded-lg transition-colors ${
+                  showReports && reportView === 'sales'
+                    ? 'bg-[#7c3aed] text-white'
+                    : 'bg-[#271E37] text-gray-300 hover:bg-[#3d2b5a]'
+                }`}
+              >
+                💰 Sales Report
+              </button>
+              <button
+                onClick={() => {setShowReports(true); setReportView('attendees')}}
+                className={`px-4 py-2 rounded-lg transition-colors ${
+                  showReports && reportView === 'attendees'
+                    ? 'bg-[#7c3aed] text-white'
+                    : 'bg-[#271E37] text-gray-300 hover:bg-[#3d2b5a]'
+                }`}
+              >
+                👥 Attendees Report
+              </button>
+            </div>
+          </div>
+        )}
+        {/* Existing content reused below (filters, lists) */}
+        {/* Sales Summary */}
+        {showReports && reportView === 'sales' && (
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+            <div className="bg-[#1a1629] border border-[#271E37] rounded-xl p-4">
+              <p className="text-gray-400 text-sm">Total Revenue</p>
+              <p className="text-2xl font-bold text-green-400 mt-1">${salesSummary.totalRevenue.toFixed(2)}</p>
+            </div>
+            <div className="bg-[#1a1629] border border-[#271E37] rounded-xl p-4">
+              <p className="text-gray-400 text-sm">Paid Attendees</p>
+              <p className="text-2xl font-bold text-blue-400 mt-1">{salesSummary.totalPaidAttendees}</p>
+            </div>
+            <div className="bg-[#1a1629] border border-[#271E37] rounded-xl p-4">
+              <p className="text-gray-400 text-sm">Total Registered</p>
+              <p className="text-2xl font-bold text-purple-400 mt-1">{salesSummary.totalRegisteredAttendees}</p>
+            </div>
+          </div>
+        )}
+        <div className="mb-8 flex items-center gap-3 flex-wrap">
+          <input
+            type="text"
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+            placeholder="Search by event name, type, or organizer..."
+            className="w-full sm:w-96 px-4 py-2 rounded-lg bg-[#1a1629] border border-[#271E37] text-gray-200 focus:outline-none focus:ring-2 focus:ring-[#a78bfa] transition-all"
+          />
+          <input
+            type="text"
+            value={professorFilter}
+            onChange={e => setProfessorFilter(e.target.value)}
+            placeholder="Professor name (workshops & conferences)"
+            className="w-full sm:w-80 px-4 py-2 rounded-lg bg-[#1a1629] border border-[#271E37] text-gray-200 focus:outline-none focus:ring-2 focus:ring-[#a78bfa] transition-all"
+          />
+          <input
+            type="text"
+            value={locationFilter}
+            onChange={e => setLocationFilter(e.target.value)}
+            placeholder="Location"
+            className="w-full sm:w-64 px-4 py-2 rounded-lg bg-[#1a1629] border border-[#271E37] text-gray-200 focus:outline-none focus:ring-2 focus:ring-[#a78bfa] transition-all"
+          />
+          <input type="date" value={startDateFilter} onChange={e => setStartDateFilter(e.target.value)} className="px-3 py-2 rounded-lg bg-[#1a1629] border border-[#271E37] text-gray-200 focus:outline-none focus:ring-2 focus:ring-[#a78bfa]" title="Start date" />
+          <input type="date" value={endDateFilter} onChange={e => setEndDateFilter(e.target.value)} className="px-3 py-2 rounded-lg bg-[#1a1629] border border-[#271E37] text-gray-200 focus:outline-none focus:ring-2 focus:ring-[#a78bfa]" title="End date" />
+          {dateError && (<div className="w-full sm:w-auto text-sm text-red-400 mt-2">{dateError}</div>)}
+          <select value={sortBy} onChange={e => setSortBy(e.target.value as any)} className="px-3 py-2 rounded-lg bg-[#1a1629] border border-[#271E37] text-gray-200 focus:outline-none focus:ring-2 focus:ring-[#a78bfa]">
+            <option value="">Default sort</option>
+            <option value="date:asc">Date ↑ (earliest first)</option>
+            <option value="date:desc">Date ↓ (latest first)</option>
+          </select>
+          <select value={filterEventType} onChange={e => setFilterEventType(e.target.value as any)} className="px-4 py-2 rounded-lg bg-[#1a1629] border border-[#271E37] text-gray-200 focus:outline-none focus:ring-2 focus:ring-[#a78bfa]">
+            <option value="">All types</option>
+            <option value="workshop">Workshop</option>
+            <option value="trip">Trip</option>
+            <option value="bazaar">Bazaar</option>
+            <option value="booth">Booth</option>
+            <option value="conference">Conference</option>
+          </select>
+          {useServerFilters && (
+            <button onClick={() => setShowUpcomingOnly(v => !v)} className={`px-4 py-2 rounded-lg font-medium transition-all duration-200 border ${showUpcomingOnly ? 'bg-[#a78bfa] text-white border-[#a78bfa]' : 'bg-[#1a1629] text-[#a78bfa] border-[#a78bfa]'}`}>{showUpcomingOnly ? 'Showing Upcoming Only' : 'Show Upcoming Only'}</button>
+          )}
+          <button onClick={refreshEvents} className="px-4 py-2 rounded-lg font-medium bg-[#1a1629] text-[#a78bfa] border border-[#a78bfa] hover:bg-[#a78bfa] hover:text-white transition-all duration-200 flex items-center gap-2">
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
+            Refresh Events
+          </button>
+          <ToggleButtonGroup value={view} exclusive onChange={(e, v) => { if (v) setView(v) }} size="small" aria-label="view" className="ml-auto">
+            <ToggleButton value="grid" aria-label="grid view"><GridViewIcon fontSize="small" /></ToggleButton>
+            <ToggleButton value="list" aria-label="list view"><ViewListIcon fontSize="small" /></ToggleButton>
+          </ToggleButtonGroup>
+          <button onClick={() => navigate('/my-conferences')} className="px-4 py-2 rounded-lg font-medium bg-[#7c3aed] text-white hover:bg-[#6d28d9] transition-colors duration-200">My Conferences</button>
+        </div>
+        {loading && (
+          <div className="text-center py-16">
+            <div className="inline-block animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-[#a78bfa]"></div>
+            <p className="text-gray-400 mt-4 text-lg">Loading events...</p>
+          </div>
+        )}
+        {!loading && error && (
+          <div className="bg-red-900/20 border border-red-500 rounded-xl p-6 text-red-200 flex items-center gap-3">
+            <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>{error}
+          </div>
+        )}
+        {!loading && !error && (
+          (showReports && (currentUserType === 'events_office' || currentUserType === 'admin')) ? (
+            <div className="bg-[#1a1629] rounded-xl border border-[#271E37] overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full">
+                  <thead className="bg-[#271E37]">
+                    <tr>
+                      <th className="px-6 py-4 text-left text-sm font-semibold text-[#a78bfa]">Event Name</th>
+                      <th className="px-6 py-4 text-left text-sm font-semibold text-[#a78bfa]">Type</th>
+                      <th className="px-6 py-4 text-left text-sm font-semibold text-[#a78bfa]">Date</th>
+                      {reportView === 'sales' ? (
+                        <>
+                          <th className="px-6 py-4 text-right text-sm font-semibold text-[#a78bfa]">Price</th>
+                          <th className="px-6 py-4 text-right text-sm font-semibold text-[#a78bfa]">Paid</th>
+                          <th className="px-6 py-4 text-right text-sm font-semibold text-[#a78bfa]">Revenue</th>
+                        </>
+                      ) : (
+                        <>
+                          <th className="px-6 py-4 text-right text-sm font-semibold text-[#a78bfa]">Registered</th>
+                          <th className="px-6 py-4 text-center text-sm font-semibold text-[#a78bfa]">Actions</th>
+                        </>
+                      )}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#271E37]">
+                    {reportView === 'sales' ? (
+                      salesData.map((sale) => (
+                        <tr key={sale.eventId} className="hover:bg-[#271E37] transition-colors">
+                          <td className="px-6 py-4">
+                            <div>
+                              <p className="text-white font-medium">{sale.eventName}</p>
+                              <p className="text-sm text-gray-400">{sale.location || 'N/A'}</p>
+                            </div>
+                          </td>
+                          <td className="px-6 py-4">
+                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-[#7c3aed] bg-opacity-20 text-[#a78bfa] capitalize">{sale.eventType}</span>
+                          </td>
+                          <td className="px-6 py-4 text-gray-300">{new Date(sale.startTime).toLocaleDateString()}</td>
+                          <td className="px-6 py-4 text-right text-gray-300">${sale.price.toFixed(2)}</td>
+                          <td className="px-6 py-4 text-right text-gray-300">{sale.paidCount}</td>
+                          <td className="px-6 py-4 text-right font-semibold text-green-400">${sale.revenue.toFixed(2)}</td>
+                        </tr>
+                      ))
+                    ) : (
+                      events.map((event) => (
+                        <tr key={event._id} className="hover:bg-[#271E37] transition-colors">
+                          <td className="px-6 py-4">
+                            <div>
+                              <p className="text-white font-medium">{event.eventName}</p>
+                              <p className="text-sm text-gray-400">{event.location || 'N/A'}</p>
+                            </div>
+                          </td>
+                          <td className="px-6 py-4">
+                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-[#7c3aed] bg-opacity-20 text-[#a78bfa] capitalize">{event.eventType}</span>
+                          </td>
+                          <td className="px-6 py-4 text-gray-300">{new Date(event.startTime).toLocaleDateString()}</td>
+                          <td className="px-6 py-4 text-right text-gray-300">{(event.participants?.length || 0)}</td>
+                          <td className="px-6 py-4 text-center">
+                            <button
+                              onClick={() => exportAttendees(event._id, event.eventName)}
+                              disabled={exportingEventId === event._id}
+                              className="bg-[#7c3aed] hover:bg-[#6d28d9] text-white px-4 py-1 rounded text-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                            >
+                              {exportingEventId === event._id ? 'Exporting...' : '📥 Export'}
+                            </button>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+              {((reportView === 'sales' && salesData.length === 0) || (reportView === 'attendees' && events.length === 0)) && (
+                <div className="text-center py-12">
+                  <p className="text-gray-400">No data available</p>
+                </div>
+              )}
+            </div>
+          ) : (
+            <>
+              {useServerFilters ? (
+                <section className="mb-12">
+                  <div className="flex items-center gap-3 mb-6">
+                    <div className="h-8 w-1 bg-blue-500 rounded-full"></div>
+                    <h2 className="text-2xl font-semibold text-[#a78bfa]">Search Results</h2>
+                    <span className="px-2.5 py-1 bg-blue-500/20 text-blue-300 rounded-full text-sm">{filteredEvents.length}</span>
+                  </div>
+                  {filteredEvents.length === 0 ? (
+                    <div className="bg-[#1a1629] bg-opacity-95 rounded-xl p-8 text-center border border-[#271E37]"><p className="text-gray-400 text-lg">No events match your search.</p><p className="text-gray-500 mt-2">Try a different keyword or clear filters.</p></div>
+                  ) : (
+                    <div className={view === 'grid' ? 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6' : 'space-y-6'}>
+                      {filteredEvents.map(event => (
+                        <EventCard key={event._id} event={event} onParticipantsUpdate={updateEventParticipants} onEventUpdate={refreshEvents} onFavoriteToggle={refreshEvents} view={view} />
+                      ))}
+                    </div>
+                  )}
+                </section>
+              ) : (
+                <>
+                  <section className="mb-12">
+                    <div className="flex items-center gap-3 mb-6"><div className="h-8 w-1 bg-green-500 rounded-full"></div><h2 className="text-2xl font-semibold text-[#a78bfa]">Upcoming Events</h2><span className="px-2.5 py-1 bg-green-500/20 text-green-300 rounded-full text-sm">{upcomingEvents.length}</span></div>
+                    {upcomingEvents.length === 0 ? (<div className="bg-[#1a1629] bg-opacity-95 rounded-xl p-8 text-center border border-[#271E37]"><p className="text-gray-400 text-lg">No upcoming events scheduled.</p><p className="text-gray-500 mt-2">Check back later for new events!</p></div>) : (
+                      <div className={view === 'grid' ? 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6' : 'space-y-6'}>{upcomingEvents.map(event => (<EventCard key={event._id} event={event} onParticipantsUpdate={updateEventParticipants} onEventUpdate={refreshEvents} onFavoriteToggle={refreshEvents} view={view} />))}</div>
+                    )}
+                  </section>
+                  <section>
+                    <div className="flex items-center gap-3 mb-6"><div className="h-8 w-1 bg-gray-500 rounded-full"></div><h2 className="text-2xl font-semibold text-[#a78bfa]">Past Events</h2><span className="px-2.5 py-1 bg-gray-500/20 text-gray-300 rounded-full text-sm">{pastEvents.length}</span></div>
+                    {pastEvents.length === 0 ? (<div className="bg-[#1a1629] bg-opacity-95 rounded-xl p-8 text-center border border-[#271E37]"><p className="text-gray-400 text-lg">No past events to show.</p><p className="text-gray-500 mt-2">Events will appear here after they end.</p></div>) : (<div className="space-y-6">{pastEvents.map(event => (<EventCard key={event._id} event={event} onParticipantsUpdate={updateEventParticipants} onEventUpdate={refreshEvents} onFavoriteToggle={refreshEvents} view={view} />))}</div>)}
+                  </section>
+                </>
+              )}
+            </>
+          )
+        )}
+      </PageContainer>
+    );
+  }
 
   return (
     <DashboardLayout>
