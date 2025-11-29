@@ -37,7 +37,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
           width: '100%',
           background: (theme) => theme.palette.mode === 'dark'
             ? 'linear-gradient(135deg, #012a2f 0%, #003f49 40%, #012a2f 100%)'
-            : 'linear-gradient(135deg, #f0fff8 0%, #e3f5f0 45%, #f7fff5 100%)',
+            : theme.palette.background?.default || '#ffffff',
           position: 'relative',
           '&::before': {
             content: '""',
@@ -48,7 +48,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
             bottom: 0,
             background: (theme) => theme.palette.mode === 'dark'
               ? 'radial-gradient(circle at 20% 30%, rgba(72, 253, 180, 0.18), transparent 55%), radial-gradient(circle at 80% 70%, rgba(0, 200, 160, 0.15), transparent 60%)'
-              : 'radial-gradient(circle at 15% 35%, rgba(0, 150, 100, 0.12), transparent 55%), radial-gradient(circle at 85% 65%, rgba(250, 216, 89, 0.18), transparent 60%)',
+              : 'radial-gradient(circle at 15% 35%, rgba(15, 23, 42, 0.04), transparent 55%), radial-gradient(circle at 85% 65%, rgba(15, 118, 110, 0.05), transparent 60%)',
             pointerEvents: 'none',
             zIndex: 0,
           },
