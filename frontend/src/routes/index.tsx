@@ -6,7 +6,8 @@ import Home from '../pages/Home/Home'
 import Login from '../pages/Login/Login'
 import Signup from '../pages/Signup/Signup'
 import VerifyEmail from '../pages/VerifyEmail/VerifyEmail'
-import AdminDashboard from '../pages/Admin/Dashboard'
+import AdminDashboard from '../pages/Admin/AdminDashboard'
+import AdminHome from '../pages/Admin/AdminHome'
 import StudentDashboard from '../pages/Student/StudentDashboard'
 import StudentHome from '../pages/Student/StudentHome'
 import StudentFavorites from '../pages/Student/StudentFavorites'
@@ -70,9 +71,11 @@ const AppRoutes: React.FC = () => {
 
       
       {/* Protected Role-based Routes */}
-      <Route path="/admin/vendor-requests" element={<RequireAdmin><VendorRequests /></RequireAdmin>} />
-      <Route path="/admin/loyalty-requests" element={<RequireAdmin><LoyaltyProgramRequests /></RequireAdmin>} />
-      <Route path="/admin" element={<RequireAdmin><AdminDashboard /></RequireAdmin>} />
+      <Route path="/admin" element={<RequireAdmin><AdminDashboard /></RequireAdmin>}>
+        <Route index element={<AdminHome />} />
+        <Route path="vendor-requests" element={<VendorRequests />} />
+        <Route path="loyalty-requests" element={<LoyaltyProgramRequests />} />
+      </Route>
       <Route path="/student" element={<ProtectedRoute allowedRoles={['student']}><StudentDashboard /></ProtectedRoute>}>
         <Route index element={<StudentHome />} />
         <Route path="favorites" element={<StudentFavorites />} />
