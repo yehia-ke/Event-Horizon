@@ -259,8 +259,8 @@ export default function DashboardSidebar({
               <DashboardSidebarDividerItem />
               <ListItem disablePadding sx={{ display: 'block', py: 0, px: 1 }}>
                 <ListItemButton
-                  selected={pathname === '/vendor' && selectedSection === 'loyalty'}
-                  onClick={handleNavigate('/vendor', { section: 'loyalty' })}
+                  selected={!!matchPath('/vendor/loyalty', pathname)}
+                  onClick={handleNavigate('/vendor/loyalty')}
                   sx={navButtonSx}
                 >
                   <ListItemIcon sx={{ minWidth: 36, color: 'inherit', filter: (theme) => theme.palette.mode === 'dark' ? 'drop-shadow(0 6px 16px rgba(0,0,0,0.6))' : 'drop-shadow(0 6px 12px rgba(0,0,0,0.12))' }}>
