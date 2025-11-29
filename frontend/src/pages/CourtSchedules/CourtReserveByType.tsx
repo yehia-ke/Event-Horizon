@@ -14,7 +14,7 @@ import Fade from '@mui/material/Fade';
 import CalendarTodayIcon from '@mui/icons-material/CalendarToday';
 import AccessTimeIcon from '@mui/icons-material/AccessTime';
 import EventAvailableIcon from '@mui/icons-material/EventAvailable';
-import CourtCalendar from '../../components/CourtCalendar/CourtCalendar';
+import CourtCalendar from './CourtCalendar';
 import DashboardLayout from '../Student/components/DashboardLayout';
 import CourtService, { CourtType } from '../../api/court';
 import { isoDateLocal } from '../../utils/date';

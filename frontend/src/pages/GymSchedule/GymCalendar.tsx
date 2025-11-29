@@ -5,18 +5,22 @@ import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import CalendarTodayIcon from '@mui/icons-material/CalendarToday';
-import DashboardCard from '../DashboardCard/DashboardCard'
+import DashboardCard from '../../components/DashboardCard/DashboardCard'
 import { isoDateLocal } from '../../utils/date';
 
 type GymSession = {
   _id: string;
   startDate: string; // ISO
+  sessionType?: string;
 };
 
 type Props = {
   sessions: GymSession[];
   selectedDate?: string; // yyyy-mm-dd
   onSelectDate?: (date: string) => void;
+  getTypeColor?: (type: string) => string;
+  formatTypeLabel?: (type: string) => string;
+  indicatorLimit?: number;
 };
 
 function startOfMonth(d: Date) {
@@ -27,13 +31,25 @@ function addMonths(d: Date, n: number) {
   return new Date(d.getFullYear(), d.getMonth() + n, 1);
 }
 
-export default function GymCalendar({ sessions, selectedDate, onSelectDate }: Props) {
+export default function GymCalendar({
+  sessions,
+  selectedDate,
+  onSelectDate,
+  getTypeColor,
+  formatTypeLabel,
+  indicatorLimit = 4
+}: Props) {
   const theme = useTheme()
   const isLight = theme.palette.mode === 'light';
   const [cursorMonth, setCursorMonth] = useState<Date>(() => startOfMonth(new Date()));
   const [focusedDate, setFocusedDate] = useState<string | undefined>(selectedDate);
   const [showMonthPicker, setShowMonthPicker] = useState(false);
   const monthInputRef = useRef<HTMLInputElement>(null);
+  const todayStart = useMemo(() => {
+    const now = new Date();
+    now.setHours(0, 0, 0, 0);
+    return now;
+  }, []);
 
   useEffect(() => {
     setFocusedDate(selectedDate || undefined);
@@ -51,17 +67,23 @@ export default function GymCalendar({ sessions, selectedDate, onSelectDate }: Pr
     }
   }, [selectedDate]);
 
-  // map yyyy-mm-dd -> number of sessions that start on that local day
-  const counts = useMemo(() => {
-    const map: Record<string, number> = {};
+  const { counts, typeCounts } = useMemo(() => {
+    const totalMap: Record<string, number> = {};
+    const typeMap: Record<string, Record<string, number>> = {};
     for (const s of sessions || []) {
       try {
         const dt = new Date(s.startDate);
         const key = isoDateLocal(dt);
-        map[key] = (map[key] || 0) + 1;
+        const typeKey = s.sessionType || 'other';
+
+        totalMap[key] = (totalMap[key] || 0) + 1;
+        if (!typeMap[key]) {
+          typeMap[key] = {};
+        }
+        typeMap[key][typeKey] = (typeMap[key][typeKey] || 0) + 1;
       } catch {}
     }
-    return map;
+    return { counts: totalMap, typeCounts: typeMap };
   }, [sessions]);
 
   const monthStart = startOfMonth(cursorMonth);
@@ -237,65 +259,154 @@ export default function GymCalendar({ sessions, selectedDate, onSelectDate }: Pr
         {days.map((day, idx) => {
           const iso = isoDateLocal(day);
           const count = counts[iso] || 0;
+          const typeEntries = Object.entries(typeCounts[iso] || {}).sort((a, b) => b[1] - a[1]);
           const inMonth = day.getMonth() === cursorMonth.getMonth();
           const isSelected = focusedDate === iso;
+          const isPast = day.getTime() < todayStart.getTime();
+          const hasSessions = count > 0;
+          const isOutsideMonth = !inMonth;
+          const tooltipDetails = typeEntries
+            .map(([type, typeCount]) => `${formatTypeLabel?.(type) ?? type} (${typeCount})`)
+            .join(', ');
+          const tooltipSuffix = isPast
+            ? ' (past date)'
+            : (!hasSessions && !isOutsideMonth ? ' (no sessions)' : '');
           return (
             <button
               key={idx}
-              onClick={() => selectDate(day)}
-              onKeyDown={(e) => onKeyDown(e as any, day)}
+              onClick={() => { if (!isPast) selectDate(day); }}
+              onKeyDown={isPast ? undefined : (e) => onKeyDown(e as any, day)}
               aria-pressed={isSelected}
+              aria-disabled={isPast}
+              disabled={isPast}
               className={`p-3 rounded-xl text-left focus:outline-none transition-all duration-300 ${isSelected ? 'ring-2 ring-offset-2' : ''}`}
               style={{
-                background: isSelected 
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'flex-start',
+                justifyContent: 'flex-start',
+                background: isSelected
                   ? (isLight
                     ? 'linear-gradient(135deg, #34d399 0%, #059669 100%)'
                     : 'linear-gradient(135deg, #4c4a7a 0%, #5a4072 100%)')
-                  : inMonth 
-                  ? (theme.palette.mode === 'dark'
-                    ? 'linear-gradient(135deg, rgba(29, 25, 43, 0.6) 0%, rgba(41, 32, 62, 0.4) 100%)'
-                    : 'linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%)')
-                  : 'transparent',
+                  : isPast
+                    ? (isLight
+                      ? 'linear-gradient(135deg, #e2e8f0 0%, #cbd5f5 100%)'
+                      : 'linear-gradient(135deg, rgba(94, 106, 134, 0.45) 0%, rgba(71, 85, 105, 0.45) 100%)')
+                    : isOutsideMonth
+                      ? (isLight
+                        ? 'linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%)'
+                        : 'linear-gradient(135deg, rgba(100,116,139,0.15) 0%, rgba(71,85,105,0.15) 100%)')
+                      : hasSessions
+                        ? (theme.palette.mode === 'dark'
+                          ? 'linear-gradient(135deg, rgba(29, 25, 43, 0.6) 0%, rgba(41, 32, 62, 0.4) 100%)'
+                          : 'linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%)')
+                        : (isLight
+                          ? 'linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%)'
+                          : 'linear-gradient(135deg, rgba(59, 45, 92, 0.4) 0%, rgba(67, 56, 99, 0.35) 100%)'),
                 color: isSelected
                   ? '#fff'
-                  : (inMonth
-                    ? (isLight ? '#065f46' : 'rgba(255,255,255,0.85)')
-                    : '#6b7280'),
+                  : (isPast
+                    ? (isLight ? '#475569' : 'rgba(226,232,240,0.9)')
+                    : isOutsideMonth
+                      ? (isLight ? '#94a3b8' : 'rgba(203,213,225,0.9)')
+                      : hasSessions
+                        ? (isLight ? '#065f46' : 'rgba(255,255,255,0.85)')
+                        : (isLight ? '#312e81' : 'rgba(226,232,240,0.9)')),
                 border: isSelected
                   ? (isLight ? '1px solid rgba(34, 197, 94, 0.5)' : '1px solid rgba(107, 89, 170, 0.5)')
-                  : inMonth
+                  : isPast
+                    ? (isLight ? '1px solid rgba(148,163,184,0.5)' : '1px solid rgba(100,116,139,0.4)')
+                    : isOutsideMonth
+                      ? (isLight ? '1px dashed rgba(148,163,184,0.5)' : '1px dashed rgba(100,116,139,0.4)')
+                    : inMonth
                     ? (isLight ? '1px solid rgba(34, 197, 94, 0.18)' : '1px solid rgba(107, 89, 170, 0.15)')
                     : 'none',
                 transform: isSelected ? 'scale(1.05)' : 'scale(1)',
                 boxShadow: isSelected
                   ? (isLight ? '0 10px 20px rgba(34, 197, 94, 0.25)' : '0 8px 16px rgba(76, 74, 122, 0.25)')
-                  : count > 0
+                  : hasSessions && !isPast
                     ? (isLight ? '0 4px 12px rgba(21, 128, 61, 0.15)' : '0 2px 8px rgba(21, 128, 61, 0.15)')
                     : 'none',
-                cursor: 'pointer',
-                fontWeight: isSelected || count > 0 ? '700' : '500'
+                cursor: isPast ? 'not-allowed' : 'pointer',
+                opacity: isPast ? 0.85 : 1,
+                fontWeight: isSelected || count > 0 ? '700' : '500',
+                position: 'relative'
               }}
-              title={`${iso} - ${count} session(s)`}
+              title={tooltipDetails ? `${iso} - ${tooltipDetails}${tooltipSuffix}` : `${iso} - ${count} session(s)${tooltipSuffix}`}
             >
-              <div className="flex items-center justify-between">
-                <span style={{ fontSize: '1rem' }}>{day.getDate()}</span>
-                {count > 0 && (
-                  <span 
-                    className="inline-flex items-center justify-center text-white text-xs px-2 py-1 rounded-full font-bold shadow-lg"
-                    style={{
-                      background: isLight
-                        ? 'linear-gradient(135deg, #16a34a 0%, #047857 100%)'
-                        : 'linear-gradient(135deg, #15803d 0%, #166534 100%)',
-                      boxShadow: isLight
-                        ? '0 4px 12px rgba(21, 128, 61, 0.2)'
-                        : '0 2px 8px rgba(21, 128, 61, 0.25)',
-                      minWidth: '24px'
-                    }}
-                  >
-                    {count}
-                  </span>
-                )}
-              </div>
+              <span style={{ fontSize: '1rem', fontWeight: 700 }}>{day.getDate()}</span>
+              {hasSessions && !isPast && (
+                <span 
+                  className="inline-flex items-center justify-center text-white text-xs px-2 py-1 rounded-full font-bold shadow-lg"
+                  style={{
+                    background: isLight
+                      ? 'linear-gradient(135deg, #16a34a 0%, #047857 100%)'
+                      : 'linear-gradient(135deg, #15803d 0%, #166534 100%)',
+                    boxShadow: isLight
+                      ? '0 4px 12px rgba(21, 128, 61, 0.2)'
+                      : '0 2px 8px rgba(21, 128, 61, 0.25)',
+                    minWidth: '24px',
+                    position: 'absolute',
+                    top: 8,
+                    right: 8
+                  }}
+                >
+                  {count}
+                </span>
+              )}
+              {typeEntries.length > 0 && (
+                <div className="flex flex-wrap gap-1 mt-3">
+                  {typeEntries.slice(0, indicatorLimit).map(([type, typeCount]) => (
+                    <span
+                      key={type}
+                      className="inline-flex"
+                      style={{
+                        width: 12,
+                        height: 12,
+                        borderRadius: '999px',
+                        background: getTypeColor?.(type) || '#0ea5e9',
+                        border: '2px solid rgba(255,255,255,0.7)',
+                        boxShadow: '0 0 6px rgba(0,0,0,0.15)'
+                      }}
+                      title={`${formatTypeLabel?.(type) ?? type} - ${typeCount} session${typeCount > 1 ? 's' : ''}`}
+                    />
+                  ))}
+                  {typeEntries.length > indicatorLimit && (
+                    <span
+                      className="text-[0.65rem] font-semibold"
+                      style={{ color: isSelected ? '#fff' : (isLight ? '#047857' : 'rgba(255,255,255,0.7)') }}
+                    >
+                      +{typeEntries.length - indicatorLimit}
+                    </span>
+                  )}
+                </div>
+              )}
+              {isPast && (
+                <span
+                  className="text-[0.65rem] font-semibold"
+                  style={{
+                    marginTop: typeEntries.length ? 6 : 12,
+                    color: isLight ? '#475569' : 'rgba(226,232,240,0.85)',
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.08em'
+                  }}
+                >
+                  Past
+                </span>
+              )}
+              {!isPast && !hasSessions && !isOutsideMonth && (
+                <span
+                  className="text-[0.65rem] font-semibold"
+                  style={{
+                    marginTop: 10,
+                    color: isLight ? '#4338ca' : 'rgba(226,232,240,0.85)',
+                    letterSpacing: '0.05em'
+                  }}
+                >
+                  No sessions
+                </span>
+              )}
             </button>
           );
         })}

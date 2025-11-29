@@ -7,7 +7,6 @@ import Button from '@mui/material/Button';
 import Card from '@mui/material/Card';
 import CardContent from '@mui/material/CardContent';
 import Grid from '@mui/material/Grid2';
-import Chip from '@mui/material/Chip';
 import Alert from '@mui/material/Alert';
 import CircularProgress from '@mui/material/CircularProgress';
 import Stack from '@mui/material/Stack';
@@ -16,7 +15,7 @@ import FitnessCenterIcon from '@mui/icons-material/FitnessCenter';
 import CalendarTodayIcon from '@mui/icons-material/CalendarToday';
 import AccessTimeIcon from '@mui/icons-material/AccessTime';
 import PeopleIcon from '@mui/icons-material/People';
-import GymCalendar from '../../components/GymCalendar/GymCalendar';
+import GymCalendar from './GymCalendar';
 import DashboardLayout from '../Student/components/DashboardLayout';
 import { isoDateLocal } from '../../utils/date';
 import { getAllSessions } from '../../api/sessions';
@@ -121,11 +120,12 @@ const GymSchedule: React.FC = () => {
 
   // Helper function to get session type color
   function getSessionTypeColor(type: string): string {
-    switch(type) {
+    const t = (type || '').toLowerCase();
+    switch(t) {
       case 'yoga': return '#6b21a8';
-      case 'pilates': return '#be185d';
-      case 'zumba': return '#c2410c';
-      case 'cross_circuit': return '#b91c1c';
+      case 'pilates': return '#f97316';
+      case 'zumba': return '#eab308';
+      case 'cross_circuit': return '#dc2626';
       case 'aerobics': return '#1d4ed8';
       case 'kickboxing': return '#15803d';
       default: return '#4b5563';
@@ -229,6 +229,17 @@ const GymSchedule: React.FC = () => {
     return type.split('_').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
   }
 
+  // Distinct session types for legend chips
+  const sessionTypeKeys = useMemo(() => {
+    const set = new Set<string>();
+    sessions.forEach(s => {
+      if (s.sessionType) {
+        set.add(s.sessionType);
+      }
+    });
+    return Array.from(set.values()).sort();
+  }, [sessions]);
+
   return (
     <DashboardLayout>
       <Box
@@ -239,70 +250,6 @@ const GymSchedule: React.FC = () => {
         }}
       >
         <Container maxWidth="xl">
-          {/* Header with gradient background */}
-          <Box
-            sx={{
-              background: isLight
-                ? `linear-gradient(135deg, ${lightPalette.surface} 0%, ${lightPalette.surfaceAlt} 100%)`
-                : 'linear-gradient(135deg, rgba(76, 57, 124, 0.08) 0%, rgba(69, 72, 161, 0.08) 100%)',
-              borderRadius: 4,
-              p: 4,
-              mb: 4,
-              border: isLight ? `1px solid ${lightPalette.border}` : '1px solid rgba(107, 89, 170, 0.2)',
-              boxShadow: isLight ? lightPalette.shadowSm : '0 8px 32px rgba(67, 59, 130, 0.08)'
-            }}
-          >
-            <Stack direction="row" alignItems="center" spacing={3}>
-              <Box
-                sx={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  width: 80,
-                  height: 80,
-                  borderRadius: 3,
-                  background: isLight
-                    ? `linear-gradient(135deg, ${lightPalette.card} 0%, ${lightPalette.surfaceAlt} 100%)`
-                    : 'linear-gradient(135deg, #4c4a7a 0%, #5a4072 100%)',
-                  boxShadow: isLight ? lightPalette.shadowMd : '0 8px 24px rgba(76, 74, 122, 0.25)',
-                  transform: 'rotate(-5deg)',
-                  transition: 'transform 0.3s ease',
-                  '&:hover': {
-                    transform: 'rotate(0deg) scale(1.05)'
-                  }
-                }}
-              >
-                <FitnessCenterIcon sx={{ fontSize: 48, color: isLight ? lightPalette.icon : '#fff', transform: 'rotate(5deg)' }} />
-              </Box>
-              <Box sx={{ flex: 1 }}>
-                <Typography
-                  variant="h2"
-                  component="h1"
-                  sx={{
-                    fontWeight: 800,
-                    color: isLight ? lightPalette.heading : undefined,
-                    background: isLight
-                      ? undefined
-                      : 'linear-gradient(135deg, #8b7eb8 0%, #9b86bd 100%)',
-                    WebkitBackgroundClip: isLight ? undefined : 'text',
-                    WebkitTextFillColor: isLight ? undefined : 'transparent',
-                    mb: 1,
-                    letterSpacing: '-0.02em'
-                  }}
-                >
-                  Gym Sessions
-                </Typography>
-                <Typography
-                  variant="h6"
-                  sx={{ color: isLight ? lightPalette.muted : 'rgba(255,255,255,0.7)', fontWeight: 400 }}
-                >
-                  🏋️ Choose your workout, build your strength, achieve your goals
-                </Typography>
-              </Box>
-            </Stack>
-          </Box>
-
-          {/* All Session Types Section */}
           <Card
             sx={{
               background: isLight
@@ -464,16 +411,55 @@ const GymSchedule: React.FC = () => {
             </CardContent>
           </Card>
 
+          {sessionTypeKeys.length > 0 && (
+            <Card
+              sx={{
+                mb: 2,
+                borderRadius: 3,
+                py: 1.5,
+                px: 2,
+                border: isLight ? `1px solid ${lightPalette.border}` : '1px solid rgba(255,255,255,0.12)',
+                background: isLight ? lightPalette.card : 'rgba(35,29,52,0.7)'
+              }}
+            >
+              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} alignItems={{ xs: 'flex-start', sm: 'center' }}>
+                <Typography variant="subtitle2" sx={{ color: isLight ? lightPalette.subheading : 'rgba(255,255,255,0.8)', fontWeight: 700 }}>
+                  Session legend
+                </Typography>
+                <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5 }}>
+                  {sessionTypeKeys.map(type => (
+                    <Stack key={type} direction="row" spacing={0.75} alignItems="center">
+                      <Box
+                        sx={{
+                          width: 12,
+                          height: 12,
+                          borderRadius: '50%',
+                          background: getSessionTypeColor(type),
+                          border: '2px solid rgba(255,255,255,0.2)'
+                        }}
+                      />
+                      <Typography variant="caption" sx={{ color: isLight ? lightPalette.body : 'rgba(255,255,255,0.85)', fontWeight: 600 }}>
+                        {formatSessionType(type)}
+                      </Typography>
+                    </Stack>
+                  ))}
+                </Box>
+              </Stack>
+            </Card>
+          )}
           {/* Calendar Section */}
-        <Box sx={{ mb: 3 }}>
-          <GymCalendar 
-            sessions={sessions}
-            selectedDate={selectedDate || undefined}
-            onSelectDate={(d) => {
-              setSelectedDate(d);
-            }}
-          />
-        </Box>
+          <Box sx={{ mb: 3 }}>
+            <GymCalendar 
+              sessions={sessions}
+              selectedDate={selectedDate || undefined}
+              onSelectDate={(d) => {
+                setSelectedDate(d);
+              }}
+              getTypeColor={getSessionTypeColor}
+              formatTypeLabel={formatSessionType}
+              indicatorLimit={5}
+            />
+          </Box>
 
         {/* Error Message */}
         {error && (
@@ -633,6 +619,19 @@ const GymSchedule: React.FC = () => {
               const availableSpots = getAvailableSpots(session);
               const isFull = availableSpots === 0;
               const isPast = new Date(session.startDate) <= new Date();
+              const startDateObj = new Date(session.startDate);
+              const durationHours = Number(session.duration) || 0;
+              const endDateObj = new Date(startDateObj.getTime() + durationHours * 60 * 60 * 1000);
+              const dateLabel = startDateObj.toLocaleDateString('en-US', {
+                weekday: 'short',
+                month: 'short',
+                day: 'numeric'
+              });
+              const formatTimeLabel = (date: Date) =>
+                date
+                  .toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
+                  .replace(/\s/g, '');
+              const timeRangeLabel = `${formatTimeLabel(startDateObj)} - ${formatTimeLabel(endDateObj)}`;
               
               return (
                 <Grid size={{ xs: 12, md: 6, lg: 4 }} key={session._id}>
@@ -675,7 +674,7 @@ const GymSchedule: React.FC = () => {
                               : session.sessionType === 'pilates'
                                 ? 'radial-gradient(circle, rgba(236, 72, 153, 0.2) 0%, transparent 70%)'
                                 : session.sessionType === 'zumba'
-                                  ? 'radial-gradient(circle, rgba(249, 115, 22, 0.2) 0%, transparent 70%)'
+                                  ? 'radial-gradient(circle, rgba(234, 179, 8, 0.2) 0%, transparent 70%)'
                                   : session.sessionType === 'cross_circuit'
                                     ? 'radial-gradient(circle, rgba(239, 68, 68, 0.2) 0%, transparent 70%)'
                                     : session.sessionType === 'aerobics'
@@ -694,7 +693,7 @@ const GymSchedule: React.FC = () => {
                         sx={{
                           background: session.sessionType === 'yoga' ? 'linear-gradient(135deg, #6b21a8 0%, #581c87 100%)' :
                                       session.sessionType === 'pilates' ? 'linear-gradient(135deg, #be185d 0%, #9f1239 100%)' :
-                                      session.sessionType === 'zumba' ? 'linear-gradient(135deg, #c2410c 0%, #9a3412 100%)' :
+                                      session.sessionType === 'zumba' ? 'linear-gradient(135deg, #eab308 0%, #be9109ff 100%)' :
                                       session.sessionType === 'cross_circuit' ? 'linear-gradient(135deg, #b91c1c 0%, #991b1b 100%)' :
                                       session.sessionType === 'aerobics' ? 'linear-gradient(135deg, #1d4ed8 0%, #1e40af 100%)' :
                                       session.sessionType === 'kickboxing' ? 'linear-gradient(135deg, #15803d 0%, #166534 100%)' :
@@ -752,15 +751,11 @@ const GymSchedule: React.FC = () => {
                             >
                               <CalendarTodayIcon sx={{ fontSize: 18, color: isLight ? lightPalette.icon : '#a78bfa' }} />
                             </Box>
-                            <Typography sx={{ color: isLight ? lightPalette.body : '#fff', fontWeight: 500, fontSize: '0.95rem' }}>
-                              {new Date(session.startDate).toLocaleString('en-US', {
-                                weekday: 'short',
-                                month: 'short',
-                                day: 'numeric',
-                                hour: '2-digit',
-                                minute: '2-digit'
-                              })}
-                            </Typography>
+                            <Box>
+                              <Typography sx={{ color: isLight ? lightPalette.body : '#fff', fontWeight: 600, fontSize: '0.95rem' }}>
+                                {dateLabel}
+                              </Typography>
+                            </Box>
                           </Stack>
 
                           {/* Duration */}
@@ -783,13 +778,13 @@ const GymSchedule: React.FC = () => {
                             >
                               <AccessTimeIcon sx={{ fontSize: 18, color: isLight ? lightPalette.icon : '#a78bfa' }} />
                             </Box>
-                            <Typography sx={{ color: isLight ? lightPalette.body : '#fff', fontWeight: 500, fontSize: '0.95rem' }}>
-                              {session.duration} hour{session.duration !== 1 ? 's' : ''} session
+                            <Typography sx={{ color: isLight ? lightPalette.accent : '#a78bfa', fontWeight: 700, fontSize: '0.95rem' }}>
+                              {timeRangeLabel}
                             </Typography>
                           </Stack>
 
                           {/* Capacity */}
-                          <Stack direction="row" spacing={1.5} alignItems="center">
+                          <Stack direction="row" spacing={1.5} alignItems="flex-start">
                             <Box
                               sx={{
                                 display: 'flex',
@@ -808,37 +803,27 @@ const GymSchedule: React.FC = () => {
                             >
                               <PeopleIcon sx={{ fontSize: 18, color: isLight ? lightPalette.icon : '#a78bfa' }} />
                             </Box>
-                            <Chip
-                              label={`${availableSpots} / ${session.maxParticipants} spots`}
-                              size="small"
-                              icon={<Box component="span" sx={{ fontSize: '1rem', ml: 1 }}>{isFull ? '❌' : availableSpots <= 5 ? '⚠️' : '✅'}</Box>}
-                              sx={{
-                                background: isLight
-                                  ? isFull
-                                    ? '#fef2f2'
-                                    : availableSpots <= 5
-                                      ? '#fff7ed'
-                                      : lightPalette.cardMuted
-                                  : isFull
-                                    ? 'linear-gradient(135deg, #991b1b 0%, #7f1d1d 100%)'
-                                    : availableSpots <= 5
-                                      ? 'linear-gradient(135deg, #b45309 0%, #92400e 100%)'
-                                      : 'linear-gradient(135deg, #15803d 0%, #166534 100%)',
-                                color: isLight ? lightPalette.heading : 'white',
-                                fontWeight: 700,
-                                px: 1.5,
-                                py: 0.5,
-                                fontSize: '0.875rem',
-                                boxShadow: isLight ? lightPalette.shadowSm : '0 2px 8px rgba(0, 0, 0, 0.2)',
-                                border: isLight
-                                  ? `1px solid ${isFull ? '#fecaca' : availableSpots <= 5 ? '#fed7aa' : lightPalette.border}`
-                                  : undefined,
-                                '& .MuiChip-icon': {
-                                  color: isLight ? lightPalette.heading : 'white',
-                                  ml: 0
-                                }
-                              }}
-                            />
+                            <Box sx={{ flex: 1 }}>
+                              <Typography
+                                sx={{
+                                  color: isLight ? lightPalette.body : 'rgba(255,255,255,0.9)',
+                                  fontWeight: 700,
+                                  fontSize: '0.95rem'
+                                }}
+                              >
+                                Free Slots Available: {availableSpots}
+                              </Typography>
+                              <Typography
+                                sx={{
+                                  mt: 0.5,
+                                  color: isLight ? lightPalette.muted : 'rgba(255,255,255,0.65)',
+                                  fontWeight: 500,
+                                  fontSize: '0.85rem'
+                                }}
+                              >
+                                Capacity: {session.maxParticipants} participants
+                              </Typography>
+                            </Box>
                           </Stack>
 
                           {/* Action Button */}
