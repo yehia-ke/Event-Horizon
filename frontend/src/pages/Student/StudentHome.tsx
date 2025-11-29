@@ -33,6 +33,7 @@ import PageContainer from './components/PageContainer';
 import PaymentModal from '../../components/PaymentModal/PaymentModal';
 import { getAllEvents, getUserRegistrations, registerForEvent, type Event } from '../../api/events';
 import { getCurrentUser, type CurrentUser } from '../../api/user';
+import { getUserById } from '../../api/users';
 
 const heroImage = 'https://www.sphinxglass.com/wp-content/uploads/2023/10/Screen-Shot-2023-10-08-at-3.36.26-PM-1.png';
 
@@ -84,6 +85,43 @@ const chunkBy = <T,>(items: T[], size: number): T[][] => {
   return result;
 };
 
+type UserProfile = Event['ownerId'] & {
+  firstName?: string | null;
+  lastName?: string | null;
+  username?: string | null;
+};
+
+type ProfessorParticipantEntry =
+  | string
+  | {
+      _id?: string | null;
+      name?: string | null;
+      firstName?: string | null;
+      lastName?: string | null;
+      email?: string | null;
+    };
+
+const fallbackHostName = 'Student Life Office';
+const objectIdRegex = /^[a-f\d]{24}$/i;
+
+const isLikelyObjectId = (value: string) => objectIdRegex.test(value);
+
+function formatUserDisplayName(owner?: UserProfile | null, fallback: string = fallbackHostName): string {
+  if (!owner) return fallback;
+  const explicitName = owner.name?.trim();
+  if (explicitName) return explicitName;
+  const derived = [owner.firstName, owner.lastName]
+    .filter(Boolean)
+    .map((part) => part?.trim())
+    .filter(Boolean)
+    .join(' ')
+    .trim();
+  if (derived) return derived;
+  if (owner.username?.trim()) return owner.username.trim();
+  if (owner.email?.trim()) return owner.email.trim();
+  return fallback;
+}
+
 export default function StudentHome() {
   const navigate = useNavigate();
   const [searchQuery, setSearchQuery] = React.useState('');
@@ -121,6 +159,7 @@ export default function StudentHome() {
     | null
   >(null);
   const [registeredEvents, setRegisteredEvents] = React.useState<Set<string>>(() => new Set());
+  const [professorRoster, setProfessorRoster] = React.useState<string[]>([]);
   const normalizeEventKey = React.useCallback((value?: string) => (value ? value.trim().toLowerCase() : ''), []);
 
   const clearActiveFocus = React.useCallback(() => {
@@ -720,6 +759,69 @@ export default function StudentHome() {
     const timestamp = new Date(selectedEvent.registrationDeadline).getTime();
     return Number.isFinite(timestamp) && timestamp < Date.now();
   }, [selectedEvent]);
+  React.useEffect(() => {
+    let cancelled = false;
+
+    const resolveParticipantName = async (entry: ProfessorParticipantEntry): Promise<string | null> => {
+      if (!entry) return null;
+      if (typeof entry === 'string') {
+        const trimmed = entry.trim();
+        if (!trimmed) return null;
+        if (isLikelyObjectId(trimmed)) {
+          try {
+            const profile = await getUserById(trimmed);
+            const label = formatUserDisplayName(profile as UserProfile, '');
+            return label || profile?.email?.trim() || trimmed;
+          } catch {
+            return trimmed;
+          }
+        }
+        return trimmed;
+      }
+      const inlineLabel = formatUserDisplayName(entry as UserProfile, '');
+      if (inlineLabel) return inlineLabel;
+      const candidateId = typeof entry._id === 'string' ? entry._id : undefined;
+      if (candidateId && isLikelyObjectId(candidateId)) {
+        try {
+          const profile = await getUserById(candidateId);
+          const label = formatUserDisplayName(profile as UserProfile, '');
+          return label || profile?.email?.trim() || candidateId;
+        } catch {
+          return candidateId;
+        }
+      }
+      return entry.email?.trim() || null;
+    };
+
+    const hydrateRoster = async () => {
+      if (!selectedEvent || selectedEvent.eventType !== 'workshop') {
+        if (!cancelled) setProfessorRoster([]);
+        return;
+      }
+      const participants = (selectedEvent as Event & { professorParticipants?: ProfessorParticipantEntry[] }).professorParticipants;
+      if (!participants || participants.length === 0) {
+        if (!cancelled) setProfessorRoster([]);
+        return;
+      }
+
+      const names = await Promise.all(participants.map((participant) => resolveParticipantName(participant)));
+      if (cancelled) return;
+      const uniqueNames = names
+        .filter((name): name is string => Boolean(name))
+        .filter((name, index, array) => array.indexOf(name) === index);
+      setProfessorRoster(uniqueNames);
+    };
+
+    hydrateRoster();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedEvent]);
+  const hostDisplayName = React.useMemo(
+    () => formatUserDisplayName((selectedEvent?.ownerId as UserProfile | undefined) ?? null),
+    [selectedEvent],
+  );
 
   return (
     <Box sx={{ bgcolor: (theme) => theme.palette.background.default, minHeight: '100vh' }}>
@@ -1047,8 +1149,22 @@ export default function StudentHome() {
                     </Typography>
                   </Stack>
                   <Typography variant="body2" color="text.secondary">
-                    Host: {selectedEvent.ownerId?.name ?? 'Student Life Office'}
+                    Host: {hostDisplayName}
                   </Typography>
+                  {selectedEvent.eventType === 'workshop' && professorRoster.length > 0 ? (
+                    <Box>
+                      <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                        Professors participating
+                      </Typography>
+                      <Stack component="ul" spacing={0.5} sx={{ pl: 2, mt: 0.5, listStyle: 'disc', color: 'text.secondary' }}>
+                        {professorRoster.map((name) => (
+                          <Typography key={name} component="li" variant="body2" color="text.secondary">
+                            {name}
+                          </Typography>
+                        ))}
+                      </Stack>
+                    </Box>
+                  ) : null}
                   <Typography variant="body2" color="text.secondary">
                     Registration deadline:{' '}
                     {selectedEvent.registrationDeadline
@@ -1091,7 +1207,7 @@ export default function StudentHome() {
               >
                 Close
               </Button>
-              {selectedEvent && canRegisterSelectedEvent ? (
+              {selectedEvent && canRegisterSelectedEvent && !alreadyRegisteredSelectedEvent ? (
                 <Button
                   variant="contained"
                   color="primary"
@@ -1099,15 +1215,12 @@ export default function StudentHome() {
                     Boolean(isRegisteringSelectedEvent) ||
                     Boolean(pendingPaymentForSelected) ||
                     activeRegistrationFeedback?.type === 'success' ||
-                    alreadyRegisteredSelectedEvent ||
                     registrationDeadlinePassed
                   }
                   onClick={handleRegisterSelectedEvent}
                 >
-                  {alreadyRegisteredSelectedEvent
-                    ? 'Already registered'
-                    : registrationDeadlinePassed
-                      ? 'Registration closed'
+                  {registrationDeadlinePassed
+                    ? 'Registration closed'
                     : activeRegistrationFeedback?.type === 'success'
                       ? 'Registered'
                       : isRegisteringSelectedEvent
