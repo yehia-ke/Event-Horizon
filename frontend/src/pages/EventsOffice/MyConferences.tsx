@@ -10,6 +10,7 @@ import {
   type UpdateConferenceData
 } from '../../api/conferences'
 import { getAllUsers, type User } from '../../api/users'
+import PageContainer from './components/PageContainer'
 
 export default function MyConferences() {
   const navigate = useNavigate()
@@ -227,28 +228,23 @@ export default function MyConferences() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-[#271E37] to-[#1a1629] p-6">
+    <PageContainer
+      title="My Conferences"
+      breadcrumbs={[{ title: 'Dashboard', href: '/events-office' }, { title: 'My Conferences' }]}
+      actions={
+        <button
+          onClick={() => {
+            resetForm()
+            setShowCreateModal(true)
+          }}
+          className="bg-[#7c3aed] hover:bg-[#6d28d9] text-white px-6 py-2 rounded-lg transition-colors duration-200 font-medium"
+        >
+          + Create Conference
+        </button>
+      }
+    >
       <div className="max-w-7xl mx-auto">
-        <div className="flex justify-between items-center mb-8">
-          <div className="flex items-center gap-4">
-            <button
-              onClick={() => navigate('/events-office')}
-              className="text-[#a78bfa] hover:text-[#c4b5fd] transition-colors duration-200"
-            >
-              ← Back
-            </button>
-            <h1 className="text-3xl font-bold text-[#a78bfa]">My Conferences</h1>
-          </div>
-          <button
-            onClick={() => {
-              resetForm()
-              setShowCreateModal(true)
-            }}
-            className="bg-[#7c3aed] hover:bg-[#6d28d9] text-white px-6 py-2 rounded-lg transition-colors duration-200 font-medium"
-          >
-            + Create Conference
-          </button>
-        </div>
+        
 
         {loading && (
           <div className="text-center text-gray-300 py-12">
@@ -742,6 +738,6 @@ export default function MyConferences() {
           </div>
         )}
       </div>
-    </div>
+    </PageContainer>
   )
 }

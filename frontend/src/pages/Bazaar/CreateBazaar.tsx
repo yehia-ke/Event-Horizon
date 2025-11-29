@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { jwtDecode } from "jwt-decode";
+import PageContainer from "../EventsOffice/components/PageContainer";
 
 interface TokenPayload {
   id: string;
@@ -88,12 +89,11 @@ export default function CreateBazaarPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-[#271E37] to-[#1a1629] p-6">
+    <PageContainer
+      title="Create Bazaar"
+      breadcrumbs={[{ title: "Dashboard", href: "/events-office" }, { title: "Bazaars" }, { title: "Create" }]}
+    >
       <div className="max-w-3xl mx-auto bg-[#1a1629] bg-opacity-95 rounded-xl shadow-xl p-8 border border-[#271E37]">
-        <h1 className="text-3xl font-bold text-[#a78bfa] mb-6 text-center">
-          🛍️ Create New Bazaar
-        </h1>
-
         <form onSubmit={handleSubmit} className="space-y-4">
           <input
             type="text"
@@ -174,15 +174,7 @@ export default function CreateBazaarPage() {
           {error && <p className="text-red-500 font-medium">{error}</p>}
           {success && <p className="text-green-500 font-medium">{success}</p>}
 
-          <div className="flex justify-between mt-6">
-            <button
-              type="button"
-              onClick={() => navigate("/events-office")}
-              className="bg-gray-600 hover:bg-gray-700 text-white px-6 py-3 rounded-lg font-medium transition-colors duration-200"
-            >
-              ⬅ Back to Dashboard
-            </button>
-
+          <div className="flex justify-end mt-6">
             <button
               type="submit"
               className="bg-[#a78bfa] hover:bg-[#8b5cf6] text-white px-6 py-3 rounded-lg font-medium transition-colors duration-200"
@@ -192,6 +184,6 @@ export default function CreateBazaarPage() {
           </div>
         </form>
       </div>
-    </div>
+    </PageContainer>
   );
 }

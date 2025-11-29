@@ -20,7 +20,12 @@ import CircularProgress from '@mui/material/CircularProgress'
 import Alert from '@mui/material/Alert'
 import Chip from '@mui/material/Chip'
 import Divider from '@mui/material/Divider'
+// Table imports removed to switch to card-based layout
+import InputAdornment from '@mui/material/InputAdornment'
+import SearchIcon from '@mui/icons-material/Search'
 import ContentCopyIcon from '@mui/icons-material/ContentCopy'
+import IconButton from '@mui/material/IconButton'
+import Tooltip from '@mui/material/Tooltip'
 import CheckCircleIcon from '@mui/icons-material/CheckCircle'
 import CancelIcon from '@mui/icons-material/Cancel'
 import DeleteIcon from '@mui/icons-material/Delete'
@@ -28,7 +33,10 @@ import BlockIcon from '@mui/icons-material/Block'
 import CheckIcon from '@mui/icons-material/Check'
 import StorefrontIcon from '@mui/icons-material/Storefront'
 import CardGiftcardIcon from '@mui/icons-material/CardGiftcard'
+import DescriptionIcon from '@mui/icons-material/Description'
+import EventIcon from '@mui/icons-material/Event'
 import PageContainer from './components/PageContainer'
+import type { Theme, PaletteColor } from '@mui/material/styles'
 import { listSignupRequestsByStatus, approveSignupRequest, rejectSignupRequest } from '../../api/signupRequests'
 import { getAllUsers, createAdminUser, deleteUser, toggleUserStatus } from '../../api/users'
 import { getCurrentUser } from '../../api/auth'
@@ -88,6 +96,7 @@ export default function AdminHome() {
   const [usersLoading, setUsersLoading] = useState<boolean>(false)
   const [usersError, setUsersError] = useState<string | null>(null)
   const [userFilter, setUserFilter] = useState<string>('all')
+  const [userSearch, setUserSearch] = useState<string>('')
   const [showCreateForm, setShowCreateForm] = useState<boolean>(false)
   const [createFormError, setCreateFormError] = useState<string | null>(null)
   const [createFormLoading, setCreateFormLoading] = useState<boolean>(false)
@@ -275,10 +284,24 @@ export default function AdminHome() {
     })
   }
 
-  const filteredUsers = users.filter(user => {
-    if (userFilter === 'all') return true
-    return user.role === userFilter
-  })
+  const filteredUsers = users
+    .filter(user => {
+      if (userFilter === 'all') return true
+      return user.role === userFilter
+    })
+    .filter(user => {
+      const q = userSearch.trim().toLowerCase()
+      if (!q) return true
+      const fields = [
+        user.email,
+        user.displayName || '',
+        `${user.firstName || ''} ${user.lastName || ''}`,
+        user.companyName || '',
+        user.gucId || '',
+        user.role || '',
+      ].map(s => s.toLowerCase())
+      return fields.some(s => s.includes(q))
+    })
 
   const availableRoles = ['all', ...Array.from(new Set(users.map(user => user.role)))]
 
@@ -288,58 +311,115 @@ export default function AdminHome() {
       breadcrumbs={[{ title: 'Dashboard' }]}
     >
       <Stack spacing={3}>
-        {/* Quick Access Card */}
-        <Card
-          sx={{
-            backdropFilter: 'blur(16px)',
-            background: (theme) => theme.palette.mode === 'dark'
-              ? 'rgba(30, 20, 50, 0.35)'
-              : 'rgba(255, 255, 255, 0.35)',
-            border: (theme) => `1px solid ${theme.palette.mode === 'dark' 
-              ? 'rgba(167, 139, 250, 0.2)' 
-              : 'rgba(167, 139, 250, 0.3)'}`,
-          }}
-        >
-          <CardContent>
-            <Typography variant="h6" gutterBottom sx={{ color: 'primary.main', fontWeight: 600 }}>
-              Quick Access
-            </Typography>
-            <Stack direction="row" spacing={2} flexWrap="wrap" useFlexGap>
-              <Button
-                variant="outlined"
-                startIcon={<StorefrontIcon />}
-                onClick={() => navigate('/admin/vendor-requests')}
-                sx={{ 
-                  borderColor: 'primary.main',
-                  color: 'primary.main',
-                  '&:hover': {
-                    borderColor: 'primary.dark',
-                    bgcolor: 'primary.main',
-                    color: 'white'
-                  }
-                }}
-              >
-                Vendor Booth Requests
-              </Button>
-              <Button
-                variant="outlined"
-                startIcon={<CardGiftcardIcon />}
-                onClick={() => navigate('/admin/loyalty-requests')}
-                sx={{ 
-                  borderColor: 'warning.main',
-                  color: 'warning.main',
-                  '&:hover': {
-                    borderColor: 'warning.dark',
-                    bgcolor: 'warning.main',
-                    color: 'white'
-                  }
-                }}
-              >
-                🎁 Loyalty Program Requests
-              </Button>
-            </Stack>
-          </CardContent>
-        </Card>
+        {/* Quick Actions (match Student dashboard style) */}
+        {(() => {
+          type ActionColor = 'primary' | 'secondary' | 'error' | 'warning' | 'info' | 'success'
+
+          const getColorFromTheme = (theme: Theme, key: ActionColor): PaletteColor => {
+            const map: Record<ActionColor, PaletteColor> = {
+              primary: theme.palette.primary,
+              secondary: theme.palette.secondary,
+              error: theme.palette.error,
+              warning: theme.palette.warning,
+              info: theme.palette.info,
+              success: theme.palette.success,
+            }
+            return map[key]
+          }
+
+          const quickActions: Array<{
+            title: string
+            description: string
+            icon: React.ReactNode
+            path: string
+            color: ActionColor
+          }> = [
+            {
+              title: 'Vendor Requests',
+              description: 'Review and approve vendor booth requests',
+              icon: <StorefrontIcon fontSize="large" />,
+              path: '/admin/vendor-requests',
+              color: 'primary',
+            },
+            {
+              title: 'Loyalty Requests',
+              description: 'Manage loyalty program partner applications',
+              icon: <CardGiftcardIcon fontSize="large" />,
+              path: '/admin/loyalty-requests',
+              color: 'warning',
+            },
+            {
+              title: 'Documents',
+              description: 'Access events office documents and files',
+              icon: <DescriptionIcon fontSize="large" />,
+              path: '/admin/documents',
+              color: 'info',
+            },
+            {
+              title: 'Events',
+              description: 'Browse and manage campus events',
+              icon: <EventIcon fontSize="large" />,
+              path: '/admin/events',
+              color: 'secondary',
+            },
+          ]
+
+          return (
+            <Grid container spacing={2}>
+              {quickActions.map((action) => (
+                <Grid key={action.title} size={{ xs: 12, sm: 6, md: 3 }}>
+                  <Card
+                    onClick={() => navigate(action.path)}
+                    sx={{
+                      height: '100%',
+                      cursor: 'pointer',
+                      backdropFilter: 'blur(16px)',
+                      background: (theme) => theme.palette.mode === 'dark'
+                        ? 'rgba(30, 20, 50, 0.35)'
+                        : 'rgba(255, 255, 255, 0.6)',
+                      border: (theme) => `1px solid ${theme.palette.mode === 'dark' 
+                        ? 'rgba(167, 139, 250, 0.2)' 
+                        : 'rgba(167, 139, 250, 0.3)'}`,
+                      transition: 'transform 0.15s ease, box-shadow 0.15s ease',
+                      '&:hover': {
+                        transform: 'translateY(-2px)',
+                        boxShadow: (theme) => `0 8px 24px ${theme.palette.mode === 'dark' ? 'rgba(0,0,0,0.3)' : 'rgba(0,0,0,0.12)'}`,
+                      },
+                    }}
+                  >
+                    <CardContent>
+                      <Stack direction="row" spacing={2} alignItems="center">
+                        <Box
+                          sx={{
+                            width: 48,
+                            height: 48,
+                            borderRadius: 2,
+                            display: 'grid',
+                            placeItems: 'center',
+                            color: (theme) => getColorFromTheme(theme as Theme, action.color).main,
+                            background: (theme) => (theme.palette.mode === 'dark'
+                              ? getColorFromTheme(theme as Theme, action.color).main + '20'
+                              : getColorFromTheme(theme as Theme, action.color).light + '40'),
+                          }}
+                        >
+                          {action.icon}
+                        </Box>
+                        <Box>
+                          <Typography variant="subtitle1" fontWeight={700}>
+                            {action.title}
+                          </Typography>
+                          <Typography variant="body2" color="text.secondary">
+                            {action.description}
+                          </Typography>
+                        </Box>
+                      </Stack>
+                    </CardContent>
+                  </Card>
+                </Grid>
+              ))}
+            </Grid>
+          )
+        })()}
 
         <Grid container spacing={3}>
           {/* Signup Requests */}
@@ -470,14 +550,24 @@ export default function AdminHome() {
                                         >
                                           {request.verificationLink}
                                         </Typography>
-                                        <Button 
-                                          size="small"
-                                          variant="contained"
-                                          startIcon={<ContentCopyIcon />}
-                                          onClick={() => copyToClipboard(request.verificationLink!)}
-                                        >
-                                          Copy Link
-                                        </Button>
+                                        <Stack direction="row" justifyContent="flex-end" sx={{ mt: 1 }}>
+                                          <Tooltip title="Copy link" placement="top">
+                                            <IconButton 
+                                              size="small"
+                                              color="primary"
+                                              onClick={() => copyToClipboard(request.verificationLink!)}
+                                              sx={{
+                                                border: (theme) => `1px solid ${theme.palette.divider}`,
+                                                bgcolor: (theme) => theme.palette.mode === 'dark' ? 'rgba(167,139,250,0.08)' : 'rgba(167,139,250,0.10)',
+                                                '&:hover': {
+                                                  bgcolor: (theme) => theme.palette.mode === 'dark' ? 'rgba(167,139,250,0.16)' : 'rgba(167,139,250,0.18)'
+                                                }
+                                              }}
+                                            >
+                                              <ContentCopyIcon fontSize="small" />
+                                            </IconButton>
+                                          </Tooltip>
+                                        </Stack>
                                       </CardContent>
                                     </Card>
                                   )}
@@ -510,21 +600,7 @@ export default function AdminHome() {
                   </Button>
                 </Stack>
                 
-                {/* Filter */}
-                <FormControl fullWidth sx={{ mb: 2 }}>
-                  <InputLabel>Filter by User Type</InputLabel>
-                  <Select
-                    value={userFilter}
-                    label="Filter by User Type"
-                    onChange={(e) => setUserFilter(e.target.value)}
-                  >
-                    {availableRoles.map(role => (
-                      <MenuItem key={role} value={role}>
-                        {role === 'all' ? 'All Users' : role.charAt(0).toUpperCase() + role.slice(1).replace('_', ' ')}
-                      </MenuItem>
-                    ))}
-                  </Select>
-                </FormControl>
+                {/* Filters moved above list header */}
                 
                 {usersError && (
                   <Alert severity="error" sx={{ mb: 2 }}>{usersError}</Alert>
@@ -536,6 +612,36 @@ export default function AdminHome() {
                   </Box>
                 ) : (
                   <Box>
+                    <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={{ mb: 1 }}>
+                      <FormControl sx={{ minWidth: 220 }}>
+                        <InputLabel>Filter by User Type</InputLabel>
+                        <Select
+                          value={userFilter}
+                          label="Filter by User Type"
+                          onChange={(e) => setUserFilter(e.target.value)}
+                        >
+                          {availableRoles.map(role => (
+                            <MenuItem key={role} value={role}>
+                              {role === 'all' ? 'All Users' : role.charAt(0).toUpperCase() + role.slice(1).replace('_', ' ')}
+                            </MenuItem>
+                          ))}
+                        </Select>
+                      </FormControl>
+                      <TextField
+                        fullWidth
+                        value={userSearch}
+                        onChange={(e) => setUserSearch(e.target.value)}
+                        label="Search users"
+                        placeholder="Search by email, name, role"
+                        InputProps={{
+                          startAdornment: (
+                            <InputAdornment position="start">
+                              <SearchIcon />
+                            </InputAdornment>
+                          )
+                        }}
+                      />
+                    </Stack>
                     <Typography variant="h6" gutterBottom>
                       {userFilter === 'all' ? 'All Users' : userFilter.charAt(0).toUpperCase() + userFilter.slice(1).replace('_', ' ')} ({filteredUsers.length})
                     </Typography>
@@ -544,93 +650,76 @@ export default function AdminHome() {
                         {userFilter === 'all' ? 'No users found' : `No ${userFilter.replace('_', ' ')} users found`}
                       </Typography>
                     ) : (
-                      <Stack spacing={2} sx={{ maxHeight: 600, overflow: 'auto' }}>
+                      <Grid container spacing={2} sx={{ pr: 0 }}>
                         {filteredUsers.map((user) => (
-                          <Card key={user._id} variant="outlined">
-                            <CardContent>
-                              <Stack direction="row" justifyContent="space-between" alignItems="flex-start">
-                                <Box sx={{ flexGrow: 1 }}>
-                                  <Typography variant="subtitle1" fontWeight={600}>
-                                    {user.email}
-                                  </Typography>
-                                  <Chip 
-                                    label={user.role.replace('_', ' ')} 
-                                    size="small" 
-                                    sx={{ textTransform: 'capitalize', mt: 0.5 }}
-                                  />
-                                  {['student', 'staff', 'professor', 'ta', 'vendor', 'events_office'].includes(user.role) && (
-                                    <Chip 
-                                      label={user.status || 'active'} 
-                                      size="small" 
-                                      color={(user.status || 'active') === 'active' ? 'success' : 'error'}
-                                      sx={{ ml: 1, textTransform: 'capitalize' }}
-                                    />
-                                  )}
-                                  <Typography variant="caption" display="block" color="text.secondary" sx={{ mt: 0.5 }}>
-                                    Created: {new Date(user.createdAt).toLocaleString()}
-                                  </Typography>
-                                  {user.displayName && (
-                                    <Typography variant="body2" sx={{ mt: 0.5 }}>
-                                      <strong>Name:</strong> {user.displayName}
+                          <Grid key={user._id} size={{ xs: 12, sm: 12, md: 12 }}>
+                            <Card variant="outlined" sx={{ overflow: 'hidden' }}>
+                              <CardContent>
+                                <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} alignItems={{ xs: 'flex-start', sm: 'center' }} justifyContent="space-between">
+                                  <Box sx={{ flexGrow: 1, minWidth: 0 }}>
+                                    <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
+                                      <Typography variant="subtitle1" fontWeight={600} sx={{ wordBreak: 'break-word' }}>
+                                        {user.email}
+                                      </Typography>
+                                      <Chip label={user.role.replace('_', ' ')} size="small" sx={{ textTransform: 'capitalize' }} />
+                                      {['student', 'staff', 'professor', 'ta', 'vendor', 'events_office'].includes(user.role) && (
+                                        <Chip 
+                                          label={user.status || 'active'} 
+                                          size="small" 
+                                          color={(user.status || 'active') === 'active' ? 'success' : 'error'}
+                                          sx={{ textTransform: 'capitalize' }}
+                                        />
+                                      )}
+                                    </Stack>
+                                    <Typography variant="caption" color="text.secondary" sx={{ mt: 0.5 }}>
+                                      Created: {new Date(user.createdAt).toLocaleString()}
                                     </Typography>
-                                  )}
-                                  {user.firstName && user.lastName && (
-                                    <Typography variant="body2">
-                                      <strong>Full Name:</strong> {user.firstName} {user.lastName}
+                                    <Typography variant="body2" sx={{ mt: 0.5, wordBreak: 'break-word' }}>
+                                      {(user.displayName) ? user.displayName : (user.firstName && user.lastName) ? `${user.firstName} ${user.lastName}` : (user.companyName || '—')}
                                     </Typography>
-                                  )}
-                                  {user.gucId && (
-                                    <Typography variant="body2">
-                                      <strong>GUC ID:</strong> {user.gucId}
-                                    </Typography>
-                                  )}
-                                  {user.companyName && (
-                                    <Typography variant="body2">
-                                      <strong>Company:</strong> {user.companyName}
-                                    </Typography>
-                                  )}
-                                </Box>
-                                <Stack direction="column" spacing={1}>
-                                  {['student', 'staff', 'professor', 'ta', 'vendor', 'events_office'].includes(user.role) && 
-                                   !(currentUser && (user._id === currentUser.id || user._id === currentUser._id)) && (
-                                    <Button 
-                                      size="small"
-                                      variant="outlined"
-                                      color={(user.status || 'active') === 'active' ? 'warning' : 'success'}
-                                      startIcon={(user.status || 'active') === 'active' ? <BlockIcon /> : <CheckIcon />}
-                                      onClick={() => handleToggleUserStatus(user._id)}
-                                    >
-                                      {(user.status || 'active') === 'active' ? 'Block' : 'Activate'}
-                                    </Button>
-                                  )}
-                                  
-                                  {['admin', 'events_office'].includes(user.role) && (
-                                    currentUser && (user._id === currentUser.id || user._id === currentUser._id) ? (
+                                    {user.gucId && (
+                                      <Typography variant="body2" sx={{ mt: 0.5 }}>
+                                        <strong>GUC ID:</strong> {user.gucId}
+                                      </Typography>
+                                    )}
+                                  </Box>
+                                  <Stack direction={{ xs: 'row', sm: 'column' }} spacing={1} sx={{ flexShrink: 0 }}>
+                                    {['student', 'staff', 'professor', 'ta', 'vendor', 'events_office'].includes(user.role) && 
+                                     !(currentUser && (user._id === currentUser.id || user._id === currentUser._id)) && (
                                       <Button 
                                         size="small"
                                         variant="outlined"
-                                        disabled
+                                        color={(user.status || 'active') === 'active' ? 'warning' : 'success'}
+                                        startIcon={(user.status || 'active') === 'active' ? <BlockIcon /> : <CheckIcon />}
+                                        onClick={() => handleToggleUserStatus(user._id)}
                                       >
-                                        Delete (You)
+                                        {(user.status || 'active') === 'active' ? 'Block' : 'Activate'}
                                       </Button>
-                                    ) : (
-                                      <Button 
-                                        size="small"
-                                        variant="outlined"
-                                        color="error"
-                                        startIcon={<DeleteIcon />}
-                                        onClick={() => handleDeleteUser(user._id)}
-                                      >
-                                        Delete
-                                      </Button>
-                                    )
-                                  )}
+                                    )}
+                                    {['admin', 'events_office'].includes(user.role) && (
+                                      currentUser && (user._id === currentUser.id || user._id === currentUser._id) ? (
+                                        <Button size="small" variant="outlined" disabled>
+                                          Delete (You)
+                                        </Button>
+                                      ) : (
+                                        <Button 
+                                          size="small"
+                                          variant="outlined"
+                                          color="error"
+                                          startIcon={<DeleteIcon />}
+                                          onClick={() => handleDeleteUser(user._id)}
+                                        >
+                                          Delete
+                                        </Button>
+                                      )
+                                    )}
+                                  </Stack>
                                 </Stack>
-                              </Stack>
-                            </CardContent>
-                          </Card>
+                              </CardContent>
+                            </Card>
+                          </Grid>
                         ))}
-                      </Stack>
+                      </Grid>
                     )}
                   </Box>
                 )}

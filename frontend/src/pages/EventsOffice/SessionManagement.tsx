@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { getCurrentUser } from '../../api/auth'
 import { getAllSessions, createSession, updateSession, deleteSession } from '../../api/sessions'
 import type { Session, CreateSessionData, UpdateSessionData } from '../../api/sessions'
+import PageContainer from './components/PageContainer'
 
 interface User {
   id: string
@@ -205,19 +206,19 @@ export default function SessionManagement() {
 
   if (!currentUser) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-[#271E37] to-[#1a1629] p-6">
+      <PageContainer title="Gym Session Management" breadcrumbs={[{ title: 'Dashboard', href: '/events-office' }, { title: 'Sessions' }]}>
         <div className="max-w-7xl mx-auto">
           <div className="text-center py-12">
             <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#a78bfa] mx-auto"></div>
             <p className="text-gray-300 mt-4">Loading...</p>
           </div>
         </div>
-      </div>
+      </PageContainer>
     )
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-[#271E37] to-[#1a1629] p-6">
+    <PageContainer title="Gym Session Management" breadcrumbs={[{ title: 'Dashboard', href: '/events-office' }, { title: 'Sessions' }] }>
       <div className="max-w-7xl mx-auto">
         {/* Header */}
         <div className="flex justify-between items-center mb-6">
@@ -455,6 +456,6 @@ export default function SessionManagement() {
           )}
         </div>
       </div>
-    </div>
+    </PageContainer>
   )
 }

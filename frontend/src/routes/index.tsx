@@ -14,9 +14,11 @@ import StudentFavorites from '../pages/Student/StudentFavorites'
 import StaffHome from '../pages/Staff/StaffHome'
 import ProfessorHome from '../pages/Professor/ProfessorHome'
 import TAHome from '../pages/TA/TAHome'
+import EventOfficeDashboard from '../pages/EventsOffice/EventOfficeDashboard'
 import EventsOfficeHome from '../pages/EventsOffice/EventsOfficeHome'
 import SessionManagement from '../pages/EventsOffice/SessionManagement'
 import Documents from '../pages/EventsOffice/Documents'
+import TripsManagement from '../pages/EventsOffice/TripsManagement'
 import VendorBazaarsList from '../pages/Vendor/VendorBazaarsList'
 import VendorRequests from '../pages/VendorRequests/VendorRequests'
 import MyConferences from '../pages/EventsOffice/MyConferences'
@@ -59,11 +61,7 @@ const AppRoutes: React.FC = () => {
       {/* Vendor Protected Routes */}
       <Route path="/vendor/bazaars" element={<ProtectedRoute allowedRoles={['vendor']}><VendorBazaarsList /></ProtectedRoute>} />
       
-      {/* Events Office Protected Routes */}
-      <Route path="/events-office/bazaars/new" element={<ProtectedRoute allowedRoles={['events_office']}><CreateBazaar /></ProtectedRoute>} />
-      <Route path="/events-office/bazaars/edit/:id" element={<ProtectedRoute allowedRoles={['events_office']}><EditBazaar /></ProtectedRoute>} />
-      
-      <Route path="/events-office/polls" element={<ProtectedRoute allowedRoles={['events_office']}><Polls /></ProtectedRoute>} />
+      {/* Vendor Polls */}
       <Route path="/vendor-polls" element={<ProtectedRoute allowedRoles={['student','staff','professor','ta','admin']}><VendorPolls /></ProtectedRoute>} />
 
       {/* Profile Route - accessible to all authenticated users */}
@@ -75,6 +73,8 @@ const AppRoutes: React.FC = () => {
         <Route index element={<AdminHome />} />
         <Route path="vendor-requests" element={<VendorRequests />} />
         <Route path="loyalty-requests" element={<LoyaltyProgramRequests />} />
+        <Route path="documents" element={<Documents />} />
+        <Route path="events" element={<Events />} />
       </Route>
       <Route path="/student" element={<ProtectedRoute allowedRoles={['student']}><StudentDashboard /></ProtectedRoute>}>
         <Route index element={<StudentHome />} />
@@ -83,12 +83,26 @@ const AppRoutes: React.FC = () => {
       <Route path="/staff" element={<ProtectedRoute allowedRoles={['staff']}><StaffHome /></ProtectedRoute>} />
       <Route path="/professor" element={<ProtectedRoute allowedRoles={['professor']}><ProfessorHome /></ProtectedRoute>} />
       <Route path="/ta" element={<ProtectedRoute allowedRoles={['ta']}><TAHome /></ProtectedRoute>} />
-      <Route path="/events-office/vendor-requests" element={<ProtectedRoute allowedRoles={['events_office']}><VendorRequests /></ProtectedRoute>} />
-      <Route path="/events-office/loyalty-requests" element={<ProtectedRoute allowedRoles={['events_office']}><LoyaltyProgramRequests /></ProtectedRoute>} />
-      <Route path="/events-office/sessions" element={<ProtectedRoute allowedRoles={['events_office']}><SessionManagement /></ProtectedRoute>} />
-      <Route path="/events-office" element={<ProtectedRoute allowedRoles={['events_office']}><EventsOfficeHome /></ProtectedRoute>} />
-      <Route path="/events-office/documents" element={<ProtectedRoute allowedRoles={['events_office','admin']}><Documents /></ProtectedRoute>} />
-      <Route path="/my-conferences" element={<ProtectedRoute allowedRoles={['events_office']}><MyConferences /></ProtectedRoute>} />
+      
+      {/* Events Office Dashboard with nested routes */}
+      <Route path="/events-office" element={<ProtectedRoute allowedRoles={['events_office']}><EventOfficeDashboard /></ProtectedRoute>}>
+        <Route index element={<EventsOfficeHome />} />
+        <Route path="vendor-requests" element={<VendorRequests />} />
+        <Route path="loyalty-requests" element={<LoyaltyProgramRequests />} />
+        <Route path="sessions" element={<SessionManagement />} />
+        <Route path="documents" element={<Documents />} />
+        <Route path="polls" element={<Polls />} />
+        <Route path="trips" element={<TripsManagement />} />
+        <Route path="bazaars/new" element={<CreateBazaar />} />
+        <Route path="bazaars/edit/:id" element={<EditBazaar />} />
+        <Route path="events" element={<Events />} />
+      </Route>
+      
+      {/* My Conferences - wrapped in dashboard for events_office */}
+      <Route path="/my-conferences" element={<ProtectedRoute allowedRoles={['events_office']}><EventOfficeDashboard /></ProtectedRoute>}>
+        <Route index element={<MyConferences />} />
+      </Route>
+      
       <Route
         path="/events"
         element={
@@ -98,7 +112,6 @@ const AppRoutes: React.FC = () => {
               'staff',
               'professor',
               'ta',
-              'events_office',
               'admin'
             ]}
           >

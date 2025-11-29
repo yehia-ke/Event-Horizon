@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react'
 import { api } from '../../api/client'
 import { useNavigate } from 'react-router-dom'
 import { getCurrentUser } from '../../api/auth'
+import PageContainer from './components/PageContainer'
 
 interface Poll {
   _id: string
@@ -134,7 +135,10 @@ export default function Polls() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-[#271E37] to-[#1a1629] p-6">
+    <PageContainer
+      title="Polls"
+      breadcrumbs={[{ title: 'Dashboard', href: '/events-office' }, { title: 'Polls' }]}
+    >
       <div className="max-w-7xl mx-auto">
         <div className="flex justify-between items-center mb-8">
           <h1 className="text-3xl font-bold text-[#a78bfa]">Vendor Polls</h1>
@@ -263,7 +267,7 @@ export default function Polls() {
           )}
         </div>
       </div>
-    </div>
+    </PageContainer>
   )
 }
 

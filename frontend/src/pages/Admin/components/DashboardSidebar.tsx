@@ -226,8 +226,8 @@ export default function DashboardSidebar({
             </ListItem>
             <ListItem disablePadding sx={{ display: 'block', py: 0, px: 1 }}>
               <ListItemButton 
-                selected={!!matchPath('/events/*', pathname)}
-                onClick={() => navigate('/events')}
+                selected={!!matchPath('/admin/events', pathname)}
+                onClick={() => navigate('/admin/events')}
                 sx={{ color: 'text.secondary', transition: 'color 0.15s ease', '&.Mui-selected, &:hover': { color: 'primary.main' } }}
               >
                 <ListItemIcon sx={{ minWidth: 36, color: 'inherit', filter: (theme) => theme.palette.mode === 'dark' ? 'drop-shadow(0 6px 16px rgba(0,0,0,0.6))' : 'drop-shadow(0 6px 12px rgba(0,0,0,0.12))' }}>
@@ -263,8 +263,8 @@ export default function DashboardSidebar({
             </ListItem>
             <ListItem disablePadding sx={{ display: 'block', py: 0, px: 1 }}>
               <ListItemButton 
-                selected={!!matchPath('/events-office/documents', pathname)}
-                onClick={() => navigate('/events-office/documents')}
+                selected={!!matchPath('/admin/documents', pathname)}
+                onClick={() => navigate('/admin/documents')}
                 sx={{ color: 'text.secondary', transition: 'color 0.15s ease', '&.Mui-selected, &:hover': { color: 'primary.main' } }}
               >
                 <ListItemIcon sx={{ minWidth: 36, color: 'inherit', filter: (theme) => theme.palette.mode === 'dark' ? 'drop-shadow(0 6px 16px rgba(0,0,0,0.6))' : 'drop-shadow(0 6px 12px rgba(0,0,0,0.12))' }}>
