@@ -137,7 +137,7 @@ export default function DashboardSidebar({
   }, []);
 
   const handleProfileClick = React.useCallback(() => {
-    navigate('/profile');
+    navigate('/admin/profile');
     handleProfileMenuClose();
   }, [navigate, handleProfileMenuClose]);
 

@@ -141,7 +141,7 @@ export default function DashboardSidebar({
   }, []);
 
   const handleProfileClick = React.useCallback(() => {
-    navigate('/profile');
+    navigate('/events-office/profile');
     handleProfileMenuClose();
   }, [navigate, handleProfileMenuClose]);
 
