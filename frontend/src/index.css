@@ -10,6 +10,8 @@ html, body, #root {
   margin: 0;
   padding: 0;
   overflow: auto;
+  background-color: #ffffff;
+  color: #0f172a;
 }
 
 :root {
@@ -43,8 +45,6 @@ body {
   min-width: 320px;
   min-height: 100vh;
   width: 100%;
-  background-color: #ffffff;
-  color: #0f172a;
   overflow-x: hidden;
   overflow-y: auto;
 }
@@ -54,14 +54,31 @@ h1 {
   line-height: 1.1;
 }
 
+[data-mui-color-scheme='dark'] html,
+[data-mui-color-scheme='dark'] body,
+[data-mui-color-scheme='dark'] #root {
+  background-color: #05070a !important;
+  color: rgba(255, 255, 255, 0.9);
+}
+
+[data-mui-color-scheme='dark'] a {
+  color: hsl(210, 98%, 70%);
+}
+
+[data-mui-color-scheme='dark'] a:hover {
+  color: hsl(210, 98%, 82%);
+}
+
 @media (prefers-color-scheme: dark) {
   :root {
     color-scheme: dark;
     color: rgba(255, 255, 255, 0.9);
-    background-color: #0b1220;
+    background-color: #05070a;
   }
-  body {
-    background-color: #0b1220;
+  html,
+  body,
+  #root {
+    background-color: #05070a;
     color: rgba(255, 255, 255, 0.9);
   }
   a {

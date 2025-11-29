@@ -35,23 +35,8 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
           minHeight: '100vh',
           overflow: 'auto',
           width: '100%',
-          background: (theme) => theme.palette.mode === 'dark'
-            ? 'linear-gradient(135deg, #012a2f 0%, #003f49 40%, #012a2f 100%)'
-            : theme.palette.background?.default || '#ffffff',
+          backgroundColor: (theme) => (theme.palette.mode === 'dark' ? '#05070a' : '#ffffff'),
           position: 'relative',
-          '&::before': {
-            content: '""',
-            position: 'absolute',
-            top: 0,
-            left: 0,
-            right: 0,
-            bottom: 0,
-            background: (theme) => theme.palette.mode === 'dark'
-              ? 'radial-gradient(circle at 20% 30%, rgba(72, 253, 180, 0.18), transparent 55%), radial-gradient(circle at 80% 70%, rgba(0, 200, 160, 0.15), transparent 60%)'
-              : 'radial-gradient(circle at 15% 35%, rgba(15, 23, 42, 0.04), transparent 55%), radial-gradient(circle at 85% 65%, rgba(15, 118, 110, 0.05), transparent 60%)',
-            pointerEvents: 'none',
-            zIndex: 0,
-          },
         }}
       >
         <Toolbar />

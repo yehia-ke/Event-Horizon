@@ -19,7 +19,7 @@
 }
 
 [data-mui-color-scheme='dark'] {
-  --loyalty-bg: linear-gradient(135deg, #0f0a1e 0%, #1a1233 100%);
+  --loyalty-bg: #05070a;
   --loyalty-surface: #2a2440;
   --loyalty-surface-muted: #1a1629;
   --loyalty-border: #3b2a5e;
@@ -193,7 +193,7 @@
 .discount-box {
   flex: 1;
   min-width: 180px;
-  background: linear-gradient(135deg, #064e3b, #059669);
+  background: #059669;
   padding: 1rem;
   border-radius: 0.75rem;
   text-align: center;

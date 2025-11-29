@@ -26,7 +26,7 @@ import { getAllActiveLoyaltyPrograms } from '../../api/loyaltyProgram';
 import type { LoyaltyProgram } from '../../api/loyaltyProgram';
 import DashboardLayout from '../Student/components/DashboardLayout';
 
-const HERO_BG_IMAGE = 'https://images.unsplash.com/photo-1521572267360-ee0c2909d518?auto=format&fit=crop&w=1600&q=80';
+const HERO_BG_IMAGE = 'https://content.flightcentre.com/sites/default/files/1286641610-%20FC%20Blog%20Images_%20Shopping%20abroad%20HEADER%20-%20.png';
 
 const CATEGORY_COLOR_MAP: Record<string, {
   primary: string;
@@ -183,15 +183,13 @@ export default function LoyaltyPartners() {
 
   const isLight = theme.palette.mode === 'light';
   const tokens = {
-    heroBg: isLight
-      ? '#ffffff'
-      : 'linear-gradient(135deg, rgba(0, 66, 69, 0.95) 0%, rgba(1, 36, 46, 0.95) 55%, rgba(0, 29, 42, 0.9) 100%)',
-    cardBg: isLight ? '#ffffff' : 'rgba(1,45,53,0.92)',
-    border: isLight ? 'rgba(15, 23, 42, 0.08)' : 'rgba(0, 200, 160, 0.35)',
-    muted: isLight ? '#475569' : 'rgba(226, 247, 255, 0.75)',
-    soft: isLight ? 'rgba(5, 150, 105, 0.08)' : 'rgba(16, 185, 129, 0.25)',
-    promoBorder: isLight ? 'rgba(15,118,110,0.35)' : 'rgba(72,253,180,0.45)',
-    shadow: isLight ? '0 18px 35px rgba(15, 23, 42, 0.08)' : '0 25px 60px rgba(0, 0, 0, 0.45)',
+    heroBg: isLight ? '#ffffff' : '#05070a',
+    cardBg: isLight ? '#ffffff' : '#05070a',
+    border: isLight ? 'rgba(15, 23, 42, 0.08)' : 'rgba(107, 89, 170, 0.4)',
+    muted: isLight ? '#475569' : 'rgba(226, 222, 255, 0.78)',
+    soft: isLight ? 'rgba(5, 150, 105, 0.08)' : 'rgba(107, 89, 170, 0.22)',
+    promoBorder: isLight ? 'rgba(15,118,110,0.35)' : 'rgba(167,139,250,0.5)',
+    shadow: isLight ? '0 18px 35px rgba(15, 23, 42, 0.08)' : '0 25px 50px rgba(5, 5, 15, 0.65)',
   };
   function getCategoryPalette(category?: string) {
     const key = category?.toLowerCase() || 'default';
@@ -209,7 +207,14 @@ export default function LoyaltyPartners() {
 
   return (
     <DashboardLayout>
-      <Box sx={{ px: { xs: 2, md: 4 }, pb: 6 }}>
+      <Box
+        sx={{
+          px: { xs: 2, md: 4 },
+          pb: 6,
+          minHeight: '100vh',
+          backgroundColor: (theme) => (theme.palette.mode === 'light' ? '#ffffff' : '#05070a'),
+        }}
+      >
         <Container maxWidth="xl" sx={{ py: { xs: 3, md: 6 } }}>
           <Stack spacing={4}>
             <Box
@@ -228,7 +233,7 @@ export default function LoyaltyPartners() {
                   backgroundImage: `url(${HERO_BG_IMAGE})`,
                   backgroundSize: 'cover',
                   backgroundPosition: 'center',
-                  filter: 'blur(15px)',
+                  filter: 'blur(10px)',
                   transform: 'scale(1.1)',
                   opacity: 0.85,
                   zIndex: 0,
@@ -237,6 +242,7 @@ export default function LoyaltyPartners() {
                   content: '""',
                   position: 'absolute',
                   inset: 0,
+                  backgroundColor: isLight ? 'rgba(255,255,255,0.0)' : 'rgba(5,7,10,0.0)',
                   backdropFilter: 'blur(0px)',
                   zIndex: 1,
                 },
@@ -272,16 +278,14 @@ export default function LoyaltyPartners() {
                     width: { xs: '100%', md: 240 },
                     height: { xs: 140, md: 200 },
                     borderRadius: 3,
-                    background: isLight
-                      ? 'linear-gradient(180deg, rgba(6, 95, 70, 0.12) 0%, rgba(5, 150, 105, 0.18) 100%)'
-                      : 'linear-gradient(180deg, rgba(0, 140, 120, 0.25) 0%, rgba(0, 80, 90, 0.6) 100%)',
+                    backgroundColor: isLight ? 'rgba(6, 95, 70, 0.15)' : 'rgba(99, 102, 241, 0.4)',
                     border: `1px solid ${tokens.border}`,
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
                   }}
                 >
-                  <RedeemOutlinedIcon sx={{ fontSize: 80, color: isLight ? '#047857' : '#34d399' }} />
+                  <RedeemOutlinedIcon sx={{ fontSize: 80, color: isLight ? '#047857' : '#c4b5fd' }} />
                 </Box>
               </Stack>
             </Box>
@@ -308,14 +312,15 @@ export default function LoyaltyPartners() {
                       label={category.label}
                       icon={<LocalOfferOutlinedIcon fontSize="small" />}
                       variant={selectedCategory === category.value ? 'filled' : 'outlined'}
-                      color={selectedCategory === category.value ? 'success' : 'default'}
                       onClick={() => setSelectedCategory(category.value)}
                       sx={{
                         borderRadius: 999,
                         px: 0.5,
                         borderColor: tokens.border,
                         backgroundColor: selectedCategory === category.value ? tokens.soft : 'transparent',
-                        color: selectedCategory === category.value ? '#065f46' : tokens.muted,
+                        color: selectedCategory === category.value
+                          ? (isLight ? '#065f46' : '#ede9fe')
+                          : tokens.muted,
                       }}
                     />
                   ))}
@@ -369,7 +374,7 @@ export default function LoyaltyPartners() {
                             height: 140,
                             borderRadius: 2,
                             border: `1px solid ${tokens.border}`,
-                            background: isLight ? 'rgba(15,118,110,0.05)' : 'rgba(4, 120, 87, 0.35)',
+                            background: isLight ? 'rgba(15,118,110,0.05)' : 'rgba(76, 57, 124, 0.35)',
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'center',
@@ -421,7 +426,7 @@ export default function LoyaltyPartners() {
                             borderRadius: 2,
                             p: 2,
                             textAlign: 'center',
-                            background: `linear-gradient(135deg, ${palette.primary}, ${palette.secondary})`,
+                            backgroundColor: palette.primary,
                             color: '#fff',
                           }}
                         >
@@ -468,7 +473,11 @@ export default function LoyaltyPartners() {
                         {partner.contactEmail && (
                           <Stack direction="row" spacing={1.5} alignItems="center">
                             <EmailOutlinedIcon fontSize="small" sx={{ color: tokens.muted }} />
-                            <Link href={`mailto:${partner.contactEmail}`} underline="hover" color="success.main">
+                            <Link
+                              href={`mailto:${partner.contactEmail}`}
+                              underline="hover"
+                              sx={{ color: isLight ? 'success.main' : '#c4b5fd' }}
+                            >
                               {partner.contactEmail}
                             </Link>
                           </Stack>
@@ -482,7 +491,13 @@ export default function LoyaltyPartners() {
                         {partner.website && (
                           <Stack direction="row" spacing={1.5} alignItems="center">
                             <LanguageOutlinedIcon fontSize="small" sx={{ color: tokens.muted }} />
-                            <Link href={partner.website} target="_blank" rel="noopener noreferrer" underline="hover" color="success.main">
+                            <Link
+                              href={partner.website}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              underline="hover"
+                              sx={{ color: isLight ? 'success.main' : '#c4b5fd' }}
+                            >
                               Visit website
                             </Link>
                           </Stack>

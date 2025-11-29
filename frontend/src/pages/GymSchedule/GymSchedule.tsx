@@ -252,9 +252,9 @@ const GymSchedule: React.FC = () => {
         <Container maxWidth="xl">
           <Card
             sx={{
-              background: isLight
-                ? `linear-gradient(135deg, ${lightPalette.card} 0%, ${lightPalette.surface} 100%)`
-                : 'linear-gradient(135deg, rgba(76, 57, 124, 0.06) 0%, rgba(69, 72, 161, 0.06) 100%)',
+              backgroundColor: isLight
+                ? lightPalette.card
+                : 'rgba(76, 57, 124, 0.06)',
               border: isLight ? `1px solid ${lightPalette.border}` : '1px solid rgba(107, 89, 170, 0.2)',
               borderRadius: 4,
               mb: 3,
@@ -271,9 +271,9 @@ const GymSchedule: React.FC = () => {
                     width: 48,
                     height: 48,
                     borderRadius: 2,
-                    background: isLight
-                      ? `linear-gradient(135deg, ${lightPalette.card} 0%, ${lightPalette.surfaceAlt} 100%)`
-                      : 'linear-gradient(135deg, #4c4a7a 0%, #5a4072 100%)',
+                    backgroundColor: isLight
+                      ? lightPalette.card
+                      : '#4c4a7a',
                     boxShadow: isLight ? lightPalette.shadowSm : '0 4px 12px rgba(76, 74, 122, 0.3)'
                   }}
                 >
@@ -293,9 +293,9 @@ const GymSchedule: React.FC = () => {
                   sx={{
                     textAlign: 'center',
                     py: 6,
-                    background: isLight
-                      ? `linear-gradient(135deg, ${lightPalette.card} 0%, ${lightPalette.surfaceAlt} 100%)`
-                      : 'linear-gradient(135deg, rgba(20, 18, 45, 0.4) 0%, rgba(54, 44, 98, 0.2) 100%)',
+                    backgroundColor: isLight
+                      ? lightPalette.card
+                      : 'rgba(20, 18, 45, 0.4)',
                     borderRadius: 3,
                     border: isLight ? `1px dashed ${lightPalette.border}` : '1px dashed rgba(107, 89, 170, 0.3)'
                   }}
@@ -332,15 +332,13 @@ const GymSchedule: React.FC = () => {
                         key={session.sessionType}
                         sx={{
                           position: 'relative',
-                          background: isLight
+                          backgroundColor: isLight
                             ? hasSessions
-                              ? `linear-gradient(135deg, ${lightPalette.card} 0%, ${lightPalette.surface} 100%)`
-                              : `linear-gradient(135deg, ${lightPalette.card} 0%, ${lightPalette.cardMuted} 100%)`
+                              ? lightPalette.card
+                              : lightPalette.cardMuted
                             : hasSessions
-                              ? `linear-gradient(135deg, ${getSessionTypeColor(session.sessionType)}dd 0%, ${getSessionTypeColor(
-                                  session.sessionType
-                                )}aa 100%)`
-                              : 'linear-gradient(135deg, rgba(76, 74, 122, 0.2) 0%, rgba(90, 64, 114, 0.2) 100%)',
+                              ? getSessionTypeColor(session.sessionType)
+                              : 'rgba(76, 74, 122, 0.2)',
                           border: isLight
                             ? hasSessions
                               ? '1px solid rgba(37,99,235,0.35)'
@@ -379,9 +377,7 @@ const GymSchedule: React.FC = () => {
                               width: 10,
                               height: 10,
                               borderRadius: '50%',
-                              background: isLight
-                                ? `linear-gradient(135deg, ${lightPalette.success} 0%, #22c55e 100%)`
-                                : 'linear-gradient(135deg, #15803d 0%, #166534 100%)',
+                              backgroundColor: isLight ? lightPalette.success : '#15803d',
                               boxShadow: isLight ? '0 0 8px rgba(34, 197, 94, 0.35)' : '0 0 8px rgba(21, 128, 61, 0.6)'
                             }}
                           />
@@ -494,9 +490,9 @@ const GymSchedule: React.FC = () => {
           <Fade in timeout={600}>
             <Card
               sx={{
-                background: isLight
-                  ? `linear-gradient(135deg, ${lightPalette.card} 0%, ${lightPalette.surface} 100%)`
-                  : 'linear-gradient(135deg, rgba(76, 57, 124, 0.06) 0%, rgba(69, 72, 161, 0.06) 100%)',
+                backgroundColor: isLight
+                  ? lightPalette.card
+                  : 'rgba(76, 57, 124, 0.06)',
                 border: isLight ? `1px solid ${lightPalette.border}` : '1px solid rgba(107, 89, 170, 0.2)',
                 borderRadius: 4,
                 py: 10,
@@ -513,9 +509,9 @@ const GymSchedule: React.FC = () => {
                       width: 140,
                       height: 140,
                       borderRadius: '50%',
-                      background: isLight
-                        ? `linear-gradient(135deg, ${lightPalette.surface} 0%, ${lightPalette.card} 100%)`
-                        : 'linear-gradient(135deg, #4c4a7a 0%, #5a4072 100%)',
+                      backgroundColor: isLight
+                        ? lightPalette.surface
+                        : '#4c4a7a',
                       boxShadow: isLight ? lightPalette.shadowMd : '0 12px 40px rgba(76, 74, 122, 0.2)',
                       animation: 'pulse 2s ease-in-out infinite',
                       '@keyframes pulse': {
@@ -557,9 +553,9 @@ const GymSchedule: React.FC = () => {
           <Fade in timeout={600}>
             <Card
               sx={{
-                background: isLight
-                  ? 'linear-gradient(135deg, #fff5f5 0%, #ffe4e6 100%)'
-                  : 'linear-gradient(135deg, rgba(239, 68, 68, 0.1) 0%, rgba(249, 115, 22, 0.1) 100%)',
+                backgroundColor: isLight
+                  ? '#fff5f5'
+                  : 'rgba(239, 68, 68, 0.1)',
                 border: isLight ? '2px solid #fecaca' : '2px solid rgba(239, 68, 68, 0.3)',
                 borderRadius: 4,
                 py: 10,
@@ -576,9 +572,9 @@ const GymSchedule: React.FC = () => {
                       width: 140,
                       height: 140,
                       borderRadius: '50%',
-                      background: isLight
-                        ? 'linear-gradient(135deg, #fee2e2 0%, #fecaca 100%)'
-                        : 'linear-gradient(135deg, rgba(239, 68, 68, 0.2) 0%, rgba(249, 115, 22, 0.2) 100%)',
+                      backgroundColor: isLight
+                        ? '#fee2e2'
+                        : 'rgba(239, 68, 68, 0.2)',
                       border: isLight ? '3px dashed #fca5a5' : '3px dashed rgba(239, 68, 68, 0.4)'
                     }}
                   >
@@ -632,15 +628,16 @@ const GymSchedule: React.FC = () => {
                   .toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
                   .replace(/\s/g, '');
               const timeRangeLabel = `${formatTimeLabel(startDateObj)} - ${formatTimeLabel(endDateObj)}`;
+              const sessionColor = getSessionTypeColor(session.sessionType);
               
               return (
                 <Grid size={{ xs: 12, md: 6, lg: 4 }} key={session._id}>
                   <Fade in timeout={400}>
                     <Card
                       sx={{
-                        background: isLight
-                          ? 'linear-gradient(135deg, rgba(255,255,255,0.92) 0%, rgba(241,245,249,0.75) 100%)'
-                          : 'linear-gradient(135deg, rgba(20, 18, 45, 0.9) 0%, rgba(54, 44, 98, 0.15) 100%)',
+                        backgroundColor: isLight
+                          ? 'rgba(255,255,255,0.92)'
+                          : 'rgba(20, 18, 45, 0.9)',
                         border: isLight ? `1px solid ${lightPalette.border}` : '1px solid rgba(107, 89, 170, 0.25)',
                         borderRadius: 3,
                         '&:hover': {
@@ -659,45 +656,12 @@ const GymSchedule: React.FC = () => {
                         position: 'relative'
                       }}
                     >
-                      {/* Decorative gradient overlay */}
-                      <Box
-                        sx={{
-                          position: 'absolute',
-                          top: 0,
-                          right: 0,
-                          width: '200px',
-                          height: '200px',
-                          background: isLight
-                            ? 'radial-gradient(circle, rgba(148,163,184,0.25) 0%, transparent 70%)'
-                            : session.sessionType === 'yoga'
-                              ? 'radial-gradient(circle, rgba(147, 51, 234, 0.2) 0%, transparent 70%)'
-                              : session.sessionType === 'pilates'
-                                ? 'radial-gradient(circle, rgba(236, 72, 153, 0.2) 0%, transparent 70%)'
-                                : session.sessionType === 'zumba'
-                                  ? 'radial-gradient(circle, rgba(234, 179, 8, 0.2) 0%, transparent 70%)'
-                                  : session.sessionType === 'cross_circuit'
-                                    ? 'radial-gradient(circle, rgba(239, 68, 68, 0.2) 0%, transparent 70%)'
-                                    : session.sessionType === 'aerobics'
-                                      ? 'radial-gradient(circle, rgba(59, 130, 246, 0.2) 0%, transparent 70%)'
-                                      : session.sessionType === 'kickboxing'
-                                        ? 'radial-gradient(circle, rgba(34, 197, 94, 0.2) 0%, transparent 70%)'
-                                        : 'radial-gradient(circle, rgba(107, 114, 128, 0.2) 0%, transparent 70%)',
-                          pointerEvents: 'none',
-                          zIndex: 0
-                        }}
-                      />
                       
                       {/* Session Type Badge with Icon */}
                       <Box
                         className="session-type-badge"
                         sx={{
-                          background: session.sessionType === 'yoga' ? 'linear-gradient(135deg, #6b21a8 0%, #581c87 100%)' :
-                                      session.sessionType === 'pilates' ? 'linear-gradient(135deg, #be185d 0%, #9f1239 100%)' :
-                                      session.sessionType === 'zumba' ? 'linear-gradient(135deg, #eab308 0%, #be9109ff 100%)' :
-                                      session.sessionType === 'cross_circuit' ? 'linear-gradient(135deg, #b91c1c 0%, #991b1b 100%)' :
-                                      session.sessionType === 'aerobics' ? 'linear-gradient(135deg, #1d4ed8 0%, #1e40af 100%)' :
-                                      session.sessionType === 'kickboxing' ? 'linear-gradient(135deg, #15803d 0%, #166534 100%)' :
-                                      'linear-gradient(135deg, #4b5563 0%, #374151 100%)',
+                          backgroundColor: sessionColor,
                           px: 3,
                           py: 2.5,
                           position: 'relative',
@@ -741,9 +705,9 @@ const GymSchedule: React.FC = () => {
                                 width: 36,
                                 height: 36,
                                 borderRadius: 2,
-                                background: isLight
-                                  ? `linear-gradient(135deg, ${lightPalette.card} 0%, ${lightPalette.surface} 100%)`
-                                  : 'linear-gradient(135deg, rgba(167, 139, 250, 0.2) 0%, rgba(139, 92, 246, 0.2) 100%)',
+                                backgroundColor: isLight
+                                  ? lightPalette.card
+                                  : 'rgba(167, 139, 250, 0.2)',
                                 border: isLight
                                   ? `1px solid ${lightPalette.border}`
                                   : '1px solid rgba(167, 139, 250, 0.3)'
@@ -768,9 +732,9 @@ const GymSchedule: React.FC = () => {
                                 width: 36,
                                 height: 36,
                                 borderRadius: 2,
-                                background: isLight
-                                  ? `linear-gradient(135deg, ${lightPalette.card} 0%, ${lightPalette.surface} 100%)`
-                                  : 'linear-gradient(135deg, rgba(107, 89, 170, 0.12) 0%, rgba(99, 72, 166, 0.12) 100%)',
+                                backgroundColor: isLight
+                                  ? lightPalette.card
+                                  : 'rgba(107, 89, 170, 0.12)',
                                 border: isLight
                                   ? `1px solid ${lightPalette.border}`
                                   : '1px solid rgba(107, 89, 170, 0.2)'
@@ -793,9 +757,9 @@ const GymSchedule: React.FC = () => {
                                 width: 36,
                                 height: 36,
                                 borderRadius: 2,
-                                background: isLight
-                                  ? `linear-gradient(135deg, ${lightPalette.card} 0%, ${lightPalette.surface} 100%)`
-                                  : 'linear-gradient(135deg, rgba(107, 89, 170, 0.12) 0%, rgba(99, 72, 166, 0.12) 100%)',
+                                backgroundColor: isLight
+                                  ? lightPalette.card
+                                  : 'rgba(107, 89, 170, 0.12)',
                                 border: isLight
                                   ? `1px solid ${lightPalette.border}`
                                   : '1px solid rgba(107, 89, 170, 0.2)'
@@ -851,7 +815,7 @@ const GymSchedule: React.FC = () => {
                                 disabled={leavingSessionId === session._id}
                                 startIcon={<Box component="span" sx={{ fontSize: '1.2rem' }}>❌</Box>}
                                 sx={{
-                                  background: 'linear-gradient(135deg, #3b82f6 0%, #2563eb 100%)',
+                                  backgroundColor: '#2563eb',
                                   border: '1px solid rgba(59,130,246,0.4)',
                                   '&:disabled': {
                                     background: 'rgba(148, 163, 184, 0.4)',
@@ -895,7 +859,7 @@ const GymSchedule: React.FC = () => {
                                 disabled={joiningSessionId === session._id}
                                 startIcon={<Box component="span" sx={{ fontSize: '1.2rem' }}>✨</Box>}
                                 sx={{
-                                  background: 'linear-gradient(135deg, #3b82f6 0%, #2563eb 100%)',
+                                  backgroundColor: '#2563eb',
                                   border: '1px solid rgba(59,130,246,0.4)',
                                   '&:disabled': {
                                     background: 'rgba(148, 163, 184, 0.4)',

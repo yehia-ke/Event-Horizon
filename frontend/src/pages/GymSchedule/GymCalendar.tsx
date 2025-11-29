@@ -152,7 +152,7 @@ export default function GymCalendar({
   return (
     <DashboardCard className="mb-6" sx={{ 
       p: 4,
-      background: 'linear-gradient(135deg, rgba(76, 57, 124, 0.08) 0%, rgba(69, 72, 161, 0.08) 100%)',
+      backgroundColor: 'rgba(76, 57, 124, 0.08)',
       border: '1px solid rgba(107, 89, 170, 0.25)',
       borderRadius: 4,
       boxShadow: '0 8px 32px rgba(67, 59, 130, 0.12)'
@@ -166,7 +166,7 @@ export default function GymCalendar({
               width: 48,
               height: 48,
               borderRadius: 2,
-              background: 'linear-gradient(135deg, #4c4a7a 0%, #5a4072 100%)',
+              backgroundColor: '#4c4a7a',
               boxShadow: '0 4px 12px rgba(76, 74, 122, 0.2)'
             }}>
               <CalendarTodayIcon sx={{ fontSize: 24, color: '#fff' }} />
@@ -180,9 +180,9 @@ export default function GymCalendar({
             onClick={handlePrev} 
             className="px-4 py-2 rounded-lg text-white font-bold transition-all duration-300 hover:scale-110 shadow-lg"
             style={{
-              background: isLight
-                ? 'linear-gradient(135deg, #22c55e 0%, #16a34a 100%)'
-                : 'linear-gradient(135deg, #4c4a7a 0%, #5a4072 100%)',
+              backgroundColor: isLight
+                ? '#22c55e'
+                : '#4c4a7a',
               boxShadow: isLight
                 ? '0 6px 16px rgba(34, 197, 94, 0.3)'
                 : '0 4px 12px rgba(76, 74, 122, 0.2)'
@@ -217,9 +217,9 @@ export default function GymCalendar({
               onClick={handleMonthDisplayClick}
               className="px-5 py-2 text-base font-bold rounded-lg cursor-pointer transition-all duration-300 hover:scale-105 shadow-md" 
               style={{ 
-                background: isLight
-                  ? 'linear-gradient(135deg, rgba(34, 197, 94, 0.12) 0%, rgba(16, 185, 129, 0.12) 100%)'
-                  : 'linear-gradient(135deg, rgba(76, 74, 122, 0.12) 0%, rgba(90, 64, 114, 0.12) 100%)',
+                backgroundColor: isLight
+                  ? 'rgba(34, 197, 94, 0.12)'
+                  : 'rgba(76, 74, 122, 0.12)',
                 color: isLight ? '#047857' : 'rgba(255,255,255,0.85)',
                 border: isLight ? '1px solid rgba(34, 197, 94, 0.35)' : '1px solid rgba(107, 89, 170, 0.3)',
                 minWidth: '180px',
@@ -233,9 +233,9 @@ export default function GymCalendar({
             onClick={handleNext} 
             className="px-4 py-2 rounded-lg text-white font-bold transition-all duration-300 hover:scale-110 shadow-lg"
             style={{
-              background: isLight
-                ? 'linear-gradient(135deg, #22c55e 0%, #16a34a 100%)'
-                : 'linear-gradient(135deg, #4c4a7a 0%, #5a4072 100%)',
+              backgroundColor: isLight
+                ? '#22c55e'
+                : '#4c4a7a',
               boxShadow: isLight
                 ? '0 6px 16px rgba(34, 197, 94, 0.3)'
                 : '0 4px 12px rgba(76, 74, 122, 0.2)'
@@ -271,6 +271,15 @@ export default function GymCalendar({
           const tooltipSuffix = isPast
             ? ' (past date)'
             : (!hasSessions && !isOutsideMonth ? ' (no sessions)' : '');
+          const tileBackgroundColor = isSelected
+            ? (isLight ? '#34d399' : '#4c4a7a')
+            : isPast
+              ? (isLight ? '#e2e8f0' : 'rgba(94, 106, 134, 0.45)')
+              : isOutsideMonth
+                ? (isLight ? '#f8fafc' : 'rgba(100,116,139,0.15)')
+                : hasSessions
+                  ? (isLight ? '#f0fdf4' : 'rgba(29, 25, 43, 0.6)')
+                  : (isLight ? '#eef2ff' : 'rgba(59, 45, 92, 0.4)');
           return (
             <button
               key={idx}
@@ -285,25 +294,7 @@ export default function GymCalendar({
                 flexDirection: 'column',
                 alignItems: 'flex-start',
                 justifyContent: 'flex-start',
-                background: isSelected
-                  ? (isLight
-                    ? 'linear-gradient(135deg, #34d399 0%, #059669 100%)'
-                    : 'linear-gradient(135deg, #4c4a7a 0%, #5a4072 100%)')
-                  : isPast
-                    ? (isLight
-                      ? 'linear-gradient(135deg, #e2e8f0 0%, #cbd5f5 100%)'
-                      : 'linear-gradient(135deg, rgba(94, 106, 134, 0.45) 0%, rgba(71, 85, 105, 0.45) 100%)')
-                    : isOutsideMonth
-                      ? (isLight
-                        ? 'linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%)'
-                        : 'linear-gradient(135deg, rgba(100,116,139,0.15) 0%, rgba(71,85,105,0.15) 100%)')
-                      : hasSessions
-                        ? (theme.palette.mode === 'dark'
-                          ? 'linear-gradient(135deg, rgba(29, 25, 43, 0.6) 0%, rgba(41, 32, 62, 0.4) 100%)'
-                          : 'linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%)')
-                        : (isLight
-                          ? 'linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%)'
-                          : 'linear-gradient(135deg, rgba(59, 45, 92, 0.4) 0%, rgba(67, 56, 99, 0.35) 100%)'),
+                backgroundColor: tileBackgroundColor,
                 color: isSelected
                   ? '#fff'
                   : (isPast
@@ -340,9 +331,9 @@ export default function GymCalendar({
                 <span 
                   className="inline-flex items-center justify-center text-white text-xs px-2 py-1 rounded-full font-bold shadow-lg"
                   style={{
-                    background: isLight
-                      ? 'linear-gradient(135deg, #16a34a 0%, #047857 100%)'
-                      : 'linear-gradient(135deg, #15803d 0%, #166534 100%)',
+                    backgroundColor: isLight
+                      ? '#16a34a'
+                      : '#15803d',
                     boxShadow: isLight
                       ? '0 4px 12px rgba(21, 128, 61, 0.2)'
                       : '0 2px 8px rgba(21, 128, 61, 0.25)',
