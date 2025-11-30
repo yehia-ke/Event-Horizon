@@ -104,6 +104,7 @@ const AppRoutes: React.FC = () => {
         <Route path="documents" element={<Documents />} />
         <Route path="polls" element={<Polls />} />
         <Route path="trips" element={<TripsManagement />} />
+        <Route path="my-conferences" element={<MyConferences />} />
         <Route path="bazaars/new" element={<CreateBazaar />} />
         <Route path="bazaars/edit/:id" element={<EditBazaar />} />
         <Route path="events" element={<Events />} />

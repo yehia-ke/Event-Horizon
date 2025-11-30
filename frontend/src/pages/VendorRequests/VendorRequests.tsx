@@ -1,7 +1,40 @@
-import { useEffect, useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { getCurrentUser, logout } from '../../api/auth'
 import { getAllVendorRequests, updateVendorRequestStatus } from '../../api/vendorApplications'
+import PageContainer from '../EventsOffice/components/PageContainer'
+import { useTheme } from '@mui/material/styles'
+import Box from '@mui/material/Box'
+import Typography from '@mui/material/Typography'
+import Stack from '@mui/material/Stack'
+import Card from '@mui/material/Card'
+import CardContent from '@mui/material/CardContent'
+import Chip from '@mui/material/Chip'
+import Button from '@mui/material/Button'
+import IconButton from '@mui/material/IconButton'
+import TextField from '@mui/material/TextField'
+import MenuItem from '@mui/material/MenuItem'
+import Grid from '@mui/material/Grid2'
+import Dialog from '@mui/material/Dialog'
+import DialogTitle from '@mui/material/DialogTitle'
+import DialogContent from '@mui/material/DialogContent'
+import DialogActions from '@mui/material/DialogActions'
+import CircularProgress from '@mui/material/CircularProgress'
+import Alert from '@mui/material/Alert'
+import Switch from '@mui/material/Switch'
+import Divider from '@mui/material/Divider'
+
+// Icons
+import RefreshIcon from '@mui/icons-material/Refresh'
+import CheckCircleIcon from '@mui/icons-material/CheckCircle'
+import CancelIcon from '@mui/icons-material/Cancel'
+import PendingIcon from '@mui/icons-material/Pending'
+import BusinessIcon from '@mui/icons-material/Business'
+import EventIcon from '@mui/icons-material/Event'
+import PersonIcon from '@mui/icons-material/Person'
+import EmailIcon from '@mui/icons-material/Email'
+import PhoneIcon from '@mui/icons-material/Phone'
+import LogoutIcon from '@mui/icons-material/Logout'
 
 type User = {
   _id: string
@@ -57,10 +90,11 @@ type VendorRequest = {
 
 export default function VendorRequests() {
   const navigate = useNavigate()
-  
+  const theme = useTheme()
+
   // Current User State
   const [currentUser, setCurrentUser] = useState<User | null>(null)
-  
+
   // Vendor Requests State
   const [vendorRequests, setVendorRequests] = useState<VendorRequest[]>([])
   const [requestsLoading, setRequestsLoading] = useState<boolean>(false)
@@ -72,7 +106,7 @@ export default function VendorRequests() {
   const [eventTypeFilter, setEventTypeFilter] = useState<string>('all')
   const [autoRefresh, setAutoRefresh] = useState<boolean>(true)
   const [lastRefresh, setLastRefresh] = useState<Date>(new Date())
-  
+
   // Response modal state
   const [showResponseModal, setShowResponseModal] = useState<boolean>(false)
   const [modalRequest, setModalRequest] = useState<VendorRequest | null>(null)
@@ -192,27 +226,27 @@ export default function VendorRequests() {
     return new Date(dateString).toLocaleString()
   }
 
-  function getStatusColor(status: string) {
+  function getStatusColor(status: string): 'warning' | 'success' | 'error' | 'default' {
     switch (status) {
       case 'pending':
-        return 'border-yellow-400 text-yellow-400 bg-yellow-900 bg-opacity-20'
+        return 'warning'
       case 'accepted':
-        return 'border-green-400 text-green-400 bg-green-900 bg-opacity-20'
+        return 'success'
       case 'rejected':
-        return 'border-red-400 text-red-400 bg-red-900 bg-opacity-20'
+        return 'error'
       default:
-        return 'border-gray-400 text-gray-400 bg-gray-900 bg-opacity-20'
+        return 'default'
     }
   }
 
-  function getEventTypeColor(eventType: string) {
+  function getEventTypeColor(eventType: string): 'primary' | 'secondary' | 'default' {
     switch (eventType) {
       case 'bazaar':
-        return 'border-purple-400 text-white bg-purple-900 bg-opacity-40'
+        return 'primary'
       case 'booth':
-        return 'border-pink-400 text-white bg-pink-900 bg-opacity-40'
+        return 'secondary'
       default:
-        return 'border-gray-400 text-white bg-gray-900 bg-opacity-40'
+        return 'default'
     }
   }
 
@@ -229,339 +263,377 @@ export default function VendorRequests() {
 
   if (!currentUser) {
     return (
-      <div className="p-6 flex items-center justify-center">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#a78bfa]"></div>
-      </div>
+      <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '100vh' }}>
+        <CircularProgress />
+      </Box>
     )
   }
 
   return (
-    <div className="p-6">
-      <div className="max-w-7xl mx-auto">
-        {/* Header */}
-        <div className="flex justify-between items-center mb-8">
-          <div>
-            <h1 className="text-3xl font-bold text-white mb-2">Vendor Participation Requests</h1>
-            <p className="text-gray-300">
-              Manage vendor participation requests for bazaar and booth events
-            </p>
-          </div>
-          <div className="flex items-center gap-4">
-            <div className="text-right">
-              <p className="text-white font-medium">{currentUser.email}</p>
-              <p className="text-gray-400 text-sm capitalize">{currentUser.role}</p>
-            </div>
-            <button
-              onClick={handleLogout}
-              className="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg transition-colors"
-            >
-              Logout
-            </button>
-          </div>
-        </div>
-
-        {/* Navigation */}
-        <div className="mb-6">
-          <button
-            onClick={() => navigate(currentUser.role === 'admin' ? '/admin' : '/events-office')}
-            className="text-[#a78bfa] hover:text-white transition-colors text-sm"
-          >
-            ← Back to Dashboard
-          </button>
-        </div>
-
-        {/* Controls */}
-        <div className="bg-[#1a1629] bg-opacity-95 rounded-lg p-4 mb-6 border border-[#271E37]">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div className="flex flex-wrap items-center gap-4">
-              {/* Status Filter */}
-              <div className="flex items-center gap-2">
-                <label htmlFor="status-filter" className="text-white text-sm font-medium">
-                  Status:
-                </label>
-                <select
-                  id="status-filter"
+    <PageContainer
+      title="Vendor Participation Requests"
+      breadcrumbs={[{ title: 'Dashboard', href: '/events-office' }, { title: 'Vendor Requests' }]}
+    >
+      <Stack spacing={3}>
+        {/* Header & Controls */}
+        <Card sx={{ borderRadius: 3, boxShadow: theme.shadows[2] }}>
+          <CardContent>
+            <Stack direction={{ xs: 'column', md: 'row' }} spacing={3} justifyContent="space-between" alignItems="center">
+              <Stack direction="row" spacing={2} flexWrap="wrap" flexGrow={1}>
+                <TextField
+                  select
+                  label="Status"
                   value={statusFilter}
                   onChange={(e) => setStatusFilter(e.target.value)}
-                  className="bg-[#1a1629] border border-gray-600 rounded-lg px-3 py-1 text-white text-sm focus:outline-none focus:ring-2 focus:ring-[#a78bfa] focus:border-transparent"
+                  size="small"
+                  sx={{ minWidth: 150 }}
                 >
                   {availableStatuses.map(status => (
-                    <option key={status} value={status}>
+                    <MenuItem key={status} value={status}>
                       {status.charAt(0).toUpperCase() + status.slice(1)}
-                    </option>
+                    </MenuItem>
                   ))}
-                </select>
-              </div>
+                </TextField>
 
-              {/* Event Type Filter */}
-              <div className="flex items-center gap-2">
-                <label htmlFor="event-type-filter" className="text-white text-sm font-medium">
-                  Event Type:
-                </label>
-                <select
-                  id="event-type-filter"
+                <TextField
+                  select
+                  label="Event Type"
                   value={eventTypeFilter}
                   onChange={(e) => setEventTypeFilter(e.target.value)}
-                  className="bg-[#1a1629] border border-gray-600 rounded-lg px-3 py-1 text-white text-sm focus:outline-none focus:ring-2 focus:ring-[#a78bfa] focus:border-transparent"
+                  size="small"
+                  sx={{ minWidth: 150 }}
                 >
                   {availableEventTypes.map(type => (
-                    <option key={type} value={type}>
+                    <MenuItem key={type} value={type}>
                       {type.charAt(0).toUpperCase() + type.slice(1)}
-                    </option>
+                    </MenuItem>
                   ))}
-                </select>
-              </div>
-            </div>
+                </TextField>
+              </Stack>
 
-            <div className="flex items-center gap-4">
-              {/* Auto-refresh controls */}
-              <div className="flex items-center gap-2 bg-[#1a1629] bg-opacity-95 px-3 py-2 rounded-lg border border-[#271E37]">
-                <button
-                  onClick={handleRefresh}
-                  disabled={requestsLoading}
-                  className="text-[#a78bfa] hover:text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                  title="Refresh Now"
-                >
-                  <svg className={`w-4 h-4 ${requestsLoading ? 'animate-spin' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-                  </svg>
-                </button>
-                <label className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
+              <Stack direction="row" spacing={2} alignItems="center">
+                <Stack direction="row" spacing={1} alignItems="center">
+                  <Switch
                     checked={autoRefresh}
                     onChange={(e) => setAutoRefresh(e.target.checked)}
-                    className="rounded border-gray-600 bg-[#1a1629] text-[#a78bfa] focus:ring-[#a78bfa] focus:ring-offset-0"
+                    size="small"
                   />
-                  <span className="text-gray-300 text-xs">Auto-refresh</span>
-                </label>
-                <span className="text-xs text-gray-500">
-                  Last: {lastRefresh.toLocaleTimeString()}
-                </span>
-              </div>
-            </div>
-          </div>
-        </div>
+                  <Typography variant="body2" color="text.secondary">Auto-refresh</Typography>
+                </Stack>
+
+                <Button
+                  variant="outlined"
+                  startIcon={<RefreshIcon />}
+                  onClick={handleRefresh}
+                  disabled={requestsLoading}
+                >
+                  Refresh
+                </Button>
+              </Stack>
+            </Stack>
+            <Typography variant="caption" color="text.secondary" sx={{ mt: 1, display: 'block' }}>
+              Last updated: {lastRefresh.toLocaleTimeString()}
+            </Typography>
+          </CardContent>
+        </Card>
 
         {/* Content */}
         {requestsError && (
-          <div className="bg-red-900 bg-opacity-50 border border-red-600 rounded-lg p-4 mb-6">
-            <div className="flex items-start justify-between gap-4">
-              <p className="text-red-200">Error: {requestsError}</p>
-              <div className="flex-shrink-0">
-                <button
-                  onClick={handleRefresh}
-                  className="text-sm px-3 py-1 bg-red-700 hover:bg-red-600 text-white rounded"
-                >
-                  Retry
-                </button>
-              </div>
-            </div>
-          </div>
+          <Alert severity="error" action={<Button color="inherit" size="small" onClick={handleRefresh}>Retry</Button>}>
+            {requestsError}
+          </Alert>
         )}
 
-        {requestsLoading ? (
-          <div className="text-center py-8">
-            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#a78bfa] mx-auto"></div>
-            <p className="mt-2 text-gray-300">Loading vendor requests...</p>
-          </div>
+        {requestsLoading && filteredRequests.length === 0 ? (
+          <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}>
+            <CircularProgress />
+          </Box>
         ) : (
-          <div className="space-y-4">
+          <Box>
             {filteredRequests.length === 0 ? (
-              <p className="text-gray-400 italic text-center py-8">
-                {statusFilter === 'all' && eventTypeFilter === 'all' 
-                  ? 'No vendor participation requests found' 
-                  : `No ${statusFilter !== 'all' ? statusFilter + ' ' : ''}${eventTypeFilter !== 'all' ? eventTypeFilter + ' ' : ''}requests found`
-                }
-              </p>
+              <Card sx={{ borderRadius: 3, border: '1px dashed ' + theme.palette.divider, boxShadow: 'none', bgcolor: 'transparent' }}>
+                <CardContent sx={{ textAlign: 'center', py: 8 }}>
+                  <Typography variant="h6" color="text.secondary">
+                    {statusFilter === 'all' && eventTypeFilter === 'all'
+                      ? 'No vendor participation requests found'
+                      : `No ${statusFilter !== 'all' ? statusFilter + ' ' : ''}${eventTypeFilter !== 'all' ? eventTypeFilter + ' ' : ''}requests found`
+                    }
+                  </Typography>
+                </CardContent>
+              </Card>
             ) : (
-              <div className="grid gap-4">
+              <Stack spacing={2}>
                 {filteredRequests.map((request) => (
-                  <div key={request._id} className="bg-[#271E37] bg-opacity-60 border border-gray-600 rounded-lg p-6">
-                    <div className="flex justify-between items-start mb-4">
-                      <div className="flex-1">
-                        {/* Header */}
-                        <div className="flex items-center gap-2 mb-2">
-                          <h3 className="text-lg font-semibold text-white">{request.companyName}</h3>
-                          <span className={`text-xs px-2 py-1 rounded-full border ${getEventTypeColor(request.eventType)}`}>
-                            {request.eventType}
-                          </span>
-                          <span className={`text-xs px-2 py-1 rounded-full border ${getStatusColor(request.status)}`}>
-                            {request.status.charAt(0).toUpperCase() + request.status.slice(1)}
-                          </span>
-                        </div>
-
-                        {/* Event Details */}
-                        <div className="mb-3">
-                          {request.eventId ? (
-                            <>
-                              <h4 className="text-md font-medium text-[#a78bfa] mb-1">Event: {request.eventId.eventName}</h4>
-                              <div className="text-xs text-gray-400 space-y-1">
-                                <div>📍 {request.eventId.location || 'Location not specified'}</div>
-                                <div>📅 {formatDate(request.eventId.startTime)} - {formatDate(request.eventId.endTime)}</div>
-                                <div>🏷️ Booth Size: {request.boothSize || request.requestedSize || 'Not specified'}</div>
-                              </div>
-                            </>
-                          ) : (
-                            <div className="text-sm text-red-400">⚠️ Event not found (may have been deleted)</div>
-                          )}
-                        </div>
-
-                        {/* Vendor Details */}
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-3">
-                          <div>
-                            <h5 className="font-medium text-gray-300 mb-1">Contact Information:</h5>
-                            <div className="text-xs text-gray-400 space-y-1">
-                              <div>👤 {request.contactPerson}</div>
-                              <div>📧 {request.contactEmail}</div>
-                              <div>📞 {request.contactPhone}</div>
-                            </div>
-                          </div>
-                          <div>
-                            <h5 className="font-medium text-gray-300 mb-1">Business Description:</h5>
-                            <p className="text-xs text-gray-400">{request.businessDescription}</p>
-                          </div>
-                        </div>
-
-                        {/* Messages */}
-                        {request.requestMessage && (
-                          <div className="mb-3">
-                            <h5 className="font-medium text-gray-300 mb-1">Vendor Message:</h5>
-                            <p className="text-xs text-gray-400 bg-[#1a1629] bg-opacity-50 p-2 rounded">{request.requestMessage}</p>
-                          </div>
-                        )}
-
-                        {request.responseMessage && (
-                          <div className="mb-3">
-                            <h5 className="font-medium text-gray-300 mb-1">Response:</h5>
-                            <p className="text-xs text-gray-400 bg-[#1a1629] bg-opacity-50 p-2 rounded">{request.responseMessage}</p>
-                          </div>
-                        )}
-
-                        {/* Status Information */}
-                        <div className="text-xs text-gray-500">
-                          <div>Submitted: {formatDate(request.createdAt)}</div>
-                          {request.reviewedBy && request.reviewedAt && (
-                            <div>Reviewed by: {request.reviewedBy.email} on {formatDate(request.reviewedAt)}</div>
-                          )}
-                        </div>
-                      </div>
-
-                      {/* Action Buttons - Show appropriate buttons based on current status */}
-                      <div className="flex gap-2 ml-4">
-                        {request.status !== 'accepted' && (
-                          <button
-                            onClick={() => openResponseModal(request, 'accepted')}
-                            className="text-green-400 hover:text-green-300 hover:bg-green-900 hover:bg-opacity-30 transition-colors px-3 py-1 rounded-lg border border-green-800 border-opacity-30 text-xs"
-                            title="Accept Request"
-                          >
-                            Accept
-                          </button>
-                        )}
-                        {request.status !== 'rejected' && (
-                          <button
-                            onClick={() => openResponseModal(request, 'rejected')}
-                            className="text-red-400 hover:text-red-300 hover:bg-red-900 hover:bg-opacity-30 transition-colors px-3 py-1 rounded-lg border border-red-800 border-opacity-30 text-xs"
-                            title="Reject Request"
-                          >
-                            Reject
-                          </button>
-                        )}
-                        {request.status !== 'pending' && (
-                          <button
-                            onClick={() => openResponseModal(request, 'pending')}
-                            className="text-yellow-400 hover:text-yellow-300 hover:bg-yellow-900 hover:bg-opacity-30 transition-colors px-3 py-1 rounded-lg border border-yellow-800 border-opacity-30 text-xs"
-                            title="Set to Pending"
-                          >
-                            Make Pending
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* Response Modal */}
-        {showResponseModal && modalRequest && (
-          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-            <div className="bg-[#271E37] border border-gray-600 rounded-lg p-6 max-w-md w-full mx-4">
-              <h3 className="text-lg font-semibold text-white mb-4">
-                {modalAction === 'accepted' ? 'Accept' : modalAction === 'rejected' ? 'Reject' : 'Set to Pending'} Vendor Request
-              </h3>
-              
-              <div className="mb-4">
-                <p className="text-gray-300 text-sm mb-2">
-                  {modalAction === 'accepted' ? 'Accepting' : modalAction === 'rejected' ? 'Rejecting' : 'Setting to pending'} request from <strong>{modalRequest.companyName}</strong> 
-                  {modalRequest.eventId ? (
-                    <> for event <strong>{modalRequest.eventId.eventName}</strong></>
-                  ) : (
-                    <> for a deleted event</>
-                  )}
-                </p>
-              </div>
-
-              <div className="mb-4">
-                <label htmlFor="response-message" className="block text-white text-sm font-medium mb-2">
-                  Response Message (Optional):
-                </label>
-                <textarea
-                  id="response-message"
-                  value={responseMessage}
-                  onChange={(e) => setResponseMessage(e.target.value)}
-                  className="w-full bg-[#1a1629] border border-gray-600 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:ring-2 focus:ring-[#a78bfa] focus:border-transparent"
-                  rows={3}
-                  placeholder={`Enter a message to send to the vendor...`}
-                />
-              </div>
-
-              <div className="flex gap-3 justify-end">
-                <button
-                  onClick={closeResponseModal}
-                  disabled={processLoading}
-                  className="px-4 py-2 text-gray-300 hover:text-white transition-colors text-sm disabled:opacity-50"
-                >
-                  Cancel
-                </button>
-                <div className="flex flex-col items-end">
-                  {processError && (
-                    <div className="text-xs text-red-300 mb-2">Error: {processError}</div>
-                  )}
-                  {processSuccess && (
-                    <div className="text-xs text-green-300 mb-2">{processSuccess}</div>
-                  )}
-                  <button
-                    onClick={handleProcessRequest}
-                    disabled={processLoading}
-                    className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors disabled:opacity-50 ${
-                      modalAction === 'accepted'
-                        ? 'bg-green-600 hover:bg-green-700 text-white'
-                        : modalAction === 'rejected'
-                        ? 'bg-red-600 hover:bg-red-700 text-white'
-                        : 'bg-yellow-600 hover:bg-yellow-700 text-white'
-                    }`}
+                  <Card
+                    key={request._id}
+                    sx={{
+                      borderRadius: 3,
+                      transition: 'all 0.3s ease',
+                      border: '1px solid ' + theme.palette.divider,
+                      '&:hover': {
+                        transform: 'translateY(-2px)',
+                        boxShadow: theme.shadows[8],
+                        borderColor: theme.palette.primary.main
+                      }
+                    }}
                   >
-                    {processLoading ? (
-                      <span className="inline-flex items-center gap-2">
-                        <svg className="w-4 h-4 animate-spin" viewBox="0 0 24 24" fill="none">
-                          <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" strokeOpacity="0.25"></circle>
-                          <path d="M22 12a10 10 0 00-10-10" stroke="currentColor" strokeWidth="4" strokeLinecap="round"></path>
-                        </svg>
-                        Processing...
-                      </span>
-                    ) : (
-                      <>{modalAction === 'accepted' ? 'Accept' : modalAction === 'rejected' ? 'Reject' : 'Set to Pending'} Request</>
-                    )}
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
+                    <CardContent sx={{ p: 3 }}>
+                      <Grid container spacing={3}>
+                        <Grid size={{ xs: 12, md: 8 }}>
+                          {/* Header */}
+                          <Stack direction="row" spacing={2} alignItems="center" mb={2}>
+                            <Typography variant="h6" fontWeight={700}>
+                              {request.companyName}
+                            </Typography>
+                            <Chip
+                              label={request.eventType}
+                              color={getEventTypeColor(request.eventType)}
+                              size="small"
+                              variant="outlined"
+                              sx={{ fontWeight: 600 }}
+                            />
+                            <Chip
+                              label={request.status.charAt(0).toUpperCase() + request.status.slice(1)}
+                              color={getStatusColor(request.status)}
+                              size="small"
+                              sx={{ fontWeight: 600 }}
+                            />
+                          </Stack>
+
+                          {/* Event Details */}
+                          <Box mb={3} sx={{ bgcolor: theme.palette.action.hover, p: 2, borderRadius: 2 }}>
+                            {request.eventId ? (
+                              <>
+                                <Stack direction="row" spacing={1} alignItems="center" mb={1}>
+                                  <EventIcon fontSize="small" color="primary" />
+                                  <Typography variant="subtitle1" color="text.primary" fontWeight={600}>
+                                    {request.eventId.eventName}
+                                  </Typography>
+                                </Stack>
+                                <Stack spacing={0.5} pl={3.5}>
+                                  <Typography variant="body2" color="text.secondary">
+                                    📍 {request.eventId.location || 'Location not specified'}
+                                  </Typography>
+                                  <Typography variant="body2" color="text.secondary">
+                                    📅 {formatDate(request.eventId.startTime)} - {formatDate(request.eventId.endTime)}
+                                  </Typography>
+                                  <Typography variant="body2" color="text.secondary">
+                                    🏷️ Booth Size: {request.boothSize || request.requestedSize || 'Not specified'}
+                                  </Typography>
+                                </Stack>
+                              </>
+                            ) : (
+                              <Alert severity="warning" sx={{ py: 0 }}>Event not found (may have been deleted)</Alert>
+                            )}
+                          </Box>
+
+                          {/* Vendor Details */}
+                          <Grid container spacing={3}>
+                            <Grid size={{ xs: 12, sm: 6 }}>
+                              <Box sx={{
+                                p: 2,
+                                borderRadius: 2,
+                                border: '1px solid ' + theme.palette.divider,
+                                height: '100%',
+                                bgcolor: theme.palette.background.paper
+                              }}>
+                                <Stack direction="row" spacing={1.5} alignItems="center" mb={2}>
+                                  <Box sx={{
+                                    p: 1,
+                                    borderRadius: '50%',
+                                    bgcolor: theme.palette.primary.light + '20',
+                                    color: theme.palette.primary.main,
+                                    display: 'flex'
+                                  }}>
+                                    <PersonIcon fontSize="small" />
+                                  </Box>
+                                  <Typography variant="subtitle2" fontWeight={700}>Contact Information</Typography>
+                                </Stack>
+                                <Stack spacing={1.5} pl={1}>
+                                  <Box>
+                                    <Typography variant="caption" color="text.secondary" display="block">Name</Typography>
+                                    <Typography variant="body2" fontWeight={500}>{request.contactPerson}</Typography>
+                                  </Box>
+                                  <Box>
+                                    <Typography variant="caption" color="text.secondary" display="block">Email</Typography>
+                                    <Stack direction="row" spacing={1} alignItems="center">
+                                      <EmailIcon fontSize="small" color="action" sx={{ fontSize: 16 }} />
+                                      <Typography variant="body2">{request.contactEmail}</Typography>
+                                    </Stack>
+                                  </Box>
+                                  <Box>
+                                    <Typography variant="caption" color="text.secondary" display="block">Phone</Typography>
+                                    <Stack direction="row" spacing={1} alignItems="center">
+                                      <PhoneIcon fontSize="small" color="action" sx={{ fontSize: 16 }} />
+                                      <Typography variant="body2">{request.contactPhone}</Typography>
+                                    </Stack>
+                                  </Box>
+                                </Stack>
+                              </Box>
+                            </Grid>
+                            <Grid size={{ xs: 12, sm: 6 }}>
+                              <Box sx={{
+                                p: 2,
+                                borderRadius: 2,
+                                border: '1px solid ' + theme.palette.divider,
+                                height: '100%',
+                                bgcolor: theme.palette.background.paper
+                              }}>
+                                <Stack direction="row" spacing={1.5} alignItems="center" mb={2}>
+                                  <Box sx={{
+                                    p: 1,
+                                    borderRadius: '50%',
+                                    bgcolor: theme.palette.secondary.light + '20',
+                                    color: theme.palette.secondary.main,
+                                    display: 'flex'
+                                  }}>
+                                    <BusinessIcon fontSize="small" />
+                                  </Box>
+                                  <Typography variant="subtitle2" fontWeight={700}>Business Description</Typography>
+                                </Stack>
+                                <Typography variant="body2" color="text.secondary" sx={{ lineHeight: 1.6 }}>
+                                  {request.businessDescription}
+                                </Typography>
+                              </Box>
+                            </Grid>
+                          </Grid>
+
+                          {/* Messages */}
+                          {(request.requestMessage || request.responseMessage) && (
+                            <Box mt={3}>
+                              <Divider sx={{ mb: 2 }} />
+                              {request.requestMessage && (
+                                <Box mb={2}>
+                                  <Typography variant="subtitle2" gutterBottom fontWeight={600}>Vendor Message:</Typography>
+                                  <Box sx={{ bgcolor: 'background.paper', border: '1px solid ' + theme.palette.divider, p: 1.5, borderRadius: 1 }}>
+                                    <Typography variant="body2">{request.requestMessage}</Typography>
+                                  </Box>
+                                </Box>
+                              )}
+                              {request.responseMessage && (
+                                <Box>
+                                  <Typography variant="subtitle2" gutterBottom fontWeight={600}>Response:</Typography>
+                                  <Box sx={{ bgcolor: 'success.light', color: 'success.contrastText', bgOpacity: 0.1, p: 1.5, borderRadius: 1, border: '1px solid ' + theme.palette.success.main }}>
+                                    <Typography variant="body2">{request.responseMessage}</Typography>
+                                  </Box>
+                                </Box>
+                              )}
+                            </Box>
+                          )}
+                        </Grid>
+
+                        <Grid size={{ xs: 12, md: 4 }} sx={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', borderLeft: { md: `1px solid ${theme.palette.divider}` }, pl: { md: 3 } }}>
+                          <Box>
+                            <Typography variant="caption" color="text.secondary" display="block" gutterBottom>
+                              Submitted: {formatDate(request.createdAt)}
+                            </Typography>
+                            {request.reviewedBy && request.reviewedAt && (
+                              <Typography variant="caption" color="text.secondary" display="block">
+                                Reviewed by: {request.reviewedBy.email} on {formatDate(request.reviewedAt)}
+                              </Typography>
+                            )}
+                          </Box>
+
+                          <Stack spacing={1} mt={3}>
+                            {request.status !== 'accepted' && (
+                              <Button
+                                variant="contained"
+                                color="success"
+                                startIcon={<CheckCircleIcon />}
+                                onClick={() => openResponseModal(request, 'accepted')}
+                                fullWidth
+                                sx={{ borderRadius: 2, py: 1 }}
+                              >
+                                Accept Request
+                              </Button>
+                            )}
+                            {request.status !== 'rejected' && (
+                              <Button
+                                variant="outlined"
+                                color="error"
+                                startIcon={<CancelIcon />}
+                                onClick={() => openResponseModal(request, 'rejected')}
+                                fullWidth
+                                sx={{ borderRadius: 2, py: 1 }}
+                              >
+                                Reject Request
+                              </Button>
+                            )}
+                            {request.status !== 'pending' && (
+                              <Button
+                                variant="outlined"
+                                color="warning"
+                                startIcon={<PendingIcon />}
+                                onClick={() => openResponseModal(request, 'pending')}
+                                fullWidth
+                                sx={{ borderRadius: 2, py: 1 }}
+                              >
+                                Set to Pending
+                              </Button>
+                            )}
+                          </Stack>
+                        </Grid>
+                      </Grid>
+                    </CardContent>
+                  </Card>
+                ))}
+              </Stack>
+            )}
+          </Box>
         )}
-      </div>
-    </div>
+      </Stack>
+
+      {/* Response Modal */}
+      <Dialog open={showResponseModal} onClose={closeResponseModal} maxWidth="sm" fullWidth PaperProps={{ sx: { borderRadius: 3 } }}>
+        <DialogTitle sx={{ fontWeight: 700 }}>
+          {modalAction === 'accepted' ? 'Accept' : modalAction === 'rejected' ? 'Reject' : 'Set to Pending'} Vendor Request
+        </DialogTitle>
+        <DialogContent>
+          {modalRequest && (
+            <Stack spacing={3} pt={1}>
+              <Typography variant="body1">
+                {modalAction === 'accepted' ? 'Accepting' : modalAction === 'rejected' ? 'Rejecting' : 'Setting to pending'} request from <strong>{modalRequest.companyName}</strong>
+                {modalRequest.eventId ? (
+                  <> for event <strong>{modalRequest.eventId.eventName}</strong></>
+                ) : (
+                  <> for a deleted event</>
+                )}
+              </Typography>
+
+              <TextField
+                label="Response Message (Optional)"
+                multiline
+                rows={3}
+                value={responseMessage}
+                onChange={(e) => setResponseMessage(e.target.value)}
+                placeholder="Enter a message to send to the vendor..."
+                fullWidth
+                variant="outlined"
+              />
+
+              {processError && (
+                <Alert severity="error" sx={{ borderRadius: 2 }}>{processError}</Alert>
+              )}
+              {processSuccess && (
+                <Alert severity="success" sx={{ borderRadius: 2 }}>{processSuccess}</Alert>
+              )}
+            </Stack>
+          )}
+        </DialogContent>
+        <DialogActions sx={{ p: 3 }}>
+          <Button onClick={closeResponseModal} disabled={processLoading} sx={{ borderRadius: 2 }}>Cancel</Button>
+          <Button
+            onClick={handleProcessRequest}
+            variant="contained"
+            color={modalAction === 'accepted' ? 'success' : modalAction === 'rejected' ? 'error' : 'warning'}
+            disabled={processLoading}
+            startIcon={processLoading && <CircularProgress size={20} color="inherit" />}
+            sx={{ borderRadius: 2, px: 3 }}
+          >
+            {modalAction === 'accepted' ? 'Accept' : modalAction === 'rejected' ? 'Reject' : 'Set to Pending'}
+          </Button>
+        </DialogActions>
+      </Dialog>
+    </PageContainer>
   )
 }
