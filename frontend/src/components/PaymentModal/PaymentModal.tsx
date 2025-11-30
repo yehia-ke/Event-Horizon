@@ -1,73 +1,85 @@
-import { useState, useEffect } from 'react';
-import { createPortal } from 'react-dom';
-import { loadStripe } from '@stripe/stripe-js';
-import { Elements, CardElement, useStripe, useElements } from '@stripe/react-stripe-js';
-import { createPaymentIntent, confirmStripePayment, payWithWallet, getWalletBalance } from '../../api/payments';
-import './PaymentModal.css';
+import { useState, useEffect } from 'react'
+import { loadStripe } from '@stripe/stripe-js'
+import { Elements, CardElement, useStripe, useElements } from '@stripe/react-stripe-js'
+import Dialog from '@mui/material/Dialog'
+import DialogTitle from '@mui/material/DialogTitle'
+import DialogContent from '@mui/material/DialogContent'
+import DialogActions from '@mui/material/DialogActions'
+import Button from '@mui/material/Button'
+import Radio from '@mui/material/Radio'
+import RadioGroup from '@mui/material/RadioGroup'
+import FormControlLabel from '@mui/material/FormControlLabel'
+import Alert from '@mui/material/Alert'
+import Typography from '@mui/material/Typography'
+import Box from '@mui/material/Box'
+import Stack from '@mui/material/Stack'
+import CircularProgress from '@mui/material/CircularProgress'
+import Divider from '@mui/material/Divider'
+import { createPaymentIntent, confirmStripePayment, payWithWallet, getWalletBalance } from '../../api/payments'
 
 // Load Stripe publishable key from environment variable
-const stripePromise = loadStripe(import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY || '');
+const stripePromise = loadStripe(import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY || '')
 
 interface PaymentModalProps {
-  isOpen: boolean;
-  onClose: () => void;
-  eventId: string;
-  eventName: string;
-  amount: number;
+  isOpen: boolean
+  onClose: () => void
+  eventId: string
+  eventName: string
+  amount: number
   registrationData: {
-    name: string;
-    email: string;
-    studentOrStaffId: string;
-  };
-  onPaymentSuccess: () => void;
+    name: string
+    email: string
+    studentOrStaffId: string
+  }
+  onPaymentSuccess: () => void
 }
 
-function PaymentForm({ 
-  eventId, 
-  eventName, 
-  amount, 
-  registrationData, 
-  onPaymentSuccess, 
-  onClose 
+function PaymentForm({
+  eventId,
+  eventName,
+  amount,
+  registrationData,
+  onPaymentSuccess,
+  onClose,
 }: Omit<PaymentModalProps, 'isOpen'>) {
-  const stripe = useStripe();
-  const elements = useElements();
-  const [paymentMethod, setPaymentMethod] = useState<'stripe' | 'wallet'>('stripe');
-  const [walletBalance, setWalletBalance] = useState<number>(0);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string>('');
-  const [message, setMessage] = useState<string>('');
+  const stripe = useStripe()
+  const elements = useElements()
+  const [paymentMethod, setPaymentMethod] = useState<'stripe' | 'wallet'>('stripe')
+  const [walletBalance, setWalletBalance] = useState<number>(0)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState<string>('')
+  const [message, setMessage] = useState<string>('')
 
   useEffect(() => {
-    loadWalletBalance();
-  }, []);
+    loadWalletBalance()
+  }, [])
 
   const loadWalletBalance = async () => {
     try {
-      const data = await getWalletBalance();
-      setWalletBalance(data.balance);
+      const data = await getWalletBalance()
+      setWalletBalance(data.balance)
     } catch (err) {
-      console.error('Failed to load wallet balance:', err);
+      console.error('Failed to load wallet balance:', err)
     }
-  };
+  }
 
   const handleStripePayment = async () => {
     if (!stripe || !elements) {
-      setError('Stripe has not loaded yet');
-      return;
+      setError('Stripe has not loaded yet')
+      return
     }
 
-    setLoading(true);
-    setError('');
+    setLoading(true)
+    setError('')
 
     try {
       // Create payment intent
-      const { clientSecret } = await createPaymentIntent(eventId, amount);
+      const { clientSecret } = await createPaymentIntent(eventId, amount)
 
       // Confirm card payment
-      const cardElement = elements.getElement(CardElement);
+      const cardElement = elements.getElement(CardElement)
       if (!cardElement) {
-        throw new Error('Card element not found');
+        throw new Error('Card element not found')
       }
 
       const { error: stripeError, paymentIntent } = await stripe.confirmCardPayment(clientSecret, {
@@ -78,156 +90,163 @@ function PaymentForm({
             email: registrationData.email,
           },
         },
-      });
+      })
 
       if (stripeError) {
-        setError(stripeError.message || 'Payment failed');
-        setLoading(false);
-        return;
+        setError(stripeError.message || 'Payment failed')
+        setLoading(false)
+        return
       }
 
       if (paymentIntent && paymentIntent.status === 'succeeded') {
         // Confirm payment on backend and complete registration
-        await confirmStripePayment(paymentIntent.id, eventId, registrationData);
-        setMessage('Payment successful! Registration complete.');
-        setTimeout(() => {
-          onPaymentSuccess();
-          onClose();
-        }, 2000);
+        await confirmStripePayment(paymentIntent.id, eventId, registrationData)
+        setMessage('Payment successful! Registration complete.')
+        onPaymentSuccess()
+        onClose()
       }
     } catch (err: unknown) {
-      const errorMessage = err instanceof Error ? err.message : 'Payment failed. Please try again.';
-      setError(errorMessage);
-      setLoading(false);
+      const errorMessage = err instanceof Error ? err.message : 'Payment failed. Please try again.'
+      setError(errorMessage)
+      setLoading(false)
     }
-  };
+  }
 
   const handleWalletPayment = async () => {
     if (walletBalance < amount) {
-      setError(`Insufficient wallet balance. You need $${amount} but have $${walletBalance.toFixed(2)}`);
-      return;
+      setError(`Insufficient wallet balance. You need $${amount} but have $${walletBalance.toFixed(2)}`)
+      return
     }
 
-    setLoading(true);
-    setError('');
+    setLoading(true)
+    setError('')
 
     try {
-      const result = await payWithWallet(eventId, registrationData);
-      setMessage(`Payment successful! Registration complete. Remaining balance: $${result.remainingBalance?.toFixed(2)}`);
-      setTimeout(() => {
-        onPaymentSuccess();
-        onClose();
-      }, 2000);
+      const result = await payWithWallet(eventId, registrationData)
+      setMessage(`Payment successful! Registration complete. Remaining balance: $${result.remainingBalance?.toFixed(2)}`)
+      onPaymentSuccess()
+      onClose()
     } catch (err: unknown) {
-      const errorMessage = err instanceof Error ? err.message : 'Wallet payment failed. Please try again.';
-      setError(errorMessage);
-      setLoading(false);
+      const errorMessage = err instanceof Error ? err.message : 'Wallet payment failed. Please try again.'
+      setError(errorMessage)
+      setLoading(false)
     }
-  };
+  }
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-
+  const handleSubmit = async () => {
     if (paymentMethod === 'stripe') {
-      await handleStripePayment();
+      await handleStripePayment()
     } else {
-      await handleWalletPayment();
+      await handleWalletPayment()
     }
-  };
+  }
 
   return (
-    <div className="payment-form">
-      <h2>Payment for {eventName}</h2>
-      <div className="payment-amount">
-        <strong>Amount: ${amount.toFixed(2)}</strong>
-      </div>
+    <>
+      <DialogTitle>
+        <Typography variant="h6" component="div" sx={{ fontWeight: 600 }}>
+          Payment for {eventName}
+        </Typography>
+      </DialogTitle>
+      <DialogContent dividers>
+        <Stack spacing={3} sx={{ mt: 1 }}>
+          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <Typography variant="subtitle1">Total Amount:</Typography>
+            <Typography variant="h5" color="primary.main" sx={{ fontWeight: 700 }}>
+              ${amount.toFixed(2)}
+            </Typography>
+          </Box>
 
-      <div className="payment-method-selector">
-        <label>
-          <input
-            type="radio"
-            value="stripe"
-            checked={paymentMethod === 'stripe'}
-            onChange={(e) => setPaymentMethod(e.target.value as 'stripe')}
-            disabled={loading}
-          />
-          Pay with Credit/Debit Card (Stripe)
-        </label>
-        <label>
-          <input
-            type="radio"
-            value="wallet"
-            checked={paymentMethod === 'wallet'}
-            onChange={(e) => setPaymentMethod(e.target.value as 'wallet')}
-            disabled={loading}
-          />
-          Pay with Wallet (Balance: ${walletBalance.toFixed(2)})
-        </label>
-      </div>
+          <Divider />
 
-      <form onSubmit={handleSubmit}>
-        {paymentMethod === 'stripe' && (
-          <div className="card-element-container">
-            <label>Card Details</label>
-            <CardElement
-              options={{
-                hidePostalCode: true,
-                style: {
-                  base: {
-                    fontSize: '16px',
-                    color: '#424770',
-                    '::placeholder': {
-                      color: '#aab7c4',
+          <Box>
+            <Typography variant="subtitle2" gutterBottom>
+              Select Payment Method
+            </Typography>
+            <RadioGroup
+              value={paymentMethod}
+              onChange={(e) => setPaymentMethod(e.target.value as 'stripe' | 'wallet')}
+            >
+              <FormControlLabel
+                value="stripe"
+                control={<Radio />}
+                label="Pay with Credit/Debit Card (Stripe)"
+                disabled={loading}
+              />
+              <FormControlLabel
+                value="wallet"
+                control={<Radio />}
+                label={`Pay with Wallet (Balance: $${walletBalance.toFixed(2)})`}
+                disabled={loading}
+              />
+            </RadioGroup>
+          </Box>
+
+          {paymentMethod === 'stripe' && (
+            <Box sx={{ p: 2, border: 1, borderColor: 'divider', borderRadius: 1 }}>
+              <Typography variant="caption" color="text.secondary" gutterBottom display="block">
+                Card Details
+              </Typography>
+              <CardElement
+                options={{
+                  hidePostalCode: true,
+                  style: {
+                    base: {
+                      fontSize: '16px',
+                      color: '#424770',
+                      '::placeholder': {
+                        color: '#aab7c4',
+                      },
+                    },
+                    invalid: {
+                      color: '#9e2146',
                     },
                   },
-                  invalid: {
-                    color: '#9e2146',
-                  },
-                },
-              }}
-            />
-          </div>
-        )}
+                }}
+              />
+            </Box>
+          )}
 
-        {paymentMethod === 'wallet' && walletBalance < amount && (
-          <div className="insufficient-funds-warning">
-            ⚠️ Insufficient funds. Please add ${(amount - walletBalance).toFixed(2)} to your wallet or use a card.
-          </div>
-        )}
+          {paymentMethod === 'wallet' && walletBalance < amount && (
+            <Alert severity="warning">
+              Insufficient funds. Please add ${(amount - walletBalance).toFixed(2)} to your wallet or use a card.
+            </Alert>
+          )}
 
-        {error && <div className="error-message">{error}</div>}
-        {message && <div className="success-message">{message}</div>}
-
-        <div className="button-group">
-          <button type="button" onClick={onClose} disabled={loading} className="cancel-button">
-            Cancel
-          </button>
-          <button 
-            type="submit" 
-            disabled={loading || (paymentMethod === 'wallet' && walletBalance < amount)}
-            className="submit-button"
-          >
-            {loading ? 'Processing...' : `Pay $${amount.toFixed(2)}`}
-          </button>
-        </div>
-      </form>
-    </div>
-  );
+          {error && <Alert severity="error">{error}</Alert>}
+          {message && <Alert severity="success">{message}</Alert>}
+        </Stack>
+      </DialogContent>
+      <DialogActions sx={{ p: 2.5 }}>
+        <Button onClick={onClose} disabled={loading} color="inherit">
+          Cancel
+        </Button>
+        <Button
+          variant="contained"
+          onClick={handleSubmit}
+          disabled={loading || (paymentMethod === 'wallet' && walletBalance < amount)}
+          startIcon={loading ? <CircularProgress size={20} color="inherit" /> : null}
+          sx={{
+            '&.Mui-disabled': {
+              bgcolor: 'primary.main',
+              color: 'white',
+              opacity: 0.7,
+            },
+          }}
+        >
+          {loading ? 'Processing...' : `Pay $${amount.toFixed(2)}`}
+        </Button>
+      </DialogActions>
+    </>
+  )
 }
 
 export default function PaymentModal(props: PaymentModalProps) {
-  if (!props.isOpen) return null;
-
-  const modalContent = (
-    <div className="modal-overlay" onClick={props.onClose}>
-      <div className="modal-content" onClick={(e) => e.stopPropagation()}>
-        <Elements stripe={stripePromise}>
-          <PaymentForm {...props} />
-        </Elements>
-      </div>
-    </div>
-  );
-
-  // Render modal at root level using Portal
-  return createPortal(modalContent, document.body);
+  return (
+    <Dialog open={props.isOpen} onClose={props.onClose} maxWidth="sm" fullWidth>
+      <Elements stripe={stripePromise}>
+        <PaymentForm {...props} />
+      </Elements>
+    </Dialog>
+  )
 }

@@ -160,6 +160,23 @@ export default function Events() {
 
   const currentUserInfo = getCurrentUserInfo()
   const currentUserType = currentUserInfo?.userType
+  const currentUserId = currentUserInfo?.id || null
+
+  // Helper to get display name for any user type
+  function getDisplayName(user: unknown): string {
+    if (!user || typeof user !== 'object') return ''
+    const userObj = user as UserReference
+    if (userObj.adminName) return userObj.adminName
+    if (userObj.eventName) return userObj.eventName
+    if (userObj.companyName) return userObj.companyName
+    if (userObj.firstName && userObj.lastName) return `${userObj.firstName} ${userObj.lastName}`
+    return userObj.name || userObj.email || 'Unknown'
+  }
+
+  // Refresh function to force re-fetch from MongoDB
+  function refreshEvents() {
+    setRefreshTrigger(prev => prev + 1)
+  }
 
   // Load user registrations
   useEffect(() => {
@@ -395,6 +412,13 @@ export default function Events() {
     }
   }
 
+  useEffect(() => {
+    if (showReports && reportView === 'sales') {
+      loadSalesReport()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showReports, reportView, startDateFilter, endDateFilter, filterEventType, sortBy])
+
   // Export attendees to Excel
   const exportAttendees = async (eventId: string, eventName: string) => {
     try {
@@ -459,37 +483,6 @@ export default function Events() {
     }
   }
 
-  // Load sales report when switching to reports view
-  useEffect(() => {
-    if (showReports && (currentUserType === 'events_office' || currentUserType === 'admin')) {
-      loadSalesReport()
-    }
-  }, [showReports, filterEventType, startDateFilter, endDateFilter, sortBy])
-
-  useEffect(() => {
-    // Validate date range before fetching
-    if (startDateFilter && endDateFilter) {
-      const s = new Date(startDateFilter)
-      const e = new Date(endDateFilter)
-      if (e < s) {
-        setDateError('End date must be the same as or after the start date')
-        return
-      }
-    }
-    setDateError(null)
-
-    fetchEventsFromDB(useServerFilters ? {
-      q: search.trim() || undefined,
-      professorName: professorFilter.trim() || undefined,
-      eventType: (filterEventType || undefined) as any,
-      location: locationFilter.trim() || undefined,
-      startDate: startDateFilter || undefined,
-      endDate: endDateFilter || undefined,
-      sortBy: sortBy || undefined
-    } : undefined)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [refreshTrigger])
-
   // Debounced re-fetch when search changes
   useEffect(() => {
     const t = setTimeout(() => {
@@ -516,35 +509,17 @@ export default function Events() {
     }, 300)
     return () => clearTimeout(t)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [search, professorFilter, filterEventType, locationFilter, startDateFilter, endDateFilter, sortBy])
+  }, [search, professorFilter, filterEventType, locationFilter, startDateFilter, endDateFilter, sortBy, refreshTrigger])
 
-  function getCurrentUserId() {
-    const token = localStorage.getItem('token')
-    if (!token) return null
-    try {
-      const payload = JSON.parse(atob(token.split('.')[1]))
-      return payload.id || payload._id || null
-    } catch {
-      return null
+  // Sync selectedEvent with events list when events are refreshed
+  useEffect(() => {
+    if (selectedEvent) {
+      const updatedEvent = events.find(e => e._id === selectedEvent._id)
+      if (updatedEvent) {
+        setSelectedEvent(updatedEvent)
+      }
     }
-  }
-  const currentUserId = getCurrentUserId()
-
-  // Helper to get display name for any user type
-  function getDisplayName(user: unknown): string {
-    if (!user || typeof user !== 'object') return ''
-    const userObj = user as UserReference
-    if (userObj.adminName) return userObj.adminName
-    if (userObj.eventName) return userObj.eventName
-    if (userObj.companyName) return userObj.companyName
-    if (userObj.firstName && userObj.lastName) return `${userObj.firstName} ${userObj.lastName}`
-    return userObj.name || userObj.email || 'Unknown'
-  }
-
-  // Refresh function to force re-fetch from MongoDB
-  const refreshEvents = () => {
-    setRefreshTrigger(prev => prev + 1)
-  }
+  }, [events])
 
   // ALWAYS use the current events state for filtering
   const filteredEvents = events.filter(event => {
@@ -1083,24 +1058,22 @@ export default function Events() {
                                 <AccordionDetails sx={{ px: 0 }}>
                                   <Box
                                     sx={{
-                                      display: 'grid',
+                                      display: 'flex',
+                                      flexWrap: 'wrap',
                                       gap: 3,
-                                      gridTemplateColumns: {
-                                        xs: 'repeat(auto-fit, minmax(280px, 1fr))',
-                                        lg: `repeat(${Math.min(upcomingCreatedWorkshops.length, 3)}, minmax(0, 1fr))`,
-                                      },
                                     }}
                                   >
                                     {upcomingCreatedWorkshops.map(event => {
                                       const { avgRating, ratingCount } = calculateRating(event)
                                       return (
-                                        <EventCard
-                                          key={event._id}
-                                          event={event}
-                                          avgRating={avgRating}
-                                          ratingCount={ratingCount}
-                                          onClick={() => setSelectedEvent(event)}
-                                        />
+                                        <Box key={event._id} sx={{ flex: '1 1 280px', minWidth: 0 }}>
+                                          <EventCard
+                                            event={event}
+                                            avgRating={avgRating}
+                                            ratingCount={ratingCount}
+                                            onClick={() => setSelectedEvent(event)}
+                                          />
+                                        </Box>
                                       )
                                     })}
                                   </Box>
@@ -1121,24 +1094,22 @@ export default function Events() {
                                 <AccordionDetails sx={{ px: 0 }}>
                                   <Box
                                     sx={{
-                                      display: 'grid',
+                                      display: 'flex',
+                                      flexWrap: 'wrap',
                                       gap: 3,
-                                      gridTemplateColumns: {
-                                        xs: 'repeat(auto-fit, minmax(280px, 1fr))',
-                                        lg: `repeat(${Math.min(pastCreatedWorkshops.length, 3)}, minmax(0, 1fr))`,
-                                      },
                                     }}
                                   >
                                     {pastCreatedWorkshops.map(event => {
                                       const { avgRating, ratingCount } = calculateRating(event)
                                       return (
-                                        <EventCard
-                                          key={event._id}
-                                          event={event}
-                                          avgRating={avgRating}
-                                          ratingCount={ratingCount}
-                                          onClick={() => setSelectedEvent(event)}
-                                        />
+                                        <Box key={event._id} sx={{ flex: '1 1 280px', minWidth: 0 }}>
+                                          <EventCard
+                                            event={event}
+                                            avgRating={avgRating}
+                                            ratingCount={ratingCount}
+                                            onClick={() => setSelectedEvent(event)}
+                                          />
+                                        </Box>
                                       )
                                     })}
                                   </Box>
@@ -1176,24 +1147,22 @@ export default function Events() {
                         ) : (
                           <Box
                             sx={{
-                              display: 'grid',
+                              display: 'flex',
+                              flexWrap: 'wrap',
                               gap: 3,
-                              gridTemplateColumns: {
-                                xs: 'repeat(auto-fit, minmax(280px, 1fr))',
-                                lg: `repeat(${Math.min(upcomingEvents.length, 3)}, minmax(0, 1fr))`,
-                              },
                             }}
                           >
                             {upcomingEvents.map(event => {
                               const { avgRating, ratingCount } = calculateRating(event)
                               return (
-                                <EventCard
-                                  key={event._id}
-                                  event={event}
-                                  avgRating={avgRating}
-                                  ratingCount={ratingCount}
-                                  onClick={() => setSelectedEvent(event)}
-                                />
+                                <Box key={event._id} sx={{ flex: '1 1 280px', minWidth: 0 }}>
+                                  <EventCard
+                                    event={event}
+                                    avgRating={avgRating}
+                                    ratingCount={ratingCount}
+                                    onClick={() => setSelectedEvent(event)}
+                                  />
+                                </Box>
                               )
                             })}
                           </Box>
@@ -1227,24 +1196,22 @@ export default function Events() {
                         ) : (
                           <Box
                             sx={{
-                              display: 'grid',
+                              display: 'flex',
+                              flexWrap: 'wrap',
                               gap: 3,
-                              gridTemplateColumns: {
-                                xs: 'repeat(auto-fit, minmax(280px, 1fr))',
-                                lg: `repeat(${Math.min(pastEvents.length, 3)}, minmax(0, 1fr))`,
-                              },
                             }}
                           >
                             {pastEvents.map(event => {
                               const { avgRating, ratingCount } = calculateRating(event)
                               return (
-                                <EventCard
-                                  key={event._id}
-                                  event={event}
-                                  avgRating={avgRating}
-                                  ratingCount={ratingCount}
-                                  onClick={() => setSelectedEvent(event)}
-                                />
+                                <Box key={event._id} sx={{ flex: '1 1 280px', minWidth: 0 }}>
+                                  <EventCard
+                                    event={event}
+                                    avgRating={avgRating}
+                                    ratingCount={ratingCount}
+                                    onClick={() => setSelectedEvent(event)}
+                                  />
+                                </Box>
                               )
                             })}
                           </Box>
@@ -1258,8 +1225,6 @@ export default function Events() {
           )}
         </Stack>
       </Container>
-
-      {/* Event Detail Modal */}
       {selectedEvent && (
         <Dialog
           open
