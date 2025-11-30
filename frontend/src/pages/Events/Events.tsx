@@ -1276,367 +1276,201 @@ export default function Events() {
               size="small"
             />
           </DialogTitle>
-          <DialogContent dividers sx={{ py: 2 }}>
-            <Stack spacing={2}>
-              {/* Description */}
-              <Typography variant="body2" color="text.primary">
-                {selectedEvent.description || 'Details for this event will be shared soon.'}
-              </Typography>
+          <DialogContent dividers sx={{ p: 0 }}>
+            <Stack spacing={0} sx={{ width: '100%' }}>
+              {/* Description Section */}
+              <Box sx={{ p: 3 }}>
+                <Typography variant="subtitle2" color="text.secondary" gutterBottom sx={{ fontWeight: 600, textTransform: 'uppercase', letterSpacing: 0.5 }}>
+                  About this Event
+                </Typography>
+                <Typography variant="body1" color="text.primary" sx={{ lineHeight: 1.6 }}>
+                  {selectedEvent.description || 'Details for this event will be shared soon.'}
+                </Typography>
+              </Box>
 
               <Divider />
 
-              {/* Basic Info */}
-              <Grid container spacing={0.75}>
-                <Grid size={{ xs: 12, sm: 6 }}>
-                  <Stack spacing={0.5}>
-                    <Stack direction="row" spacing={1} alignItems="flex-start">
-                      <CalendarMonthRoundedIcon fontSize="small" color="action" sx={{ mt: 0.25 }} />
-                      <Box>
-                        <Typography variant="caption" color="text.secondary" display="block">
-                          Date & Time
-                        </Typography>
-                        <Typography variant="body2" sx={{ fontWeight: 500, fontSize: '0.875rem' }}>
-                          {formatDateRange(selectedEvent.startTime, selectedEvent.endTime)}
-                        </Typography>
-                      </Box>
+              {/* Details Grid */}
+              <Box sx={{ p: 3, display: 'flex', flexWrap: 'wrap', gap: 2 }}>
+                {/* Date & Time */}
+                <Box sx={{ p: 2, bgcolor: 'action.hover', borderRadius: 2, border: '1px solid', borderColor: 'divider', flex: '1 1 200px' }}>
+                  <Stack spacing={1}>
+                    <Stack direction="row" spacing={1} alignItems="center">
+                      <CalendarMonthRoundedIcon fontSize="small" color="primary" />
+                      <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>Date & Time</Typography>
                     </Stack>
-                    <Stack direction="row" spacing={1} alignItems="flex-start">
-                      <PlaceRoundedIcon fontSize="small" color="action" sx={{ mt: 0.25 }} />
-                      <Box>
-                        <Typography variant="caption" color="text.secondary" display="block">
-                          Location
-                        </Typography>
-                        <Typography variant="body2" sx={{ fontWeight: 500, fontSize: '0.875rem' }}>
-                          {selectedEvent.location || 'Location TBA'}
-                        </Typography>
-                      </Box>
-                    </Stack>
-                  </Stack>
-                </Grid>
-                <Grid size={{ xs: 12, sm: 6 }}>
-                  <Stack spacing={0.5}>
-                    {typeof selectedEvent.ownerId === 'object' && selectedEvent.ownerId !== null && (
-                      <Box>
-                        <Typography variant="caption" color="text.secondary" display="block">
-                          Organized by
-                        </Typography>
-                        <Typography variant="body2" sx={{ fontWeight: 500, fontSize: '0.875rem' }}>
-                          {getDisplayName(selectedEvent.ownerId)}
-                        </Typography>
-                      </Box>
-                    )}
-                    <Box>
-                      <Typography variant="caption" color="text.secondary" display="block">
-                        Registration Deadline
-                      </Typography>
-                      <Typography variant="body2" sx={{ fontWeight: 500, fontSize: '0.875rem' }}>
-                        {selectedEvent.registrationDeadline
-                          ? formatDateRange(selectedEvent.registrationDeadline)
-                          : 'Not announced'}
-                      </Typography>
-                    </Box>
-                  </Stack>
-                </Grid>
-              </Grid>
-
-              {/* Type-specific details */}
-              {'capacity' in selectedEvent && selectedEvent.capacity && (
-                <Stack direction="row" spacing={1} alignItems="flex-start">
-                  <PeopleIcon fontSize="small" color="action" sx={{ mt: 0.25 }} />
-                  <Box>
-                    <Typography variant="caption" color="text.secondary">
-                      Capacity
+                    <Typography variant="body2" color="text.secondary">
+                      {formatDateRange(selectedEvent.startTime, selectedEvent.endTime)}
                     </Typography>
-                    <Typography variant="body2" sx={{ fontSize: '0.875rem' }}>
-                      {selectedEvent.capacity} participants
-                      {'participants' in selectedEvent && selectedEvent.participants && (
-                        <Typography component="span" variant="caption" color="text.secondary">
-                          {' '}({selectedEvent.participants.length} registered)
+                  </Stack>
+                </Box>
+
+                {/* Location */}
+                <Box sx={{ p: 2, bgcolor: 'action.hover', borderRadius: 2, border: '1px solid', borderColor: 'divider', flex: '1 1 200px' }}>
+                  <Stack spacing={1}>
+                    <Stack direction="row" spacing={1} alignItems="center">
+                      <PlaceRoundedIcon fontSize="small" color="primary" />
+                      <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>Location</Typography>
+                    </Stack>
+                    <Typography variant="body2" color="text.secondary">
+                      {selectedEvent.location || 'Location TBA'}
+                    </Typography>
+                  </Stack>
+                </Box>
+
+                {/* Organized By */}
+                {typeof selectedEvent.ownerId === 'object' && selectedEvent.ownerId !== null && (
+                  <Box sx={{ p: 2, bgcolor: 'action.hover', borderRadius: 2, border: '1px solid', borderColor: 'divider', flex: '1 1 200px' }}>
+                    <Stack spacing={1}>
+                      <Stack direction="row" spacing={1} alignItems="center">
+                        <BusinessIcon fontSize="small" color="primary" />
+                        <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>Organized by</Typography>
+                      </Stack>
+                      <Typography variant="body2" color="text.secondary">
+                        {getDisplayName(selectedEvent.ownerId)}
+                      </Typography>
+                    </Stack>
+                  </Box>
+                )}
+
+                {/* Registration Deadline */}
+                <Box sx={{ p: 2, bgcolor: 'action.hover', borderRadius: 2, border: '1px solid', borderColor: 'divider', flex: '1 1 200px' }}>
+                  <Stack spacing={1}>
+                    <Stack direction="row" spacing={1} alignItems="center">
+                      <CalendarMonthRoundedIcon fontSize="small" color="primary" />
+                      <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>Deadline</Typography>
+                    </Stack>
+                    <Typography variant="body2" color="text.secondary">
+                      {selectedEvent.registrationDeadline
+                        ? formatDateRange(selectedEvent.registrationDeadline)
+                        : 'Not announced'}
+                    </Typography>
+                  </Stack>
+                </Box>
+
+                {/* Capacity */}
+                {'capacity' in selectedEvent && selectedEvent.capacity && (
+                  <Box sx={{ p: 2, bgcolor: 'action.hover', borderRadius: 2, border: '1px solid', borderColor: 'divider', flex: '1 1 200px' }}>
+                    <Stack spacing={1}>
+                      <Stack direction="row" spacing={1} alignItems="center">
+                        <PeopleIcon fontSize="small" color="primary" />
+                        <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>Capacity</Typography>
+                      </Stack>
+                      <Typography variant="body2" color="text.secondary">
+                        {selectedEvent.capacity} participants
+                        {'participants' in selectedEvent && selectedEvent.participants && (
+                          <Typography component="span" variant="caption" display="block">
+                            ({selectedEvent.participants.length} registered)
+                          </Typography>
+                        )}
+                      </Typography>
+                    </Stack>
+                  </Box>
+                )}
+
+                {/* Price */}
+                {'price' in selectedEvent && selectedEvent.price !== undefined && (
+                  <Box sx={{ p: 2, bgcolor: 'action.hover', borderRadius: 2, border: '1px solid', borderColor: 'divider', flex: '1 1 200px' }}>
+                    <Stack spacing={1}>
+                      <Stack direction="row" spacing={1} alignItems="center">
+                        <AttachMoneyIcon fontSize="small" color="primary" />
+                        <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>Price</Typography>
+                      </Stack>
+                      <Typography variant="body2" color="text.secondary">
+                        {selectedEvent.price === 0 ? 'Free' : `$${selectedEvent.price}`}
+                      </Typography>
+                    </Stack>
+                  </Box>
+                )}
+
+                {/* Faculty */}
+                {'faculty' in selectedEvent && selectedEvent.faculty && (
+                  <Box sx={{ p: 2, bgcolor: 'action.hover', borderRadius: 2, border: '1px solid', borderColor: 'divider', flex: '1 1 200px' }}>
+                    <Stack spacing={1}>
+                      <Stack direction="row" spacing={1} alignItems="center">
+                        <SchoolIcon fontSize="small" color="primary" />
+                        <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>Faculty</Typography>
+                      </Stack>
+                      <Typography variant="body2" color="text.secondary">
+                        {selectedEvent.faculty}
+                      </Typography>
+                    </Stack>
+                  </Box>
+                )}
+
+                {/* Professors */}
+                {professorNames.length > 0 && (
+                  <Box sx={{ p: 2, bgcolor: 'action.hover', borderRadius: 2, border: '1px solid', borderColor: 'divider', flex: '1 1 100%' }}>
+                    <Stack spacing={1}>
+                      <Stack direction="row" spacing={1} alignItems="center">
+                        <SchoolIcon fontSize="small" color="primary" />
+                        <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>Professors Participating</Typography>
+                      </Stack>
+                      {loadingProfessors ? (
+                        <CircularProgress size={16} />
+                      ) : (
+                        <Typography variant="body2" color="text.secondary">
+                          {professorNames.join(', ')}
                         </Typography>
                       )}
-                    </Typography>
-                  </Box>
-                </Stack>
-              )}
-
-              {'price' in selectedEvent && selectedEvent.price !== undefined && (
-                <Stack direction="row" spacing={1} alignItems="flex-start">
-                  <AttachMoneyIcon fontSize="small" color="action" sx={{ mt: 0.25 }} />
-                  <Box>
-                    <Typography variant="caption" color="text.secondary">
-                      Price
-                    </Typography>
-                    <Typography variant="body2" sx={{ fontSize: '0.875rem', fontWeight: 500 }}>
-                      {selectedEvent.price === 0 ? 'Free' : `$${selectedEvent.price}`}
-                    </Typography>
-                  </Box>
-                </Stack>
-              )}
-
-              {'faculty' in selectedEvent && selectedEvent.faculty && (
-                <Stack direction="row" spacing={1} alignItems="flex-start">
-                  <SchoolIcon fontSize="small" color="action" sx={{ mt: 0.25 }} />
-                  <Box>
-                    <Typography variant="caption" color="text.secondary">
-                      Faculty
-                    </Typography>
-                    <Typography variant="body2" sx={{ fontSize: '0.875rem' }}>
-                      {selectedEvent.faculty}
-                    </Typography>
-                  </Box>
-                </Stack>
-              )}
-
-              {professorNames.length > 0 && (
-                <Stack direction="row" spacing={1} alignItems="flex-start">
-                  <SchoolIcon fontSize="small" color="action" sx={{ mt: 0.25 }} />
-                  <Box>
-                    <Typography variant="caption" color="text.secondary">
-                      Professors Participating
-                    </Typography>
-                    {loadingProfessors ? (
-                      <CircularProgress size={16} />
-                    ) : (
-                      <Typography variant="body2" sx={{ fontSize: '0.875rem' }}>
-                        {professorNames.join(', ')}
-                      </Typography>
-                    )}
-                  </Box>
-                </Stack>
-              )}
-
-              {'fullAgenda' in selectedEvent && selectedEvent.fullAgenda && (
-                <Box>
-                  <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 0.5 }}>
-                    Agenda
-                  </Typography>
-                  <Typography variant="body2" sx={{ fontSize: '0.875rem', whiteSpace: 'pre-wrap' }}>
-                    {selectedEvent.fullAgenda}
-                  </Typography>
-                </Box>
-              )}
-
-              {'websiteLink' in selectedEvent && selectedEvent.websiteLink && (
-                <Stack direction="row" spacing={1} alignItems="flex-start">
-                  <LinkIcon fontSize="small" color="action" sx={{ mt: 0.25 }} />
-                  <Box>
-                    <Typography variant="caption" color="text.secondary">
-                      Website
-                    </Typography>
-                    <Typography variant="body2" sx={{ fontSize: '0.875rem' }}>
-                      <a
-                        href={selectedEvent.websiteLink}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        style={{ color: 'inherit', textDecoration: 'underline' }}
-                      >
-                        {selectedEvent.websiteLink}
-                      </a>
-                    </Typography>
-                  </Box>
-                </Stack>
-              )}
-
-              {canSeeSensitiveInfo(selectedEvent) && 'budget' in selectedEvent && selectedEvent.budget && (
-                <Box>
-                  <Typography variant="caption" color="text.secondary" display="block">
-                    Budget
-                  </Typography>
-                  <Typography variant="body2" sx={{ fontSize: '0.875rem' }}>
-                    ${selectedEvent.budget}
-                    {'fundingSource' in selectedEvent && selectedEvent.fundingSource && (
-                      <Typography component="span" variant="caption" color="text.secondary">
-                        {' '}(Source: {selectedEvent.fundingSource})
-                      </Typography>
-                    )}
-                  </Typography>
-                </Box>
-              )}
-
-              {canSeeSensitiveInfo(selectedEvent) && 'extraResources' in selectedEvent && selectedEvent.extraResources && (
-                <Box>
-                  <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 0.5 }}>
-                    Additional Resources
-                  </Typography>
-                  <Typography variant="body2" sx={{ fontSize: '0.875rem' }}>
-                    {selectedEvent.extraResources}
-                  </Typography>
-                </Box>
-              )}
-
-              {'size' in selectedEvent && selectedEvent.size && (
-                <Stack direction="row" spacing={1} alignItems="flex-start">
-                  <BusinessIcon fontSize="small" color="action" sx={{ mt: 0.25 }} />
-                  <Box>
-                    <Typography variant="caption" color="text.secondary">
-                      Booth Size
-                    </Typography>
-                    <Typography variant="body2" sx={{ fontSize: '0.875rem' }}>
-                      {selectedEvent.size}
-                    </Typography>
-                  </Box>
-                </Stack>
-              )}
-
-              {'companies' in selectedEvent && selectedEvent.companies && selectedEvent.companies.length > 0 && (
-                <Box>
-                  <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 0.75 }}>
-                    Participating Companies
-                  </Typography>
-                  <Stack spacing={0.75}>
-                    {selectedEvent.companies.map((company, index) => (
-                      <Card key={index} variant="outlined" sx={{ p: 1 }}>
-                        <Typography variant="body2" sx={{ fontSize: '0.875rem' }}>
-                          Booth Size: {company.boothSize}
-                        </Typography>
-                      </Card>
-                    ))}
-                  </Stack>
-                </Box>
-              )}
-
-              {/* Reviews */}
-              {selectedEvent.comments && selectedEvent.comments.length > 0 && (
-                <>
-                  <Divider />
-                  <Box>
-                    <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 0.75 }}>
-                      Reviews & Ratings
-                    </Typography>
-                    <Stack direction="row" spacing={0.75} alignItems="center" sx={{ mb: 1.5 }}>
-                      {(() => {
-                        const { avgRating, ratingCount } = calculateRating(selectedEvent)
-                        return avgRating ? (
-                          <>
-                            <Rating value={avgRating} readOnly size="small" precision={0.1} />
-                            <Typography variant="body2" sx={{ fontWeight: 600, fontSize: '0.875rem' }}>
-                              {avgRating.toFixed(1)}
-                            </Typography>
-                            <Typography variant="caption" color="text.secondary">
-                              ({ratingCount} {ratingCount === 1 ? 'review' : 'reviews'})
-                            </Typography>
-                          </>
-                        ) : (
-                          <Typography variant="caption" color="text.secondary">
-                            No ratings yet
-                          </Typography>
-                        )
-                      })()}
                     </Stack>
-                    {selectedEvent.comments.filter(c => c.text).slice(0, 3).map((comment, index) => (
-                      <Card key={index} variant="outlined" sx={{ p: 1.5, mb: 0.75 }}>
-                        <Stack spacing={0.5}>
-                          {comment.rating && (
-                            <Rating value={comment.rating} readOnly size="small" />
-                          )}
-                          {comment.text && (
-                            <Typography variant="body2" sx={{ fontSize: '0.875rem' }}>
-                              {comment.text}
-                            </Typography>
-                          )}
-                          {comment.user && (
-                            <Typography variant="caption" color="text.secondary">
-                              — {comment.user.firstName || comment.user.name || 'Anonymous'}
-                            </Typography>
-                          )}
-                        </Stack>
-                      </Card>
-                    ))}
                   </Box>
-                </>
-              )}
+                )}
 
-              {/* Review Form - Only for ended events */}
-              {hasEventEnded(selectedEvent.endTime) && (
-                <Box>
-                  <Divider sx={{ my: 1.5 }} />
-                  <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 1 }}>
-                    Rate & Review This Event
-                  </Typography>
+                {/* Agenda */}
+                {'fullAgenda' in selectedEvent && selectedEvent.fullAgenda && (
+                  <Box sx={{ p: 2, bgcolor: 'action.hover', borderRadius: 2, border: '1px solid', borderColor: 'divider', flex: '1 1 100%' }}>
+                    <Stack spacing={1}>
+                      <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>Agenda</Typography>
+                      <Typography variant="body2" color="text.secondary" sx={{ whiteSpace: 'pre-wrap' }}>
+                        {selectedEvent.fullAgenda}
+                      </Typography>
+                    </Stack>
+                  </Box>
+                )}
 
-                  {!showReviewForm ? (
-                    <Button
-                      variant="outlined"
-                      size="small"
-                      onClick={() => setShowReviewForm(true)}
-                      fullWidth
-                    >
-                      Write a Review
-                    </Button>
-                  ) : (
-                    <Card variant="outlined" sx={{ p: 1.5 }}>
-                      <Stack spacing={1.5}>
-                        <Box>
-                          <Typography variant="body2" sx={{ mb: 1 }}>
-                            Rating *
-                          </Typography>
-                          <Rating
-                            value={reviewRating}
-                            onChange={(_, newValue) => setReviewRating(newValue)}
-                            size="large"
-                          />
-                        </Box>
-                        <TextField
-                          label="Your Review (Optional)"
-                          multiline
-                          rows={3}
-                          value={reviewText}
-                          onChange={(e) => setReviewText(e.target.value)}
-                          placeholder="Share your experience with this event..."
-                          fullWidth
-                        />
-                        {reviewError && (
-                          <Alert severity="error">{reviewError}</Alert>
-                        )}
-                        <Stack direction="row" spacing={1}>
-                          <Button
-                            variant="contained"
-                            onClick={handleSubmitReview}
-                            disabled={!reviewRating || submittingReview}
-                            startIcon={submittingReview ? <CircularProgress size={16} /> : null}
-                          >
-                            {submittingReview ? 'Submitting...' : 'Submit Review'}
-                          </Button>
-                          <Button
-                            variant="outlined"
-                            onClick={() => {
-                              setShowReviewForm(false)
-                              setReviewRating(null)
-                              setReviewText('')
-                              setReviewError(null)
-                            }}
-                            disabled={submittingReview}
-                          >
-                            Cancel
-                          </Button>
-                        </Stack>
+                {/* Website */}
+                {'websiteLink' in selectedEvent && selectedEvent.websiteLink && (
+                  <Box sx={{ p: 2, bgcolor: 'action.hover', borderRadius: 2, border: '1px solid', borderColor: 'divider', flex: '1 1 200px' }}>
+                    <Stack spacing={1}>
+                      <Stack direction="row" spacing={1} alignItems="center">
+                        <LinkIcon fontSize="small" color="primary" />
+                        <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>Website</Typography>
                       </Stack>
-                    </Card>
-                  )}
-                </Box>
-              )}
+                      <Typography variant="body2" color="text.secondary" sx={{ wordBreak: 'break-all' }}>
+                        <a
+                          href={selectedEvent.websiteLink}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          style={{ color: 'inherit', textDecoration: 'underline' }}
+                        >
+                          {selectedEvent.websiteLink}
+                        </a>
+                      </Typography>
+                    </Stack>
+                  </Box>
+                )}
 
-              {/* Registration Feedback */}
-              {reviewSuccess && (
-                <Alert severity="success">
-                  Thank you for your review!
-                </Alert>
-              )}
-              {registrationSuccess && (
-                <Alert severity="success">
-                  You're successfully registered for this event!
-                </Alert>
-              )}
-              {registrationError && (
-                <Alert severity="error">
-                  {registrationError}
-                </Alert>
-              )}
-              {isRegistrationDeadlinePassed(selectedEvent.registrationDeadline) && (
-                <Alert severity="warning">
-                  Registration deadline has passed for this event.
-                </Alert>
-              )}
+                {/* Budget */}
+                {canSeeSensitiveInfo(selectedEvent) && 'budget' in selectedEvent && selectedEvent.budget && (
+                  <Box sx={{ p: 2, bgcolor: 'action.hover', borderRadius: 2, border: '1px solid', borderColor: 'divider', flex: '1 1 200px' }}>
+                    <Stack spacing={1}>
+                      <Stack direction="row" spacing={1} alignItems="center">
+                        <AttachMoneyIcon fontSize="small" color="primary" />
+                        <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>Budget</Typography>
+                      </Stack>
+                      <Typography variant="body2" color="text.secondary">
+                        ${selectedEvent.budget}
+                        {'fundingSource' in selectedEvent && selectedEvent.fundingSource && (
+                          <Typography component="span" variant="caption" display="block">
+                            (Source: {selectedEvent.fundingSource})
+                          </Typography>
+                        )}
+                      </Typography>
+                    </Stack>
+                  </Box>
+                )}
+              </Box>
             </Stack>
           </DialogContent>
           <DialogActions sx={{ justifyContent: 'space-between', alignItems: 'center' }}>
