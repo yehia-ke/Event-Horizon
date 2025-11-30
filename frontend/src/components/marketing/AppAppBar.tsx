@@ -62,20 +62,20 @@ export default function AppAppBar() {
           <Box sx={{ flexGrow: 1, display: 'flex', alignItems: 'center', px: 0 }}>
             <Sitemark />
             <Box sx={{ display: { xs: 'none', md: 'flex' } }}>
-              <Button variant="text" color="info" size="small" onClick={() => scrollToSection('features')}>
-                Features
+              <Button variant="text" color="info" size="small" onClick={() => scrollToSection('featured-events')}>
+                Events
               </Button>
-              <Button variant="text" color="info" size="small" onClick={() => scrollToSection('testimonials')}>
-                Testimonials
+              <Button variant="text" color="info" size="small" onClick={() => scrollToSection('features')}>
+                Categories
               </Button>
               <Button variant="text" color="info" size="small" onClick={() => scrollToSection('highlights')}>
-                Highlights
+                Clubs
               </Button>
               <Button variant="text" color="info" size="small" onClick={() => scrollToSection('pricing')}>
-                Pricing
+                About
               </Button>
               <Button variant="text" color="info" size="small" sx={{ minWidth: 0 }} onClick={() => scrollToSection('faq')}>
-                FAQ
+                Contact
               </Button>
             </Box>
           </Box>
@@ -121,11 +121,11 @@ export default function AppAppBar() {
                   </IconButton>
                 </Box>
 
-                <MenuItem onClick={() => { scrollToSection('features'); toggleDrawer(false)(); }}>Features</MenuItem>
-                <MenuItem onClick={() => { scrollToSection('testimonials'); toggleDrawer(false)(); }}>Testimonials</MenuItem>
-                <MenuItem onClick={() => { scrollToSection('highlights'); toggleDrawer(false)(); }}>Highlights</MenuItem>
-                <MenuItem onClick={() => { scrollToSection('pricing'); toggleDrawer(false)(); }}>Pricing</MenuItem>
-                <MenuItem onClick={() => { scrollToSection('faq'); toggleDrawer(false)(); }}>FAQ</MenuItem>
+                <MenuItem onClick={() => { scrollToSection('featured-events'); toggleDrawer(false)(); }}>Events</MenuItem>
+                <MenuItem onClick={() => { scrollToSection('features'); toggleDrawer(false)(); }}>Categories</MenuItem>
+                <MenuItem onClick={() => { scrollToSection('highlights'); toggleDrawer(false)(); }}>Clubs</MenuItem>
+                <MenuItem onClick={() => { scrollToSection('pricing'); toggleDrawer(false)(); }}>About</MenuItem>
+                <MenuItem onClick={() => { scrollToSection('faq'); toggleDrawer(false)(); }}>Contact</MenuItem>
                 <Divider sx={{ my: 3 }} />
                 <MenuItem>
                   <Button color="primary" variant="contained" fullWidth onClick={() => navigate('/signup')}>
