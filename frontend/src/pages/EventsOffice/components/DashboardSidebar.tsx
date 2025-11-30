@@ -24,6 +24,7 @@ import BusinessIcon from '@mui/icons-material/Business';
 import CardGiftcardIcon from '@mui/icons-material/CardGiftcard';
 import DescriptionIcon from '@mui/icons-material/Description';
 import DirectionsBusIcon from '@mui/icons-material/DirectionsBus';
+import StoreIcon from '@mui/icons-material/Store';
 import LogoutIcon from '@mui/icons-material/Logout';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
 import HelpOutlineIcon from '@mui/icons-material/HelpOutline';
@@ -263,6 +264,18 @@ export default function DashboardSidebar({
                   <DirectionsBusIcon />
                 </ListItemIcon>
                 {!mini && <ListItemText primary="Trips" primaryTypographyProps={{ color: 'inherit' }} />}
+              </ListItemButton>
+            </ListItem>
+            <ListItem disablePadding sx={{ display: 'block', py: 0, px: 1 }}>
+              <ListItemButton 
+                selected={!!matchPath('/events-office/bazaars/new', pathname)}
+                onClick={() => navigate('/events-office/bazaars/new')}
+                sx={{ color: 'text.secondary', transition: 'color 0.15s ease', '&.Mui-selected, &:hover': { color: 'primary.main' } }}
+              >
+                <ListItemIcon sx={{ minWidth: 36, color: 'inherit', filter: (theme) => theme.palette.mode === 'dark' ? 'drop-shadow(0 6px 16px rgba(0,0,0,0.6))' : 'drop-shadow(0 6px 12px rgba(0,0,0,0.12))' }}>
+                  <StoreIcon />
+                </ListItemIcon>
+                {!mini && <ListItemText primary="Create Bazaar" primaryTypographyProps={{ color: 'inherit' }} />}
               </ListItemButton>
             </ListItem>
             <DashboardSidebarDividerItem />

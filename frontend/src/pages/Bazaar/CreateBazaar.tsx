@@ -3,11 +3,10 @@ import { useNavigate } from "react-router-dom";
 import { jwtDecode } from "jwt-decode";
 import PageContainer from "../EventsOffice/components/PageContainer";
 import {
+  Box,
   Card,
-  CardHeader,
   CardContent,
   TextField,
-  Grid,
   Chip,
   Stack,
   Typography,
@@ -15,8 +14,8 @@ import {
   Alert,
   Snackbar,
   Button,
-  Tooltip,
 } from "@mui/material";
+import Grid from '@mui/material/Grid2';
 
 interface TokenPayload {
   id: string;
@@ -111,85 +110,97 @@ export default function CreateBazaarPage() {
       title="Create Bazaar"
       breadcrumbs={[{ title: "Dashboard", href: "/events-office" }, { title: "Bazaars" }, { title: "Create" }]}
     >
-      <Card sx={{ maxWidth: 1000, mx: 'auto', bgcolor: 'rgba(26,22,41,0.85)', border: '1px solid #33264d', boxShadow: 8, backdropFilter: 'blur(10px)', p: 0 }}>
-        <CardHeader
-          sx={{ pb: 1.5, px: 3, pt: 2 }}
-          title={<Typography variant="h5" fontWeight={600} color="primary.light">Bazaar Details</Typography>}
-          subheader={<Typography variant="body2" color="text.secondary">Publish a bazaar with scheduling, visibility controls and audience exclusions.</Typography>}
-        />
-        <Divider />
-        <CardContent sx={{ px: 3, pb: 3, pt: 2 }}>
-          <form onSubmit={handleSubmit}>
-            <Grid container spacing={4}>
-              <Grid item xs={12} md={6}>
-                <TextField
-                  label="Bazaar Name"
-                  fullWidth
-                  required
-                  value={name}
-                  variant="outlined"
-                  onChange={(e) => setName(e.target.value)}
-                />
-              </Grid>
-              <Grid item xs={12} md={6}>
-                <TextField
-                  label="Location"
-                  fullWidth
-                  required
-                  value={location}
-                  variant="outlined"
-                  onChange={(e) => setLocation(e.target.value)}
-                />
-              </Grid>
-              <Grid item xs={12} md={6}>
-                <TextField
-                  label="Start Date & Time"
-                  type="datetime-local"
-                  fullWidth
-                  required
-                  value={startDate}
-                  InputLabelProps={{ shrink: true }}
-                  onChange={(e) => setStartDate(e.target.value)}
-                />
-              </Grid>
-              <Grid item xs={12} md={6}>
-                <TextField
-                  label="End Date & Time"
-                  type="datetime-local"
-                  fullWidth
-                  required
-                  value={endDate}
-                  InputLabelProps={{ shrink: true }}
-                  onChange={(e) => setEndDate(e.target.value)}
-                />
-              </Grid>
-              <Grid item xs={12} md={6}>
-                <TextField
-                  label="Registration Deadline"
-                  type="datetime-local"
-                  fullWidth
-                  required
-                  value={registrationDeadline}
-                  InputLabelProps={{ shrink: true }}
-                  onChange={(e) => setRegistrationDeadline(e.target.value)}
-                />
-              </Grid>
-              <Grid item xs={12} md={6}>
-                <TextField
-                  label="Description"
-                  fullWidth
-                  multiline
-                  minRows={4}
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  placeholder="Describe purpose, target audience, and special notes"
-                />
-              </Grid>
-              <Grid item xs={12}>
-                <Stack spacing={1.2}>
-                  <Typography variant="subtitle2" color="primary.light">Exclude User Types</Typography>
-                  <Typography variant="caption" color="text.secondary">Selected roles will NOT see this bazaar.</Typography>
-                  <Stack direction="row" flexWrap="wrap" gap={1.2} sx={{ mt: 0.5 }}>
+      <Box sx={{ maxWidth: 1000, mx: 'auto' }}>
+        <Stack direction="row" alignItems="center" spacing={1} sx={{ mb: 2 }}>
+          <Typography variant="h5" sx={{ fontWeight: 700 }}>
+            Create New Bazaar
+          </Typography>
+        </Stack>
+
+        <Card sx={{ backdropFilter: 'blur(10px)' }}>
+          <CardContent>
+            <form onSubmit={handleSubmit}>
+              <Grid container spacing={3}>
+                <Grid size={{ xs: 12, md: 6 }}>
+                  <TextField
+                    label="Bazaar Name"
+                    fullWidth
+                    required
+                    value={name}
+                    variant="outlined"
+                    size="small"
+                    onChange={(e) => setName(e.target.value)}
+                  />
+                </Grid>
+                <Grid size={{ xs: 12, md: 6 }}>
+                  <TextField
+                    label="Location"
+                    fullWidth
+                    required
+                    value={location}
+                    variant="outlined"
+                    size="small"
+                    onChange={(e) => setLocation(e.target.value)}
+                  />
+                </Grid>
+                <Grid size={{ xs: 12, md: 4 }}>
+                  <TextField
+                    label="Start Date & Time"
+                    type="datetime-local"
+                    fullWidth
+                    required
+                    value={startDate}
+                    InputLabelProps={{ shrink: true }}
+                    size="small"
+                    onChange={(e) => setStartDate(e.target.value)}
+                  />
+                </Grid>
+                <Grid size={{ xs: 12, md: 4 }}>
+                  <TextField
+                    label="End Date & Time"
+                    type="datetime-local"
+                    fullWidth
+                    required
+                    value={endDate}
+                    InputLabelProps={{ shrink: true }}
+                    size="small"
+                    onChange={(e) => setEndDate(e.target.value)}
+                  />
+                </Grid>
+                <Grid size={{ xs: 12, md: 4 }}>
+                  <TextField
+                    label="Registration Deadline"
+                    type="datetime-local"
+                    fullWidth
+                    required
+                    value={registrationDeadline}
+                    InputLabelProps={{ shrink: true }}
+                    size="small"
+                    onChange={(e) => setRegistrationDeadline(e.target.value)}
+                  />
+                </Grid>
+                <Grid size={12}>
+                  <TextField
+                    label="Description"
+                    fullWidth
+                    multiline
+                    maxRows={8}
+                    value={description}
+                    onChange={(e) => setDescription(e.target.value)}
+                    placeholder="Describe purpose, target audience, and special notes"
+                    size="small"
+                  />
+                </Grid>
+                
+                <Grid size={12}>
+                  <Divider sx={{ my: 2 }} />
+                  <Typography variant="subtitle2" color="primary.light" gutterBottom>
+                    Exclude User Types
+                  </Typography>
+                  <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
+                    Selected roles will not see this bazaar
+                  </Typography>
+                  <Stack direction="row" flexWrap="wrap" gap={1.2}>
                     {['student','staff','professor','ta','vendor','events_office','admin'].map(role => {
                       const selected = excludedUserTypes.includes(role);
                       return (
@@ -201,42 +212,38 @@ export default function CreateBazaarPage() {
                           onClick={() => {
                             setExcludedUserTypes(prev => prev.includes(role) ? prev.filter(r=>r!==role) : [...prev, role]);
                           }}
-                          onDelete={selected ? () => setExcludedUserTypes(prev => prev.filter(r=>r!==role)) : undefined}
-                          deleteIcon={selected ? <span style={{ fontSize: 12 }}>✕</span> : undefined}
-                          sx={{ borderRadius: 2, px: 0.5 }}
+                          sx={{ borderRadius: 2 }}
                         />
                       );
                     })}
                   </Stack>
-                </Stack>
-              </Grid>
-              {error && (
-                <Grid item xs={12}>
-                  <Alert severity="error" variant="outlined" sx={{ mt: 1 }}>{error}</Alert>
                 </Grid>
-              )}
-              {success && (
-                <Grid item xs={12}>
-                  <Alert severity="success" variant="outlined" sx={{ mt: 1 }}>{success}</Alert>
-                </Grid>
-              )}
-              <Grid item xs={12} display="flex" justifyContent="flex-end" sx={{ mt: 1.5 }}>
-                <Tooltip title="Publish bazaar to events office dashboard">
+                {error && (
+                  <Grid size={12}>
+                    <Alert severity="error" variant="outlined" sx={{ mt: 1 }}>{error}</Alert>
+                  </Grid>
+                )}
+                {success && (
+                  <Grid size={12}>
+                    <Alert severity="success" variant="outlined" sx={{ mt: 1 }}>{success}</Alert>
+                  </Grid>
+                )}
+                
+                <Grid size={12} display="flex" justifyContent="flex-end" sx={{ mt: 1.5 }}>
                   <Button
                     type="submit"
                     variant="contained"
                     color="primary"
-                    size="large"
-                    sx={{ px: 5, py: 1.3, borderRadius: 3, textTransform: 'none', fontWeight: 600, boxShadow: 4, mb: 2 }}
+                    sx={{ px: 5, py: 1.3, textTransform: 'none', fontWeight: 600, boxShadow: 4 }}
                   >
                     Create Bazaar
                   </Button>
-                </Tooltip>
+                </Grid>
               </Grid>
-            </Grid>
-          </form>
-        </CardContent>
-      </Card>
+            </form>
+          </CardContent>
+        </Card>
+      </Box>
       <Snackbar
         open={showSnack}
         autoHideDuration={3000}

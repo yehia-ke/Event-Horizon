@@ -4,9 +4,14 @@ import Box from '@mui/material/Box';
 import Card from '@mui/material/Card';
 import CardContent from '@mui/material/CardContent';
 import Grid from '@mui/material/Grid2';
+import Accordion from '@mui/material/Accordion';
+import AccordionSummary from '@mui/material/AccordionSummary';
+import AccordionDetails from '@mui/material/AccordionDetails';
+import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import Button from '@mui/material/Button';
+import IconButton from '@mui/material/IconButton';
 import Chip from '@mui/material/Chip';
 import { alpha } from '@mui/material/styles';
 import AddIcon from '@mui/icons-material/Add';
@@ -65,235 +70,46 @@ export default function TripsManagement() {
         { title: 'Trips' }
       ]}
       actions={
-        <Button
-          variant="contained"
-          startIcon={<AddIcon />}
-          onClick={() => {
-            setSelectedTrip(null);
-            setShowManageTrips(true);
-          }}
-          sx={{
-            background: (theme) => `linear-gradient(135deg, ${theme.palette.primary.main}, ${theme.palette.primary.dark})`,
-            boxShadow: 'none',
-            '&:hover': {
-              boxShadow: (theme) => `0 4px 16px ${theme.palette.primary.main}50`,
-            },
-          }}
-        >
-          Create Trip
-        </Button>
+        showManageTrips ? (
+          <Button
+            variant="contained"
+            onClick={() => {
+              setShowManageTrips(false);
+              setSelectedTrip(null);
+              fetchTrips();
+            }}
+            sx={{
+              background: (theme) => `linear-gradient(135deg, ${theme.palette.primary.main}, ${theme.palette.primary.dark})`,
+              boxShadow: 'none',
+              '&:hover': {
+                boxShadow: (theme) => `0 4px 16px ${theme.palette.primary.main}50`,
+              },
+            }}
+          >
+            Back to Trips
+          </Button>
+        ) : (
+          <Button
+            variant="contained"
+            startIcon={<AddIcon />}
+            onClick={() => {
+              setSelectedTrip(null);
+              setShowManageTrips(true);
+            }}
+            sx={{
+              background: (theme) => `linear-gradient(135deg, ${theme.palette.primary.main}, ${theme.palette.primary.dark})`,
+              boxShadow: 'none',
+              '&:hover': {
+                boxShadow: (theme) => `0 4px 16px ${theme.palette.primary.main}50`,
+              },
+            }}
+          >
+            Create Trip
+          </Button>
+        )
       }
     >
-      <Grid container spacing={3}>
-        {trips.length === 0 ? (
-          <Grid size={12}>
-            <Card
-              sx={{
-                backdropFilter: 'blur(16px)',
-                background: (theme) => theme.palette.mode === 'dark'
-                  ? 'rgba(30, 20, 50, 0.35)'
-                  : 'rgba(255, 255, 255, 0.35)',
-                border: (theme) => `1px solid ${theme.palette.mode === 'dark' 
-                  ? 'rgba(167, 139, 250, 0.2)' 
-                  : 'rgba(167, 139, 250, 0.3)'}`,
-                borderRadius: 3,
-                textAlign: 'center',
-                py: 8,
-              }}
-            >
-              <CardContent>
-                <Typography variant="h6" color="text.secondary" gutterBottom>
-                  No trips available
-                </Typography>
-                <Typography variant="body2" color="text.secondary">
-                  Create your first trip to get started
-                </Typography>
-              </CardContent>
-            </Card>
-          </Grid>
-        ) : (
-          trips.map((trip, index) => {
-            const start = trip.startTime ? new Date(trip.startTime) : null;
-            const isPast = start ? start.getTime() < Date.now() : false;
-            
-            return (
-              <Grid size={{ xs: 12, sm: 6, md: 4 }} key={trip._id}>
-                <Card
-                  sx={{
-                    height: 200,
-                    position: 'relative',
-                    overflow: 'hidden',
-                    borderRadius: 3,
-                    border: (theme) => `1px solid ${alpha(theme.palette.primary.main, 0.2)}`,
-                    transition: 'all 0.3s cubic-bezier(0.22, 1, 0.36, 1)',
-                    '&:hover': {
-                      borderColor: 'primary.main',
-                      boxShadow: (theme) => `0 12px 32px ${alpha(theme.palette.primary.main, 0.25)}`,
-                      '& .trip-card-bg': {
-                        transform: 'scale(1.06)',
-                      },
-                    },
-                  }}
-                >
-                  {/* Background Image Layer */}
-                  <Box
-                    className="trip-card-bg"
-                    sx={{
-                      position: 'absolute',
-                      inset: 0,
-                      backgroundImage: `url(${getTripImage(index)})`,
-                      backgroundSize: 'cover',
-                      backgroundPosition: 'center',
-                      transition: 'transform 500ms cubic-bezier(0.22, 1, 0.36, 1)',
-                    }}
-                  />
-                  
-                  {/* Gradient Overlay */}
-                  <Box
-                    sx={{
-                      position: 'absolute',
-                      inset: 0,
-                      background: 'linear-gradient(180deg, rgba(0,0,0,0.1) 0%, rgba(0,0,0,0.75) 100%)',
-                    }}
-                  />
-
-                  {/* Content Layer */}
-                  <Box
-                    sx={{
-                      position: 'relative',
-                      zIndex: 1,
-                      display: 'flex',
-                      flexDirection: 'column',
-                      justifyContent: 'space-between',
-                      height: '100%',
-                      p: 1.5,
-                      color: 'common.white',
-                    }}
-                  >
-                    {/* Top Section - Past Chip */}
-                    <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}>
-                      {isPast && (
-                        <Chip 
-                          label="Past" 
-                          size="small"
-                          sx={{
-                            bgcolor: 'rgba(255, 255, 255, 0.2)',
-                            color: (theme) => theme.palette.mode === 'dark' 
-                              ? 'common.white' 
-                              : '#000000',
-                            '& .MuiChip-label': {
-                              color: (theme) => theme.palette.mode === 'dark' 
-                                ? 'common.white !important' 
-                                : '#000000 !important',
-                            },
-                            backdropFilter: 'blur(8px)',
-                            fontWeight: 600,
-                          }}
-                        />
-                      )}
-                    </Box>
-
-                    {/* Bottom Section - Trip Details */}
-                    <Stack spacing={0.75}>
-                      <Typography 
-                        variant="h6" 
-                        sx={{ 
-                          fontWeight: 700,
-                          fontSize: '1rem',
-                          color: 'common.white',
-                          textShadow: '0 2px 8px rgba(0,0,0,0.4)',
-                          lineHeight: 1.2,
-                        }}
-                      >
-                        {trip.eventName}
-                      </Typography>
-                      
-                      <Stack spacing={0.4}>
-                        <Stack direction="row" spacing={0.5} alignItems="center">
-                          <PlaceRoundedIcon sx={{ fontSize: 14 }} />
-                          <Typography 
-                            variant="body2" 
-                            sx={{ 
-                              fontSize: '0.75rem',
-                              color: 'rgba(255, 255, 255, 0.9)',
-                              textShadow: '0 1px 4px rgba(0,0,0,0.3)',
-                            }}
-                          >
-                            {trip.location}
-                          </Typography>
-                        </Stack>
-
-                        <Stack direction="row" spacing={0.5} alignItems="center">
-                          <CalendarMonthRoundedIcon sx={{ fontSize: 14 }} />
-                          <Typography 
-                            variant="body2" 
-                            sx={{ 
-                              fontSize: '0.75rem',
-                              color: 'rgba(255, 255, 255, 0.9)',
-                              textShadow: '0 1px 4px rgba(0,0,0,0.3)',
-                            }}
-                          >
-                            {start ? start.toLocaleDateString('en-US', { 
-                              month: 'short', 
-                              day: 'numeric', 
-                              year: 'numeric' 
-                            }) : 'N/A'}
-                          </Typography>
-                        </Stack>
-
-                        <Stack direction="row" spacing={0.5} alignItems="center">
-                          <AttachMoneyRoundedIcon sx={{ fontSize: 14 }} />
-                          <Typography 
-                            variant="body2" 
-                            sx={{ 
-                              fontSize: '0.75rem',
-                              fontWeight: 600,
-                              color: 'common.white',
-                              textShadow: '0 1px 4px rgba(0,0,0,0.3)',
-                            }}
-                          >
-                            ${trip.price ?? 'N/A'}
-                          </Typography>
-                        </Stack>
-                      </Stack>
-
-                      {!isPast && (
-                        <Button
-                          variant="contained"
-                          size="small"
-                          startIcon={<EditIcon sx={{ fontSize: 14 }} />}
-                          onClick={() => {
-                            setSelectedTrip(trip);
-                            setShowManageTrips(true);
-                          }}
-                          sx={{
-                            mt: 0.25,
-                            py: 0.4,
-                            fontSize: '0.75rem',
-                            bgcolor: 'rgba(255, 255, 255, 0.95)',
-                            color: 'primary.main',
-                            backdropFilter: 'blur(8px)',
-                            fontWeight: 600,
-                            boxShadow: '0 4px 12px rgba(0,0,0,0.2)',
-                            '&:hover': {
-                              bgcolor: 'common.white',
-                              boxShadow: '0 6px 20px rgba(0,0,0,0.3)',
-                            },
-                          }}
-                        >
-                          Edit Trip
-                        </Button>
-                      )}
-                    </Stack>
-                  </Box>
-                </Card>
-              </Grid>
-            );
-          })
-        )}
-      </Grid>
-
-      {showManageTrips && (
+      {showManageTrips ? (
         <ManageTrips
           isOpen={showManageTrips}
           selectedTrip={selectedTrip}
@@ -303,6 +119,166 @@ export default function TripsManagement() {
             fetchTrips();
           }}
         />
+      ) : (
+        (() => {
+          const now = Date.now();
+          const upcomingTrips = trips.filter(trip => {
+            const start = trip.startTime ? new Date(trip.startTime) : null;
+            return start && start.getTime() >= now;
+          });
+          const pastTrips = trips.filter(trip => {
+            const start = trip.startTime ? new Date(trip.startTime) : null;
+            return start && start.getTime() < now;
+          });
+          return (
+            <>
+              <Box mb={3}><Accordion defaultExpanded>
+                <AccordionSummary expandIcon={<ExpandMoreIcon />}>
+                  <Typography variant="h6" fontWeight={700}>Upcoming Trips</Typography>
+                </AccordionSummary>
+                <AccordionDetails>
+                  <Grid container spacing={3}>
+                    {upcomingTrips.length === 0 ? (
+                      <Grid size={12}>
+                        <Card sx={{ backdropFilter: 'blur(16px)', background: (theme) => theme.palette.mode === 'dark' ? 'rgba(30, 20, 50, 0.35)' : 'rgba(255, 255, 255, 0.35)', border: (theme) => `1px solid ${theme.palette.mode === 'dark' ? 'rgba(167, 139, 250, 0.2)' : 'rgba(167, 139, 250, 0.3)'}`, borderRadius: 3, textAlign: 'center', py: 8 }}>
+                          <CardContent>
+                            <Typography variant="h6" color="text.secondary" gutterBottom>No upcoming trips</Typography>
+                            <Typography variant="body2" color="text.secondary">Create your first trip to get started</Typography>
+                          </CardContent>
+                        </Card>
+                      </Grid>
+                    ) : (
+                      upcomingTrips.map((trip, index) => {
+                        const start = trip.startTime ? new Date(trip.startTime) : null;
+                        return (
+                          <Grid size={{ xs: 12, sm: 6, md: 4 }} key={trip._id}>
+                            <Card sx={{ 
+                              height: 200, 
+                              position: 'relative', 
+                              overflow: 'hidden', 
+                              borderRadius: 3, 
+                              border: (theme) => `1px solid ${alpha(theme.palette.primary.main, 0.2)}`, 
+                              transition: 'all 0.3s ease', 
+                              cursor: 'pointer',
+                              '&:hover': { 
+                                transform: 'translateY(-4px)',
+                                borderColor: 'primary.main',
+                                borderWidth: '2px', 
+                                boxShadow: (theme) => theme.palette.mode === 'dark'
+                                  ? `0 12px 48px ${theme.palette.primary.main}70`
+                                  : `0 12px 48px ${theme.palette.primary.main}40`,
+                                '& .trip-card-bg': { transform: 'scale(1.06)' } 
+                              } 
+                            }}>
+                              <Box className="trip-card-bg" sx={{ position: 'absolute', inset: 0, backgroundImage: `url(${getTripImage(index)})`, backgroundSize: 'cover', backgroundPosition: 'center', transition: 'transform 500ms cubic-bezier(0.22, 1, 0.36, 1)' }} />
+                              <Box sx={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(0,0,0,0.1) 0%, rgba(0,0,0,0.75) 100%)' }} />
+                              <Box sx={{ position: 'relative', zIndex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', height: '100%', p: 1.5, color: 'common.white' }}>
+                                <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}>
+                                  {/* No Past chip for upcoming */}
+                                </Box>
+                                <Stack spacing={0.75}>
+                                  <Typography variant="h6" sx={{ fontWeight: 700, fontSize: '1rem', color: 'common.white', textShadow: '0 2px 8px rgba(0,0,0,0.4)', lineHeight: 1.2 }}>{trip.eventName}</Typography>
+                                  <Stack spacing={0.4}>
+                                    <Stack direction="row" spacing={0.5} alignItems="center">
+                                      <PlaceRoundedIcon sx={{ fontSize: 14 }} />
+                                      <Typography variant="body2" sx={{ fontSize: '0.75rem', color: 'rgba(255, 255, 255, 0.9)', textShadow: '0 1px 4px rgba(0,0,0,0.3)' }}>{trip.location}</Typography>
+                                    </Stack>
+                                    <Stack direction="row" spacing={0.5} alignItems="center">
+                                      <CalendarMonthRoundedIcon sx={{ fontSize: 14 }} />
+                                      <Typography variant="body2" sx={{ fontSize: '0.75rem', color: 'rgba(255, 255, 255, 0.9)', textShadow: '0 1px 4px rgba(0,0,0,0.3)' }}>{start ? start.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'N/A'}</Typography>
+                                    </Stack>
+                                    <Stack direction="row" spacing={0.5} alignItems="center">
+                                      <AttachMoneyRoundedIcon sx={{ fontSize: 14 }} />
+                                      <Typography variant="body2" sx={{ fontSize: '0.75rem', fontWeight: 600, color: 'common.white', textShadow: '0 1px 4px rgba(0,0,0,0.3)' }}>${trip.price ?? 'N/A'}</Typography>
+                                    </Stack>
+                                  </Stack>
+                                  <IconButton size="small" color="primary" onClick={() => { setSelectedTrip(trip); setShowManageTrips(true); }} sx={{ mt: 0.25, bgcolor: (theme) => theme.palette.mode === 'light' ? 'common.white' : 'rgba(255, 255, 255, 0.95)', '&:hover': { bgcolor: (theme) => theme.palette.mode === 'light' ? 'rgba(255, 255, 255, 0.8)' : 'common.white' } }}>
+                                    <EditIcon fontSize="small" />
+                                  </IconButton>
+                                </Stack>
+                              </Box>
+                            </Card>
+                          </Grid>
+                        );
+                      })
+                    )}
+                  </Grid>
+                </AccordionDetails>
+              </Accordion></Box>
+              <Box mb={3}><Accordion>
+                <AccordionSummary expandIcon={<ExpandMoreIcon />}>
+                  <Typography variant="h6" fontWeight={700}>Past Trips</Typography>
+                </AccordionSummary>
+                <AccordionDetails>
+                  <Grid container spacing={3}>
+                    {pastTrips.length === 0 ? (
+                      <Grid size={12}>
+                        <Card sx={{ backdropFilter: 'blur(16px)', background: (theme) => theme.palette.mode === 'dark' ? 'rgba(30, 20, 50, 0.35)' : 'rgba(255, 255, 255, 0.35)', border: (theme) => `1px solid ${theme.palette.mode === 'dark' ? 'rgba(167, 139, 250, 0.2)' : 'rgba(167, 139, 250, 0.3)'}`, borderRadius: 3, textAlign: 'center', py: 8 }}>
+                          <CardContent>
+                            <Typography variant="h6" color="text.secondary" gutterBottom>No past trips</Typography>
+                            <Typography variant="body2" color="text.secondary">No trips have ended yet</Typography>
+                          </CardContent>
+                        </Card>
+                      </Grid>
+                    ) : (
+                      pastTrips.map((trip, index) => {
+                        const start = trip.startTime ? new Date(trip.startTime) : null;
+                        return (
+                          <Grid size={{ xs: 12, sm: 6, md: 4 }} key={trip._id}>
+                            <Card sx={{ 
+                              height: 200, 
+                              position: 'relative', 
+                              overflow: 'hidden', 
+                              borderRadius: 3, 
+                              border: (theme) => `1px solid ${alpha(theme.palette.primary.main, 0.2)}`, 
+                              transition: 'all 0.3s ease', 
+                              cursor: 'pointer',
+                              '&:hover': { 
+                                transform: 'translateY(-4px)',
+                                borderColor: 'primary.main',
+                                borderWidth: '2px', 
+                                boxShadow: (theme) => theme.palette.mode === 'dark'
+                                  ? `0 12px 48px ${theme.palette.primary.main}70`
+                                  : `0 12px 48px ${theme.palette.primary.main}40`,
+                                '& .trip-card-bg': { transform: 'scale(1.06)' } 
+                              } 
+                            }}>
+                              <Box className="trip-card-bg" sx={{ position: 'absolute', inset: 0, backgroundImage: `url(${getTripImage(index)})`, backgroundSize: 'cover', backgroundPosition: 'center', transition: 'transform 500ms cubic-bezier(0.22, 1, 0.36, 1)' }} />
+                              <Box sx={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(0,0,0,0.1) 0%, rgba(0,0,0,0.75) 100%)' }} />
+                              <Box sx={{ position: 'relative', zIndex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', height: '100%', p: 1.5, color: 'common.white' }}>
+                                <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}>
+                                  <Chip label="Past" size="small" sx={{ bgcolor: 'rgba(255, 255, 255, 0.2)', color: (theme) => theme.palette.mode === 'dark' ? 'common.white' : '#000000', '& .MuiChip-label': { color: (theme) => theme.palette.mode === 'dark' ? 'common.white !important' : '#000000 !important' }, backdropFilter: 'blur(8px)', fontWeight: 600 }} />
+                                </Box>
+                                <Stack spacing={0.75}>
+                                  <Typography variant="h6" sx={{ fontWeight: 700, fontSize: '1rem', color: 'common.white', textShadow: '0 2px 8px rgba(0,0,0,0.4)', lineHeight: 1.2 }}>{trip.eventName}</Typography>
+                                  <Stack spacing={0.4}>
+                                    <Stack direction="row" spacing={0.5} alignItems="center">
+                                      <PlaceRoundedIcon sx={{ fontSize: 14 }} />
+                                      <Typography variant="body2" sx={{ fontSize: '0.75rem', color: 'rgba(255, 255, 255, 0.9)', textShadow: '0 1px 4px rgba(0,0,0,0.3)' }}>{trip.location}</Typography>
+                                    </Stack>
+                                    <Stack direction="row" spacing={0.5} alignItems="center">
+                                      <CalendarMonthRoundedIcon sx={{ fontSize: 14 }} />
+                                      <Typography variant="body2" sx={{ fontSize: '0.75rem', color: 'rgba(255, 255, 255, 0.9)', textShadow: '0 1px 4px rgba(0,0,0,0.3)' }}>{start ? start.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'N/A'}</Typography>
+                                    </Stack>
+                                    <Stack direction="row" spacing={0.5} alignItems="center">
+                                      <AttachMoneyRoundedIcon sx={{ fontSize: 14 }} />
+                                      <Typography variant="body2" sx={{ fontSize: '0.75rem', fontWeight: 600, color: 'common.white', textShadow: '0 1px 4px rgba(0,0,0,0.3)' }}>${trip.price ?? 'N/A'}</Typography>
+                                    </Stack>
+                                  </Stack>
+                                  {/* No Edit button for past trips */}
+                                </Stack>
+                              </Box>
+                            </Card>
+                          </Grid>
+                        );
+                      })
+                    )}
+                  </Grid>
+                </AccordionDetails>
+              </Accordion></Box>
+            </>
+          );
+        })()
       )}
     </PageContainer>
   );
