@@ -44,7 +44,11 @@ function normalizeSessions(payload: unknown): Session[] {
   return [];
 }
 
-const GymSchedule: React.FC = () => {
+interface GymScheduleProps {
+  publicView?: boolean;
+}
+
+const GymSchedule: React.FC<GymScheduleProps> = ({ publicView = false }) => {
   const [sessions, setSessions] = useState<Session[]>([]);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -108,7 +112,7 @@ const GymSchedule: React.FC = () => {
 
   // Helper function to get session type emoji
   function getSessionTypeEmoji(type: string): string {
-    switch(type) {
+    switch (type) {
       case 'yoga': return '🧘';
       case 'pilates': return '🤸';
       case 'zumba': return '💃';
@@ -122,7 +126,7 @@ const GymSchedule: React.FC = () => {
   // Helper function to get session type color
   function getSessionTypeColor(type: string): string {
     const t = (type || '').toLowerCase();
-    switch(t) {
+    switch (t) {
       case 'yoga': return '#6b21a8';
       case 'pilates': return '#f97316';
       case 'zumba': return '#eab308';
@@ -163,7 +167,7 @@ const GymSchedule: React.FC = () => {
   // Leave session
   async function handleLeaveSession(sessionId: string) {
     if (!confirm('Are you sure you want to leave this session?')) return;
-    
+
     setLeavingSessionId(sessionId);
     try {
       const token = localStorage.getItem('token');
@@ -241,235 +245,231 @@ const GymSchedule: React.FC = () => {
     return Array.from(set.values()).sort();
   }, [sessions]);
 
-  return (
-    <PageContainer
-      title="Gym Schedule"
-      breadcrumbs={[{ title: 'Dashboard', href: '/events-office' }, { title: 'Gym Schedule' }]}
+  const content = (
+    <Box
+      sx={{
+        bgcolor: isLight ? lightPalette.background : 'background.default',
+        minHeight: '100vh',
+        py: 4
+      }}
     >
-      <Box
-        sx={{
-          bgcolor: isLight ? lightPalette.background : 'background.default',
-          minHeight: '100vh',
-          py: 4
-        }}
-      >
-        <Container maxWidth="xl">
-          <Card
-            sx={{
-              backgroundColor: isLight
-                ? lightPalette.card
-                : 'rgba(76, 57, 124, 0.06)',
-              border: isLight ? `1px solid ${lightPalette.border}` : '1px solid rgba(107, 89, 170, 0.2)',
-              borderRadius: 4,
-              mb: 3,
-              boxShadow: isLight ? lightPalette.shadowSm : '0 8px 32px rgba(67, 59, 130, 0.1)'
-            }}
-          >
-            <CardContent sx={{ p: 4 }}>
-              <Stack direction="row" alignItems="center" spacing={2} sx={{ mb: 4 }}>
-                <Box
-                  sx={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    width: 48,
-                    height: 48,
-                    borderRadius: 2,
-                    backgroundColor: isLight
-                      ? lightPalette.card
-                      : '#4c4a7a',
-                    boxShadow: isLight ? lightPalette.shadowSm : '0 4px 12px rgba(76, 74, 122, 0.3)'
-                  }}
-                >
-                  <FitnessCenterIcon sx={{ fontSize: 26, color: isLight ? lightPalette.icon : '#fff' }} />
-                </Box>
-                <Box>
-                  <Typography variant="h5" sx={{ color: isLight ? lightPalette.heading : '#fff', fontWeight: 700, mb: 0.5 }}>
-                    All Session Types
-                  </Typography>
-                  <Typography variant="body2" sx={{ color: isLight ? lightPalette.muted : 'rgba(255,255,255,0.6)' }}>
-                    {uniqueSessionTypes.length} session type{uniqueSessionTypes.length !== 1 ? 's' : ''} available
-                  </Typography>
-                </Box>
-              </Stack>
-              {uniqueSessionTypes.length === 0 ? (
-                <Box
-                  sx={{
-                    textAlign: 'center',
-                    py: 6,
-                    backgroundColor: isLight
-                      ? lightPalette.card
-                      : 'rgba(20, 18, 45, 0.4)',
-                    borderRadius: 3,
-                    border: isLight ? `1px dashed ${lightPalette.border}` : '1px dashed rgba(107, 89, 170, 0.3)'
-                  }}
-                >
-                  <FitnessCenterIcon sx={{ fontSize: 48, color: isLight ? lightPalette.muted : 'rgba(255,255,255,0.3)', mb: 2 }} />
-                  <Typography sx={{ color: isLight ? lightPalette.body : 'rgba(255,255,255,0.7)', fontWeight: 500 }}>
-                    No session types found.
-                  </Typography>
-                </Box>
-              ) : (
-                <Box
-                  sx={{
-                    display: 'grid',
-                    gap: 2,
-                    gridTemplateColumns: {
-                      xs: 'repeat(1, minmax(0,1fr))',
-                      sm: `repeat(${Math.min(uniqueSessionTypes.length, 2)}, minmax(0,1fr))`,
-                      md: `repeat(${Math.min(uniqueSessionTypes.length, 3)}, minmax(0,1fr))`,
-                      lg: `repeat(${uniqueSessionTypes.length}, minmax(0,1fr))`
-                    },
-                    alignItems: 'stretch',
-                    justifyItems: 'stretch'
-                  }}
-                >
-                  {uniqueSessionTypes.map((session) => {
-                    const hasSessions =
-                      selectedDate &&
-                      sessions.some(
-                        (s) => s.sessionType === session.sessionType && isoDateLocal(new Date(s.startDate)) === selectedDate
-                      );
+      <Container maxWidth="xl">
+        <Card
+          sx={{
+            backgroundColor: isLight
+              ? lightPalette.card
+              : 'rgba(76, 57, 124, 0.06)',
+            border: isLight ? `1px solid ${lightPalette.border}` : '1px solid rgba(107, 89, 170, 0.2)',
+            borderRadius: 4,
+            mb: 3,
+            boxShadow: isLight ? lightPalette.shadowSm : '0 8px 32px rgba(67, 59, 130, 0.1)'
+          }}
+        >
+          <CardContent sx={{ p: 4 }}>
+            <Stack direction="row" alignItems="center" spacing={2} sx={{ mb: 4 }}>
+              <Box
+                sx={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  width: 48,
+                  height: 48,
+                  borderRadius: 2,
+                  backgroundColor: isLight
+                    ? lightPalette.card
+                    : '#4c4a7a',
+                  boxShadow: isLight ? lightPalette.shadowSm : '0 4px 12px rgba(76, 74, 122, 0.3)'
+                }}
+              >
+                <FitnessCenterIcon sx={{ fontSize: 26, color: isLight ? lightPalette.icon : '#fff' }} />
+              </Box>
+              <Box>
+                <Typography variant="h5" sx={{ color: isLight ? lightPalette.heading : '#fff', fontWeight: 700, mb: 0.5 }}>
+                  All Session Types
+                </Typography>
+                <Typography variant="body2" sx={{ color: isLight ? lightPalette.muted : 'rgba(255,255,255,0.6)' }}>
+                  {uniqueSessionTypes.length} session type{uniqueSessionTypes.length !== 1 ? 's' : ''} available
+                </Typography>
+              </Box>
+            </Stack>
+            {uniqueSessionTypes.length === 0 ? (
+              <Box
+                sx={{
+                  textAlign: 'center',
+                  py: 6,
+                  backgroundColor: isLight
+                    ? lightPalette.card
+                    : 'rgba(20, 18, 45, 0.4)',
+                  borderRadius: 3,
+                  border: isLight ? `1px dashed ${lightPalette.border}` : '1px dashed rgba(107, 89, 170, 0.3)'
+                }}
+              >
+                <FitnessCenterIcon sx={{ fontSize: 48, color: isLight ? lightPalette.muted : 'rgba(255,255,255,0.3)', mb: 2 }} />
+                <Typography sx={{ color: isLight ? lightPalette.body : 'rgba(255,255,255,0.7)', fontWeight: 500 }}>
+                  No session types found.
+                </Typography>
+              </Box>
+            ) : (
+              <Box
+                sx={{
+                  display: 'grid',
+                  gap: 2,
+                  gridTemplateColumns: {
+                    xs: 'repeat(1, minmax(0,1fr))',
+                    sm: `repeat(${Math.min(uniqueSessionTypes.length, 2)}, minmax(0,1fr))`,
+                    md: `repeat(${Math.min(uniqueSessionTypes.length, 3)}, minmax(0,1fr))`,
+                    lg: `repeat(${uniqueSessionTypes.length}, minmax(0,1fr))`
+                  },
+                  alignItems: 'stretch',
+                  justifyItems: 'stretch'
+                }}
+              >
+                {uniqueSessionTypes.map((session) => {
+                  const hasSessions =
+                    selectedDate &&
+                    sessions.some(
+                      (s) => s.sessionType === session.sessionType && isoDateLocal(new Date(s.startDate)) === selectedDate
+                    );
 
-                    return (
-                      <Box
-                        key={session.sessionType}
+                  return (
+                    <Box
+                      key={session.sessionType}
+                      sx={{
+                        position: 'relative',
+                        backgroundColor: isLight
+                          ? hasSessions
+                            ? lightPalette.card
+                            : lightPalette.cardMuted
+                          : hasSessions
+                            ? getSessionTypeColor(session.sessionType)
+                            : 'rgba(76, 74, 122, 0.2)',
+                        border: isLight
+                          ? hasSessions
+                            ? '1px solid rgba(37,99,235,0.35)'
+                            : `1px solid ${lightPalette.border}`
+                          : hasSessions
+                            ? '2px solid rgba(139, 126, 184, 0.5)'
+                            : '1px solid rgba(107, 89, 170, 0.3)',
+                        borderRadius: 3,
+                        p: 3,
+                        height: '100%',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        justifyContent: 'center',
+                        alignItems: 'center',
+                        textAlign: 'center',
+                        transition: 'all 0.25s ease',
+                        cursor: hasSessions ? 'pointer' : 'default',
+                        boxShadow: isLight ? (hasSessions ? lightPalette.shadowMd : lightPalette.shadowSm) : 'none',
+                        '&:hover': {
+                          boxShadow: isLight
+                            ? lightPalette.shadowMd
+                            : hasSessions
+                              ? '0 8px 24px rgba(76, 74, 122, 0.3)'
+                              : 'none',
+                          transform: 'translateY(-2px)',
+                          borderColor: isLight ? '#d1d5db' : hasSessions ? 'rgba(139, 126, 184, 0.7)' : 'rgba(107, 89, 170, 0.3)'
+                        }
+                      }}
+                    >
+                      {hasSessions && (
+                        <Box
+                          sx={{
+                            position: 'absolute',
+                            top: 8,
+                            right: 8,
+                            width: 10,
+                            height: 10,
+                            borderRadius: '50%',
+                            backgroundColor: isLight ? lightPalette.success : '#15803d',
+                            boxShadow: isLight ? '0 0 8px rgba(34, 197, 94, 0.35)' : '0 0 8px rgba(21, 128, 61, 0.6)'
+                          }}
+                        />
+                      )}
+                      <Box sx={{ fontSize: '2rem', mb: 1 }}>{getSessionTypeEmoji(session.sessionType)}</Box>
+                      <Typography
                         sx={{
-                          position: 'relative',
-                          backgroundColor: isLight
-                            ? hasSessions
-                              ? lightPalette.card
-                              : lightPalette.cardMuted
-                            : hasSessions
-                              ? getSessionTypeColor(session.sessionType)
-                              : 'rgba(76, 74, 122, 0.2)',
-                          border: isLight
-                            ? hasSessions
-                              ? '1px solid rgba(37,99,235,0.35)'
-                              : `1px solid ${lightPalette.border}`
-                            : hasSessions
-                              ? '2px solid rgba(139, 126, 184, 0.5)'
-                              : '1px solid rgba(107, 89, 170, 0.3)',
-                          borderRadius: 3,
-                          p: 3,
-                          height: '100%',
-                          display: 'flex',
-                          flexDirection: 'column',
-                          justifyContent: 'center',
-                          alignItems: 'center',
-                          textAlign: 'center',
-                          transition: 'all 0.25s ease',
-                          cursor: hasSessions ? 'pointer' : 'default',
-                          boxShadow: isLight ? (hasSessions ? lightPalette.shadowMd : lightPalette.shadowSm) : 'none',
-                          '&:hover': {
-                            boxShadow: isLight
-                              ? lightPalette.shadowMd
-                              : hasSessions
-                                ? '0 8px 24px rgba(76, 74, 122, 0.3)'
-                                : 'none',
-                            transform: 'translateY(-2px)',
-                            borderColor: isLight ? '#d1d5db' : hasSessions ? 'rgba(139, 126, 184, 0.7)' : 'rgba(107, 89, 170, 0.3)'
-                          }
+                          color: isLight ? (hasSessions ? lightPalette.heading : lightPalette.body) : hasSessions ? '#fff' : 'rgba(255,255,255,0.6)',
+                          fontWeight: hasSessions ? 700 : 600,
+                          fontSize: '0.95rem',
+                          textTransform: 'capitalize',
+                          letterSpacing: '0.5px'
                         }}
                       >
-                        {hasSessions && (
-                          <Box
-                            sx={{
-                              position: 'absolute',
-                              top: 8,
-                              right: 8,
-                              width: 10,
-                              height: 10,
-                              borderRadius: '50%',
-                              backgroundColor: isLight ? lightPalette.success : '#15803d',
-                              boxShadow: isLight ? '0 0 8px rgba(34, 197, 94, 0.35)' : '0 0 8px rgba(21, 128, 61, 0.6)'
-                            }}
-                          />
-                        )}
-                        <Box sx={{ fontSize: '2rem', mb: 1 }}>{getSessionTypeEmoji(session.sessionType)}</Box>
-                        <Typography
-                          sx={{
-                            color: isLight ? (hasSessions ? lightPalette.heading : lightPalette.body) : hasSessions ? '#fff' : 'rgba(255,255,255,0.6)',
-                            fontWeight: hasSessions ? 700 : 600,
-                            fontSize: '0.95rem',
-                            textTransform: 'capitalize',
-                            letterSpacing: '0.5px'
-                          }}
-                        >
-                          {formatSessionType(session.sessionType)}
-                        </Typography>
-                        {hasSessions && (
-                          <Typography sx={{ color: isLight ? lightPalette.accent : 'rgba(255,255,255,0.8)', fontSize: '0.72rem', mt: 0.5, fontWeight: 600 }}>
-                            Available Today
-                          </Typography>
-                        )}
-                      </Box>
-                    );
-                  })}
-                </Box>
-              )}
-            </CardContent>
-          </Card>
-
-          {sessionTypeKeys.length > 0 && (
-            <Card
-              sx={{
-                mb: 2,
-                borderRadius: 3,
-                py: 1.5,
-                px: 2,
-                border: isLight ? `1px solid ${lightPalette.border}` : '1px solid rgba(255,255,255,0.12)',
-                background: isLight ? lightPalette.card : 'rgba(35,29,52,0.7)'
-              }}
-            >
-              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} alignItems={{ xs: 'flex-start', sm: 'center' }}>
-                <Typography variant="subtitle2" sx={{ color: isLight ? lightPalette.subheading : 'rgba(255,255,255,0.8)', fontWeight: 700 }}>
-                  Session legend
-                </Typography>
-                <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5 }}>
-                  {sessionTypeKeys.map(type => (
-                    <Stack key={type} direction="row" spacing={0.75} alignItems="center">
-                      <Box
-                        sx={{
-                          width: 12,
-                          height: 12,
-                          borderRadius: '50%',
-                          background: getSessionTypeColor(type),
-                          border: '2px solid rgba(255,255,255,0.2)'
-                        }}
-                      />
-                      <Typography variant="caption" sx={{ color: isLight ? lightPalette.body : 'rgba(255,255,255,0.85)', fontWeight: 600 }}>
-                        {formatSessionType(type)}
+                        {formatSessionType(session.sessionType)}
                       </Typography>
-                    </Stack>
-                  ))}
-                </Box>
-              </Stack>
-            </Card>
-          )}
-          {/* Calendar Section */}
-          <Box sx={{ mb: 3 }}>
-            <GymCalendar 
-              sessions={sessions}
-              selectedDate={selectedDate || undefined}
-              onSelectDate={(d) => {
-                setSelectedDate(d);
-              }}
-              getTypeColor={getSessionTypeColor}
-              formatTypeLabel={formatSessionType}
-              indicatorLimit={5}
-            />
-          </Box>
+                      {hasSessions && (
+                        <Typography sx={{ color: isLight ? lightPalette.accent : 'rgba(255,255,255,0.8)', fontSize: '0.72rem', mt: 0.5, fontWeight: 600 }}>
+                          Available Today
+                        </Typography>
+                      )}
+                    </Box>
+                  );
+                })}
+              </Box>
+            )}
+          </CardContent>
+        </Card>
+
+        {sessionTypeKeys.length > 0 && (
+          <Card
+            sx={{
+              mb: 2,
+              borderRadius: 3,
+              py: 1.5,
+              px: 2,
+              border: isLight ? `1px solid ${lightPalette.border}` : '1px solid rgba(255,255,255,0.12)',
+              background: isLight ? lightPalette.card : 'rgba(35,29,52,0.7)'
+            }}
+          >
+            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} alignItems={{ xs: 'flex-start', sm: 'center' }}>
+              <Typography variant="subtitle2" sx={{ color: isLight ? lightPalette.subheading : 'rgba(255,255,255,0.8)', fontWeight: 700 }}>
+                Session legend
+              </Typography>
+              <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5 }}>
+                {sessionTypeKeys.map(type => (
+                  <Stack key={type} direction="row" spacing={0.75} alignItems="center">
+                    <Box
+                      sx={{
+                        width: 12,
+                        height: 12,
+                        borderRadius: '50%',
+                        background: getSessionTypeColor(type),
+                        border: '2px solid rgba(255,255,255,0.2)'
+                      }}
+                    />
+                    <Typography variant="caption" sx={{ color: isLight ? lightPalette.body : 'rgba(255,255,255,0.85)', fontWeight: 600 }}>
+                      {formatSessionType(type)}
+                    </Typography>
+                  </Stack>
+                ))}
+              </Box>
+            </Stack>
+          </Card>
+        )}
+        {/* Calendar Section */}
+        <Box sx={{ mb: 3 }}>
+          <GymCalendar
+            sessions={sessions}
+            selectedDate={selectedDate || undefined}
+            onSelectDate={(d) => {
+              setSelectedDate(d);
+            }}
+            getTypeColor={getSessionTypeColor}
+            formatTypeLabel={formatSessionType}
+            indicatorLimit={5}
+          />
+        </Box>
 
         {/* Error Message */}
         {error && (
-          <Alert 
-            severity="error" 
+          <Alert
+            severity="error"
             onClose={() => setError(null)}
             action={
-              <Button 
-                color="inherit" 
-                size="small" 
+              <Button
+                color="inherit"
+                size="small"
                 onClick={() => fetchSessions()}
                 disabled={loading}
               >
@@ -633,7 +633,7 @@ const GymSchedule: React.FC = () => {
                   .replace(/\s/g, '');
               const timeRangeLabel = `${formatTimeLabel(startDateObj)} - ${formatTimeLabel(endDateObj)}`;
               const sessionColor = getSessionTypeColor(session.sessionType);
-              
+
               return (
                 <Grid size={{ xs: 12, md: 6, lg: 4 }} key={session._id}>
                   <Fade in timeout={400}>
@@ -660,7 +660,7 @@ const GymSchedule: React.FC = () => {
                         position: 'relative'
                       }}
                     >
-                      
+
                       {/* Session Type Badge with Icon */}
                       <Box
                         className="session-type-badge"
@@ -893,8 +893,13 @@ const GymSchedule: React.FC = () => {
         )}
       </Container>
     </Box>
-    </PageContainer>
   );
+
+  if (publicView) {
+    return <DashboardLayout>{content}</DashboardLayout>;
+  }
+
+  return content;
 };
 
 export default GymSchedule;

@@ -69,14 +69,14 @@ const AppRoutes: React.FC = () => {
         <Route path="profile" element={<VendorProfile />} />
         <Route path="loyalty" element={<VendorLoyalty />} />
       </Route>
-      
+
       {/* Vendor Polls */}
-      <Route path="/vendor-polls" element={<ProtectedRoute allowedRoles={['student','staff','professor','ta','admin']}><VendorPolls /></ProtectedRoute>} />
+      <Route path="/vendor-polls" element={<ProtectedRoute allowedRoles={['student', 'staff', 'professor', 'ta', 'admin']}><VendorPolls /></ProtectedRoute>} />
 
       {/* Profile Route - accessible to all authenticated users */}
       <Route path="/profile" element={<ProtectedRoute allowedRoles={['student', 'staff', 'professor', 'ta', 'admin', 'events_office', 'vendor']}><Profile /></ProtectedRoute>} />
 
-      
+
       {/* Protected Role-based Routes */}
       <Route path="/admin" element={<RequireAdmin><AdminDashboard /></RequireAdmin>}>
         <Route index element={<AdminHome />} />
@@ -93,7 +93,7 @@ const AppRoutes: React.FC = () => {
       <Route path="/staff" element={<ProtectedRoute allowedRoles={['staff']}><StaffHome /></ProtectedRoute>} />
       <Route path="/professor" element={<ProtectedRoute allowedRoles={['professor']}><ProfessorHome /></ProtectedRoute>} />
       <Route path="/ta" element={<ProtectedRoute allowedRoles={['ta']}><TAHome /></ProtectedRoute>} />
-      
+
       {/* Events Office Dashboard with nested routes */}
       <Route path="/events-office" element={<ProtectedRoute allowedRoles={['events_office']}><EventOfficeDashboard /></ProtectedRoute>}>
         <Route index element={<EventsOfficeHome />} />
@@ -109,12 +109,12 @@ const AppRoutes: React.FC = () => {
         <Route path="events" element={<Events />} />
         <Route path="profile" element={<EventsOfficeProfile />} />
       </Route>
-      
+
       {/* My Conferences - wrapped in dashboard for events_office */}
       <Route path="/my-conferences" element={<ProtectedRoute allowedRoles={['events_office']}><EventOfficeDashboard /></ProtectedRoute>}>
         <Route index element={<MyConferences />} />
       </Route>
-      
+
       <Route
         path="/events"
         element={
@@ -135,10 +135,11 @@ const AppRoutes: React.FC = () => {
 
       {/* legacy standalone vendor route removed (now nested) */}
       <Route path="/workshops/create" element={<ProtectedRoute allowedRoles={['professor']}><WorkshopCreate /></ProtectedRoute>} />
-      <Route path="/court-schedules" element={<ProtectedRoute allowedRoles={['student','staff','professor','ta']}><CourtSchedule /></ProtectedRoute>} />
-      <Route path="/courts/reserve/:type" element={<ProtectedRoute allowedRoles={['student','staff','professor','ta']}><CourtReserveByType /></ProtectedRoute>} />
-      <Route path="/courts/day/:date" element={<ProtectedRoute allowedRoles={['student','staff','professor','ta']}><CourtDayAvailability /></ProtectedRoute>} />
-      <Route path="/loyalty-partners" element={<ProtectedRoute allowedRoles={['student','staff','ta','professor','events_office','admin']}><LoyaltyPartners /></ProtectedRoute>} />
+      <Route path="/court-schedules" element={<ProtectedRoute allowedRoles={['student', 'staff', 'professor', 'ta']}><CourtSchedule /></ProtectedRoute>} />
+      <Route path="/courts/reserve/:type" element={<ProtectedRoute allowedRoles={['student', 'staff', 'professor', 'ta']}><CourtReserveByType /></ProtectedRoute>} />
+      <Route path="/courts/day/:date" element={<ProtectedRoute allowedRoles={['student', 'staff', 'professor', 'ta']}><CourtDayAvailability /></ProtectedRoute>} />
+      <Route path="/gym-schedule" element={<ProtectedRoute allowedRoles={['student', 'staff', 'professor', 'ta']}><GymSchedule publicView={true} /></ProtectedRoute>} />
+      <Route path="/loyalty-partners" element={<ProtectedRoute allowedRoles={['student', 'staff', 'ta', 'professor', 'events_office', 'admin']}><LoyaltyPartners /></ProtectedRoute>} />
 
       <Route path="*" element={<NotFound />} />
     </Routes>
