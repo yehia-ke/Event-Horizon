@@ -1073,74 +1073,78 @@ export default function Events() {
                         <AccordionDetails sx={{ px: 0, pb: 2 }}>
                           {/* Upcoming Created Workshops */}
                           {upcomingCreatedWorkshops.length > 0 && (
-                            <Accordion defaultExpanded sx={{ bgcolor: 'transparent', boxShadow: 'none', '&:before': { display: 'none' }, pl: 2, mb: 2 }}>
-                              <AccordionSummary expandIcon={<ExpandMoreIcon />} sx={{ px: 2 }}>
-                                <Typography variant="h6" sx={{ fontWeight: 600 }}>
-                                  Upcoming ({upcomingCreatedWorkshops.length})
-                                </Typography>
-                              </AccordionSummary>
-                              <AccordionDetails sx={{ px: 0 }}>
-                                <Box
-                                  sx={{
-                                    display: 'grid',
-                                    gap: 3,
-                                    gridTemplateColumns: {
-                                      xs: 'repeat(auto-fit, minmax(280px, 1fr))',
-                                      lg: `repeat(${Math.min(upcomingCreatedWorkshops.length, 3)}, minmax(0, 1fr))`,
-                                    },
-                                  }}
-                                >
-                                  {upcomingCreatedWorkshops.map(event => {
-                                    const { avgRating, ratingCount } = calculateRating(event)
-                                    return (
-                                      <EventCard
-                                        key={event._id}
-                                        event={event}
-                                        avgRating={avgRating}
-                                        ratingCount={ratingCount}
-                                        onClick={() => setSelectedEvent(event)}
-                                      />
-                                    )
-                                  })}
-                                </Box>
-                              </AccordionDetails>
-                            </Accordion>
+                            <Box sx={{ pl: 2, mb: 2 }}>
+                              <Accordion defaultExpanded sx={{ bgcolor: 'transparent', boxShadow: 'none', '&:before': { display: 'none' } }}>
+                                <AccordionSummary expandIcon={<ExpandMoreIcon />} sx={{ px: 2 }}>
+                                  <Typography variant="h6" sx={{ fontWeight: 600 }}>
+                                    Upcoming ({upcomingCreatedWorkshops.length})
+                                  </Typography>
+                                </AccordionSummary>
+                                <AccordionDetails sx={{ px: 0 }}>
+                                  <Box
+                                    sx={{
+                                      display: 'grid',
+                                      gap: 3,
+                                      gridTemplateColumns: {
+                                        xs: 'repeat(auto-fit, minmax(280px, 1fr))',
+                                        lg: `repeat(${Math.min(upcomingCreatedWorkshops.length, 3)}, minmax(0, 1fr))`,
+                                      },
+                                    }}
+                                  >
+                                    {upcomingCreatedWorkshops.map(event => {
+                                      const { avgRating, ratingCount } = calculateRating(event)
+                                      return (
+                                        <EventCard
+                                          key={event._id}
+                                          event={event}
+                                          avgRating={avgRating}
+                                          ratingCount={ratingCount}
+                                          onClick={() => setSelectedEvent(event)}
+                                        />
+                                      )
+                                    })}
+                                  </Box>
+                                </AccordionDetails>
+                              </Accordion>
+                            </Box>
                           )}
 
                           {/* Past Created Workshops */}
                           {pastCreatedWorkshops.length > 0 && (
-                            <Accordion defaultExpanded sx={{ bgcolor: 'transparent', boxShadow: 'none', '&:before': { display: 'none' }, pl: 2 }}>
-                              <AccordionSummary expandIcon={<ExpandMoreIcon />} sx={{ px: 2 }}>
-                                <Typography variant="h6" sx={{ fontWeight: 600 }}>
-                                  Past ({pastCreatedWorkshops.length})
-                                </Typography>
-                              </AccordionSummary>
-                              <AccordionDetails sx={{ px: 0 }}>
-                                <Box
-                                  sx={{
-                                    display: 'grid',
-                                    gap: 3,
-                                    gridTemplateColumns: {
-                                      xs: 'repeat(auto-fit, minmax(280px, 1fr))',
-                                      lg: `repeat(${Math.min(pastCreatedWorkshops.length, 3)}, minmax(0, 1fr))`,
-                                    },
-                                  }}
-                                >
-                                  {pastCreatedWorkshops.map(event => {
-                                    const { avgRating, ratingCount } = calculateRating(event)
-                                    return (
-                                      <EventCard
-                                        key={event._id}
-                                        event={event}
-                                        avgRating={avgRating}
-                                        ratingCount={ratingCount}
-                                        onClick={() => setSelectedEvent(event)}
-                                      />
-                                    )
-                                  })}
-                                </Box>
-                              </AccordionDetails>
-                            </Accordion>
+                            <Box sx={{ pl: 2 }}>
+                              <Accordion defaultExpanded sx={{ bgcolor: 'transparent', boxShadow: 'none', '&:before': { display: 'none' } }}>
+                                <AccordionSummary expandIcon={<ExpandMoreIcon />} sx={{ px: 2 }}>
+                                  <Typography variant="h6" sx={{ fontWeight: 600 }}>
+                                    Past ({pastCreatedWorkshops.length})
+                                  </Typography>
+                                </AccordionSummary>
+                                <AccordionDetails sx={{ px: 0 }}>
+                                  <Box
+                                    sx={{
+                                      display: 'grid',
+                                      gap: 3,
+                                      gridTemplateColumns: {
+                                        xs: 'repeat(auto-fit, minmax(280px, 1fr))',
+                                        lg: `repeat(${Math.min(pastCreatedWorkshops.length, 3)}, minmax(0, 1fr))`,
+                                      },
+                                    }}
+                                  >
+                                    {pastCreatedWorkshops.map(event => {
+                                      const { avgRating, ratingCount } = calculateRating(event)
+                                      return (
+                                        <EventCard
+                                          key={event._id}
+                                          event={event}
+                                          avgRating={avgRating}
+                                          ratingCount={ratingCount}
+                                          onClick={() => setSelectedEvent(event)}
+                                        />
+                                      )
+                                    })}
+                                  </Box>
+                                </AccordionDetails>
+                              </Accordion>
+                            </Box>
                           )}
                         </AccordionDetails>
                       </Accordion>
