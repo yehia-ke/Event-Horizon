@@ -110,7 +110,7 @@ export default function Events() {
   const [showUpcomingOnly, setShowUpcomingOnly] = useState(false)
   const [showOnlyMine, setShowOnlyMine] = useState(false)
   const [showArchived, setShowArchived] = useState(false)
-  const [view, setView] = useState<'grid'|'list'>('grid')
+  const [view, setView] = useState<'grid' | 'list'>('grid')
   const [refreshTrigger, setRefreshTrigger] = useState(0)
   const useServerFilters = search.trim().length > 0 || professorFilter.trim().length > 0 || filterEventType !== '' || locationFilter.trim().length > 0 || startDateFilter !== '' || endDateFilter !== '' || sortBy !== ''
 
@@ -304,7 +304,7 @@ export default function Events() {
       if (response) {
         setRegistrationSuccess(true)
         setRegisteredEvents(prev => new Set([...prev, selectedEvent.eventName.toLowerCase().trim()]))
-        
+
         // Refresh events list
         refreshEvents()
       }
@@ -327,15 +327,15 @@ export default function Events() {
         rating: reviewRating,
         text: reviewText.trim() || undefined
       })
-      
+
       setReviewSuccess(true)
       setShowReviewForm(false)
       setReviewRating(null)
       setReviewText('')
-      
+
       // Refresh events to show new comment
       refreshEvents()
-      
+
       // Reset success message after 3 seconds
       setTimeout(() => setReviewSuccess(false), 3000)
     } catch (error) {
@@ -413,10 +413,10 @@ export default function Events() {
     try {
       setExportingEventId(eventId)
       const response = await getRegisteredUsersForExport(eventId)
-      
+
       // Handle response that might be wrapped in an object
       const users = Array.isArray(response) ? response : response?.users || []
-      
+
       if (!users || users.length === 0) {
         alert('No attendees found for this event')
         return
@@ -580,26 +580,26 @@ export default function Events() {
     // Respect per-event exclusion lists so certain user roles don't see the event
     const excludedList = 'excludedUserTypes' in event && Array.isArray((event as any).excludedUserTypes) ? (event as any).excludedUserTypes as string[] : []
     if (currentUserType && excludedList.length > 0 && excludedList.includes(currentUserType)) return false
-    
+
     // Check if user is owner or participant of this workshop (for professors)
-    const ownerIdString = typeof event.ownerId === 'string' 
-      ? event.ownerId 
+    const ownerIdString = typeof event.ownerId === 'string'
+      ? event.ownerId
       : (event.ownerId as { _id?: string })?._id
     const isOwner = currentUserId && ownerIdString === currentUserId
-    
+
     // Check if professor is participating in this workshop
-    const professorParticipants = 'professorParticipants' in event && Array.isArray(event.professorParticipants) 
-      ? event.professorParticipants 
+    const professorParticipants = 'professorParticipants' in event && Array.isArray(event.professorParticipants)
+      ? event.professorParticipants
       : []
     const isProfessorParticipant = currentUserType === 'professor' && currentUserId && professorParticipants.some(
       (id) => typeof id === 'string' ? id === currentUserId : (id as { _id?: string })?._id === currentUserId
     )
-    
+
     // STATUS FILTER: Only show published/approved events to regular users
     // Exceptions: Events Office, Admin, and Professors (for their own/participating workshops)
     const isAdminOrEventsOffice = currentUserType === 'admin' || currentUserType === 'events_office' || currentUserType === 'eventsoffice'
     const isProfessorOwnerOrParticipant = currentUserType === 'professor' && (isOwner || isProfessorParticipant)
-    
+
     if (!isAdminOrEventsOffice && !isProfessorOwnerOrParticipant) {
       // Regular users (students, staff, TAs, vendors) can only see published events
       // For workshops, also allow 'approved' status (but typically should be published)
@@ -616,41 +616,49 @@ export default function Events() {
         return false
       }
     }
-    
+
     if (!showOnlyMine) return true
-    
+
     // Use CURRENT participants data (local state)
-    const participants = 'participants' in event && Array.isArray(event.participants) 
-      ? event.participants 
+    const participants = 'participants' in event && Array.isArray(event.participants)
+      ? event.participants
       : []
     const isRegisteredParticipant = currentUserId && participants.some(
       (id) => typeof id === 'string' ? id === currentUserId : (id as { _id?: string })?._id === currentUserId
     )
-    
+
     // For professors, also check if they're in professorParticipants (workshops they're teaching/participating in)
     if (currentUserType === 'professor' && event.eventType === 'workshop') {
       return isRegisteredParticipant || isProfessorParticipant
     }
-    
+
     return isRegisteredParticipant
   })
 
-  const upcomingEvents = filteredEvents.filter(event => new Date(event.startTime) > new Date())
-  const pastEvents = filteredEvents.filter(event => new Date(event.startTime) <= new Date())
+  const upcomingEvents = filteredEvents.filter(event => {
+    const now = new Date()
+    const isRegistrationOpen = !event.registrationDeadline || new Date(event.registrationDeadline) > now
+    return new Date(event.startTime) > now && isRegistrationOpen
+  })
+
+  const pastEvents = filteredEvents.filter(event => {
+    const now = new Date()
+    const isRegistrationClosed = event.registrationDeadline && new Date(event.registrationDeadline) <= now
+    return new Date(event.startTime) <= now || isRegistrationClosed
+  })
 
   // For professors: separate out workshops they created
-  const myCreatedWorkshops = currentUserType === 'professor' 
+  const myCreatedWorkshops = currentUserType === 'professor'
     ? events.filter(event => {
-        const ownerIdString = typeof event.ownerId === 'string' 
-          ? event.ownerId 
-          : (event.ownerId as { _id?: string })?._id
-        return event.eventType === 'workshop' && ownerIdString === currentUserId
-      })
+      const ownerIdString = typeof event.ownerId === 'string'
+        ? event.ownerId
+        : (event.ownerId as { _id?: string })?._id
+      return event.eventType === 'workshop' && ownerIdString === currentUserId
+    })
     : []
 
   const upcomingCreatedWorkshops = myCreatedWorkshops.filter(event => new Date(event.startTime) > new Date())
   const pastCreatedWorkshops = myCreatedWorkshops.filter(event => new Date(event.startTime) <= new Date())
-
   return (
     <DashboardLayout>
       <Container maxWidth="xl" sx={{ py: { xs: 2, sm: 3 }, px: { xs: 2, sm: 3, md: 4 } }}>
@@ -665,13 +673,6 @@ export default function Events() {
                 Discover and join upcoming events at your university
               </Typography>
             </Box>
-            <Button
-              onClick={() => navigate(dashboardPath)}
-              variant="contained"
-              size="large"
-            >
-              Back to Dashboard
-            </Button>
           </Stack>
 
           {/* Admin & Events Office Reports Toggle */}
@@ -687,14 +688,14 @@ export default function Events() {
                     Events List
                   </Button>
                   <Button
-                    onClick={() => {setShowReports(true); setReportView('sales')}}
+                    onClick={() => { setShowReports(true); setReportView('sales') }}
                     variant={showReports && reportView === 'sales' ? 'contained' : 'outlined'}
                     startIcon={<span>💰</span>}
                   >
                     Sales Report
                   </Button>
                   <Button
-                    onClick={() => {setShowReports(true); setReportView('attendees')}}
+                    onClick={() => { setShowReports(true); setReportView('attendees') }}
                     variant={showReports && reportView === 'attendees' ? 'contained' : 'outlined'}
                     startIcon={<span>👥</span>}
                   >
@@ -740,7 +741,7 @@ export default function Events() {
               </Grid>
             </Grid>
           )}
-          
+
           {/* Search and Filters */}
           <Card sx={{ bgcolor: (theme) => alpha(theme.palette.background.paper, 0.6) }}>
             <CardContent>
@@ -824,22 +825,7 @@ export default function Events() {
                     <MenuItem value="booth">Booth</MenuItem>
                     <MenuItem value="conference">Conference</MenuItem>
                   </TextField>
-                  
-                  {/* View toggle */}
-                  <ToggleButtonGroup
-                    value={view}
-                    exclusive
-                    onChange={(_e, v) => { if (v) setView(v) }}
-                    size="small"
-                    sx={{ ml: 'auto' }}
-                  >
-                    <ToggleButton value="grid" aria-label="grid view">
-                      <GridViewIcon fontSize="small" />
-                    </ToggleButton>
-                    <ToggleButton value="list" aria-label="list view">
-                      <ViewListIcon fontSize="small" />
-                    </ToggleButton>
-                  </ToggleButtonGroup>
+
                 </Stack>
 
                 {/* Date Error */}
@@ -886,17 +872,17 @@ export default function Events() {
 
                   {(search.trim() || professorFilter.trim() || filterEventType || locationFilter.trim() || startDateFilter || endDateFilter || sortBy) && (
                     <Button
-                      onClick={() => { 
-                        setSearch(''); 
-                        setProfessorFilter(''); 
-                        setFilterEventType(''); 
-                        setLocationFilter(''); 
-                        setStartDateFilter(''); 
-                        setEndDateFilter(''); 
-                        setSortBy(''); 
-                        setDateError(null); 
-                        setShowUpcomingOnly(false); 
-                        setRefreshTrigger(prev => prev + 1) 
+                      onClick={() => {
+                        setSearch('');
+                        setProfessorFilter('');
+                        setFilterEventType('');
+                        setLocationFilter('');
+                        setStartDateFilter('');
+                        setEndDateFilter('');
+                        setSortBy('');
+                        setDateError(null);
+                        setShowUpcomingOnly(false);
+                        setRefreshTrigger(prev => prev + 1)
                       }}
                       variant="outlined"
                       size="small"
@@ -905,7 +891,7 @@ export default function Events() {
                       Clear Filters
                     </Button>
                   )}
-                  
+
                   <Button
                     onClick={refreshEvents}
                     variant="outlined"
@@ -939,140 +925,140 @@ export default function Events() {
               </CardContent>
             </Card>
           ) : showReports && (currentUserType === 'events_office' || currentUserType === 'admin') ? (
-          // Reports View for Events Office and Admin
-          <div className="bg-[#1a1629] rounded-xl border border-[#271E37] overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full">
-                <thead className="bg-[#271E37]">
-                  <tr>
-                    <th className="px-6 py-4 text-left text-sm font-semibold text-[#a78bfa]">Event Name</th>
-                    <th className="px-6 py-4 text-left text-sm font-semibold text-[#a78bfa]">Type</th>
-                    <th className="px-6 py-4 text-left text-sm font-semibold text-[#a78bfa]">Date</th>
+            // Reports View for Events Office and Admin
+            <div className="bg-[#1a1629] rounded-xl border border-[#271E37] overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full">
+                  <thead className="bg-[#271E37]">
+                    <tr>
+                      <th className="px-6 py-4 text-left text-sm font-semibold text-[#a78bfa]">Event Name</th>
+                      <th className="px-6 py-4 text-left text-sm font-semibold text-[#a78bfa]">Type</th>
+                      <th className="px-6 py-4 text-left text-sm font-semibold text-[#a78bfa]">Date</th>
+                      {reportView === 'sales' ? (
+                        <>
+                          <th className="px-6 py-4 text-right text-sm font-semibold text-[#a78bfa]">Price</th>
+                          <th className="px-6 py-4 text-right text-sm font-semibold text-[#a78bfa]">Paid</th>
+                          <th className="px-6 py-4 text-right text-sm font-semibold text-[#a78bfa]">Revenue</th>
+                        </>
+                      ) : (
+                        <>
+                          <th className="px-6 py-4 text-right text-sm font-semibold text-[#a78bfa]">Registered</th>
+                          <th className="px-6 py-4 text-center text-sm font-semibold text-[#a78bfa]">Actions</th>
+                        </>
+                      )}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#271E37]">
                     {reportView === 'sales' ? (
-                      <>
-                        <th className="px-6 py-4 text-right text-sm font-semibold text-[#a78bfa]">Price</th>
-                        <th className="px-6 py-4 text-right text-sm font-semibold text-[#a78bfa]">Paid</th>
-                        <th className="px-6 py-4 text-right text-sm font-semibold text-[#a78bfa]">Revenue</th>
-                      </>
+                      salesData.map((sale) => (
+                        <tr key={sale.eventId} className="hover:bg-[#271E37] transition-colors">
+                          <td className="px-6 py-4">
+                            <div>
+                              <p className="text-white font-medium">{sale.eventName}</p>
+                              <p className="text-sm text-gray-400">{sale.location || 'N/A'}</p>
+                            </div>
+                          </td>
+                          <td className="px-6 py-4">
+                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-[#7c3aed] bg-opacity-20 text-[#a78bfa] capitalize">
+                              {sale.eventType}
+                            </span>
+                          </td>
+                          <td className="px-6 py-4 text-gray-300">
+                            {new Date(sale.startTime).toLocaleDateString()}
+                          </td>
+                          <td className="px-6 py-4 text-right text-gray-300">
+                            ${sale.price.toFixed(2)}
+                          </td>
+                          <td className="px-6 py-4 text-right text-gray-300">
+                            {sale.paidCount}
+                          </td>
+                          <td className="px-6 py-4 text-right font-semibold text-green-400">
+                            ${sale.revenue.toFixed(2)}
+                          </td>
+                        </tr>
+                      ))
                     ) : (
-                      <>
-                        <th className="px-6 py-4 text-right text-sm font-semibold text-[#a78bfa]">Registered</th>
-                        <th className="px-6 py-4 text-center text-sm font-semibold text-[#a78bfa]">Actions</th>
-                      </>
+                      events.map((event) => (
+                        <tr key={event._id} className="hover:bg-[#271E37] transition-colors">
+                          <td className="px-6 py-4">
+                            <div>
+                              <p className="text-white font-medium">{event.eventName}</p>
+                              <p className="text-sm text-gray-400">{event.location || 'N/A'}</p>
+                            </div>
+                          </td>
+                          <td className="px-6 py-4">
+                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-[#7c3aed] bg-opacity-20 text-[#a78bfa] capitalize">
+                              {event.eventType}
+                            </span>
+                          </td>
+                          <td className="px-6 py-4 text-gray-300">
+                            {new Date(event.startTime).toLocaleDateString()}
+                          </td>
+                          <td className="px-6 py-4 text-right text-gray-300">
+                            {('participants' in event ? (event.participants as any[])?.length : 0) || 0}
+                          </td>
+                          <td className="px-6 py-4 text-center">
+                            <button
+                              onClick={() => exportAttendees(event._id, event.eventName)}
+                              disabled={exportingEventId === event._id}
+                              className="bg-[#7c3aed] hover:bg-[#6d28d9] text-white px-4 py-1 rounded text-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                            >
+                              {exportingEventId === event._id ? 'Exporting...' : '📥 Export'}
+                            </button>
+                          </td>
+                        </tr>
+                      ))
                     )}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#271E37]">
-                  {reportView === 'sales' ? (
-                    salesData.map((sale) => (
-                      <tr key={sale.eventId} className="hover:bg-[#271E37] transition-colors">
-                        <td className="px-6 py-4">
-                          <div>
-                            <p className="text-white font-medium">{sale.eventName}</p>
-                            <p className="text-sm text-gray-400">{sale.location || 'N/A'}</p>
-                          </div>
-                        </td>
-                        <td className="px-6 py-4">
-                          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-[#7c3aed] bg-opacity-20 text-[#a78bfa] capitalize">
-                            {sale.eventType}
-                          </span>
-                        </td>
-                        <td className="px-6 py-4 text-gray-300">
-                          {new Date(sale.startTime).toLocaleDateString()}
-                        </td>
-                        <td className="px-6 py-4 text-right text-gray-300">
-                          ${sale.price.toFixed(2)}
-                        </td>
-                        <td className="px-6 py-4 text-right text-gray-300">
-                          {sale.paidCount}
-                        </td>
-                        <td className="px-6 py-4 text-right font-semibold text-green-400">
-                          ${sale.revenue.toFixed(2)}
-                        </td>
-                      </tr>
-                    ))
-                  ) : (
-                    events.map((event) => (
-                      <tr key={event._id} className="hover:bg-[#271E37] transition-colors">
-                        <td className="px-6 py-4">
-                          <div>
-                            <p className="text-white font-medium">{event.eventName}</p>
-                            <p className="text-sm text-gray-400">{event.location || 'N/A'}</p>
-                          </div>
-                        </td>
-                        <td className="px-6 py-4">
-                          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-[#7c3aed] bg-opacity-20 text-[#a78bfa] capitalize">
-                            {event.eventType}
-                          </span>
-                        </td>
-                        <td className="px-6 py-4 text-gray-300">
-                          {new Date(event.startTime).toLocaleDateString()}
-                        </td>
-                        <td className="px-6 py-4 text-right text-gray-300">
-                          {('participants' in event ? (event.participants as any[])?.length : 0) || 0}
-                        </td>
-                        <td className="px-6 py-4 text-center">
-                          <button
-                            onClick={() => exportAttendees(event._id, event.eventName)}
-                            disabled={exportingEventId === event._id}
-                            className="bg-[#7c3aed] hover:bg-[#6d28d9] text-white px-4 py-1 rounded text-sm disabled:opacity-50 disabled:cursor-not-allowed"
-                          >
-                            {exportingEventId === event._id ? 'Exporting...' : '📥 Export'}
-                          </button>
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
+                  </tbody>
+                </table>
+              </div>
+
+              {((reportView === 'sales' && salesData.length === 0) || (reportView === 'attendees' && events.length === 0)) && (
+                <Card>
+                  <CardContent sx={{ textAlign: 'center', py: 6 }}>
+                    <Typography variant="body1" color="text.secondary">
+                      No data available
+                    </Typography>
+                  </CardContent>
+                </Card>
+              )}
             </div>
-            
-            {((reportView === 'sales' && salesData.length === 0) || (reportView === 'attendees' && events.length === 0)) && (
-              <Card>
-                <CardContent sx={{ textAlign: 'center', py: 6 }}>
-                  <Typography variant="body1" color="text.secondary">
-                    No data available
-                  </Typography>
-                </CardContent>
-              </Card>
-            )}
-          </div>
-        ) : (
-          <>
-            {useServerFilters ? (
-              <section className="mb-12">
-                <div className="flex items-center gap-3 mb-6">
-                  <div className="h-8 w-1 bg-blue-500 rounded-full"></div>
-                  <h2 className="text-2xl font-semibold text-[#a78bfa]">
-                    Search Results
-                  </h2>
-                  {(startDateFilter || endDateFilter) && (
-                    <span className="ml-3 text-sm text-gray-300">
-                      Date: {startDateFilter || 'any'} 17 {endDateFilter || 'any'}
+          ) : (
+            <>
+              {useServerFilters ? (
+                <section className="mb-12">
+                  <div className="flex items-center gap-3 mb-6">
+                    <div className="h-8 w-1 bg-blue-500 rounded-full"></div>
+                    <h2 className="text-2xl font-semibold text-[#a78bfa]">
+                      Search Results
+                    </h2>
+                    {(startDateFilter || endDateFilter) && (
+                      <span className="ml-3 text-sm text-gray-300">
+                        Date: {startDateFilter || 'any'} 17 {endDateFilter || 'any'}
+                      </span>
+                    )}
+                    <span className="px-2.5 py-1 bg-blue-500/20 text-blue-300 rounded-full text-sm">
+                      {filteredEvents.length}
                     </span>
-                  )}
-                  <span className="px-2.5 py-1 bg-blue-500/20 text-blue-300 rounded-full text-sm">
-                    {filteredEvents.length}
-                  </span>
-                </div>
-                {filteredEvents.length === 0 ? (
-                  <Card>
-                    <CardContent sx={{ textAlign: 'center', py: 6 }}>
-                      <Typography variant="h6" sx={{ fontWeight: 600, mb: 1 }}>
-                        No events match your search
-                      </Typography>
-                      <Typography variant="body2" color="text.secondary">
-                        Try a different keyword or clear filters.
-                      </Typography>
-                    </CardContent>
-                  </Card>
-                ) : (
-                  <div className={view === 'grid' ? 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6' : 'space-y-6'}>
+                  </div>
+                  {filteredEvents.length === 0 ? (
+                    <Card>
+                      <CardContent sx={{ textAlign: 'center', py: 6 }}>
+                        <Typography variant="h6" sx={{ fontWeight: 600, mb: 1 }}>
+                          No events match your search
+                        </Typography>
+                        <Typography variant="body2" color="text.secondary">
+                          Try a different keyword or clear filters.
+                        </Typography>
+                      </CardContent>
+                    </Card>
+                  ) : (
+                    <div className={view === 'grid' ? 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6' : 'space-y-6'}>
                       {filteredEvents.map(event => {
                         const { avgRating, ratingCount } = calculateRating(event)
                         return (
-                          <EventCard 
-                            key={event._id} 
+                          <EventCard
+                            key={event._id}
                             event={event}
                             avgRating={avgRating}
                             ratingCount={ratingCount}
@@ -1080,9 +1066,9 @@ export default function Events() {
                           />
                         )
                       })}
-                  </div>
-                )}
-              </section>
+                    </div>
+                  )}
+                </section>
               ) : (
                 <>
                   {/* My Created Workshops Section - Only for professors */}
@@ -1094,7 +1080,7 @@ export default function Events() {
                         </Typography>
                         <Chip label={myCreatedWorkshops.length} size="small" color="secondary" />
                       </Stack>
-                      
+
                       {/* Upcoming Created Workshops */}
                       {upcomingCreatedWorkshops.length > 0 && (
                         <Box sx={{ mb: 4 }}>
@@ -1114,7 +1100,7 @@ export default function Events() {
                             {upcomingCreatedWorkshops.map(event => {
                               const { avgRating, ratingCount } = calculateRating(event)
                               return (
-                                <EventCard 
+                                <EventCard
                                   key={event._id}
                                   event={event}
                                   avgRating={avgRating}
@@ -1126,7 +1112,7 @@ export default function Events() {
                           </Box>
                         </Box>
                       )}
-                      
+
                       {/* Past Created Workshops */}
                       {pastCreatedWorkshops.length > 0 && (
                         <Box>
@@ -1146,7 +1132,7 @@ export default function Events() {
                             {pastCreatedWorkshops.map(event => {
                               const { avgRating, ratingCount } = calculateRating(event)
                               return (
-                                <EventCard 
+                                <EventCard
                                   key={event._id}
                                   event={event}
                                   avgRating={avgRating}
@@ -1161,96 +1147,96 @@ export default function Events() {
                     </Box>
                   )}
 
-              <Box sx={{ mb: 4 }}>
-                <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 3 }}>
-                  <Typography variant="h5" sx={{ fontWeight: 600 }}>
-                    Upcoming Events
-                  </Typography>
-                  <Chip label={upcomingEvents.length} size="small" color="success" />
-                </Stack>
-                {upcomingEvents.length === 0 ? (
-                  <Card>
-                    <CardContent sx={{ textAlign: 'center', py: 6 }}>
-                      <Typography variant="body1" color="text.secondary" gutterBottom>
-                        No upcoming events scheduled.
+                  <Box sx={{ mb: 4 }}>
+                    <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 3 }}>
+                      <Typography variant="h5" sx={{ fontWeight: 600 }}>
+                        Upcoming Events
                       </Typography>
-                      <Typography variant="body2" color="text.secondary">
-                        Check back later for new events!
-                      </Typography>
-                    </CardContent>
-                  </Card>
-                ) : (
-                  <Box
-                    sx={{
-                      display: 'grid',
-                      gap: 3,
-                      gridTemplateColumns: {
-                        xs: 'repeat(auto-fit, minmax(280px, 1fr))',
-                        lg: `repeat(${Math.min(upcomingEvents.length, 3)}, minmax(0, 1fr))`,
-                      },
-                    }}
-                  >
-                    {upcomingEvents.map(event => {
-                      const { avgRating, ratingCount } = calculateRating(event)
-                      return (
-                        <EventCard 
-                          key={event._id}
-                          event={event}
-                          avgRating={avgRating}
-                          ratingCount={ratingCount}
-                          onClick={() => setSelectedEvent(event)}
-                        />
-                      )
-                    })}
+                      <Chip label={upcomingEvents.length} size="small" color="success" />
+                    </Stack>
+                    {upcomingEvents.length === 0 ? (
+                      <Card>
+                        <CardContent sx={{ textAlign: 'center', py: 6 }}>
+                          <Typography variant="body1" color="text.secondary" gutterBottom>
+                            No upcoming events scheduled.
+                          </Typography>
+                          <Typography variant="body2" color="text.secondary">
+                            Check back later for new events!
+                          </Typography>
+                        </CardContent>
+                      </Card>
+                    ) : (
+                      <Box
+                        sx={{
+                          display: 'grid',
+                          gap: 3,
+                          gridTemplateColumns: {
+                            xs: 'repeat(auto-fit, minmax(280px, 1fr))',
+                            lg: `repeat(${Math.min(upcomingEvents.length, 3)}, minmax(0, 1fr))`,
+                          },
+                        }}
+                      >
+                        {upcomingEvents.map(event => {
+                          const { avgRating, ratingCount } = calculateRating(event)
+                          return (
+                            <EventCard
+                              key={event._id}
+                              event={event}
+                              avgRating={avgRating}
+                              ratingCount={ratingCount}
+                              onClick={() => setSelectedEvent(event)}
+                            />
+                          )
+                        })}
+                      </Box>
+                    )}
                   </Box>
-                )}
-              </Box>
 
-              <Box>
-                <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 3 }}>
-                  <Typography variant="h5" sx={{ fontWeight: 600 }}>
-                    Past Events
-                  </Typography>
-                  <Chip label={pastEvents.length} size="small" />
-                </Stack>
-                {pastEvents.length === 0 ? (
-                  <Card>
-                    <CardContent sx={{ textAlign: 'center', py: 6 }}>
-                      <Typography variant="body1" color="text.secondary" gutterBottom>
-                        No past events to show.
+                  <Box>
+                    <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 3 }}>
+                      <Typography variant="h5" sx={{ fontWeight: 600 }}>
+                        Past Events
                       </Typography>
-                      <Typography variant="body2" color="text.secondary">
-                        Events will appear here after they end.
-                      </Typography>
-                    </CardContent>
-                  </Card>
-                ) : (
-                  <Box
-                    sx={{
-                      display: 'grid',
-                      gap: 3,
-                      gridTemplateColumns: {
-                        xs: 'repeat(auto-fit, minmax(280px, 1fr))',
-                        lg: `repeat(${Math.min(pastEvents.length, 3)}, minmax(0, 1fr))`,
-                      },
-                    }}
-                  >
-                    {pastEvents.map(event => {
-                      const { avgRating, ratingCount } = calculateRating(event)
-                      return (
-                        <EventCard 
-                          key={event._id}
-                          event={event}
-                          avgRating={avgRating}
-                          ratingCount={ratingCount}
-                          onClick={() => setSelectedEvent(event)}
-                        />
-                      )
-                    })}
+                      <Chip label={pastEvents.length} size="small" />
+                    </Stack>
+                    {pastEvents.length === 0 ? (
+                      <Card>
+                        <CardContent sx={{ textAlign: 'center', py: 6 }}>
+                          <Typography variant="body1" color="text.secondary" gutterBottom>
+                            No past events to show.
+                          </Typography>
+                          <Typography variant="body2" color="text.secondary">
+                            Events will appear here after they end.
+                          </Typography>
+                        </CardContent>
+                      </Card>
+                    ) : (
+                      <Box
+                        sx={{
+                          display: 'grid',
+                          gap: 3,
+                          gridTemplateColumns: {
+                            xs: 'repeat(auto-fit, minmax(280px, 1fr))',
+                            lg: `repeat(${Math.min(pastEvents.length, 3)}, minmax(0, 1fr))`,
+                          },
+                        }}
+                      >
+                        {pastEvents.map(event => {
+                          const { avgRating, ratingCount } = calculateRating(event)
+                          return (
+                            <EventCard
+                              key={event._id}
+                              event={event}
+                              avgRating={avgRating}
+                              ratingCount={ratingCount}
+                              onClick={() => setSelectedEvent(event)}
+                            />
+                          )
+                        })}
+                      </Box>
+                    )}
                   </Box>
-                )}
-              </Box>
-              </>
+                </>
               )}
             </>
           )}
@@ -1269,8 +1255,8 @@ export default function Events() {
             <Typography variant="h5" sx={{ fontWeight: 600, mb: 1 }}>
               {selectedEvent.eventName}
             </Typography>
-            <Chip 
-              label={selectedEvent.eventType.toUpperCase()} 
+            <Chip
+              label={selectedEvent.eventType.toUpperCase()}
               size="small"
             />
           </DialogTitle>
@@ -1422,9 +1408,9 @@ export default function Events() {
                       Website
                     </Typography>
                     <Typography variant="body2" sx={{ fontSize: '0.875rem' }}>
-                      <a 
-                        href={selectedEvent.websiteLink} 
-                        target="_blank" 
+                      <a
+                        href={selectedEvent.websiteLink}
+                        target="_blank"
                         rel="noopener noreferrer"
                         style={{ color: 'inherit', textDecoration: 'underline' }}
                       >
@@ -1551,7 +1537,7 @@ export default function Events() {
                   <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 1 }}>
                     Rate & Review This Event
                   </Typography>
-                  
+
                   {!showReviewForm ? (
                     <Button
                       variant="outlined"
@@ -1646,7 +1632,7 @@ export default function Events() {
               <Box sx={{ flex: 1 }} />
             )}
             <Box sx={{ display: 'flex', gap: 1 }}>
-              <Button 
+              <Button
                 onClick={() => {
                   setSelectedEvent(null)
                   setRegistrationSuccess(false)
@@ -1660,19 +1646,19 @@ export default function Events() {
               >
                 Close
               </Button>
-              {requiresRegistration(selectedEvent.eventType) && 
-               !isAlreadyRegistered(selectedEvent.eventName) && 
-               !isRegistrationDeadlinePassed(selectedEvent.registrationDeadline) &&
-               !registrationSuccess && (
-                <Button
-                  variant="contained"
-                  onClick={handleRegister}
-                  disabled={isRegistering}
-                  startIcon={isRegistering ? <CircularProgress size={16} /> : null}
-                >
-                  {isRegistering ? 'Registering...' : 'Register Now'}
-                </Button>
-              )}
+              {requiresRegistration(selectedEvent.eventType) &&
+                !isAlreadyRegistered(selectedEvent.eventName) &&
+                !isRegistrationDeadlinePassed(selectedEvent.registrationDeadline) &&
+                !registrationSuccess && (
+                  <Button
+                    variant="contained"
+                    onClick={handleRegister}
+                    disabled={isRegistering}
+                    startIcon={isRegistering ? <CircularProgress size={16} /> : null}
+                  >
+                    {isRegistering ? 'Registering...' : 'Register Now'}
+                  </Button>
+                )}
             </Box>
           </DialogActions>
         </Dialog>
