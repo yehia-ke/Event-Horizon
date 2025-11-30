@@ -1,16 +1,43 @@
 import { useNavigate } from 'react-router-dom'
+import Container from '@mui/material/Container'
+import Stack from '@mui/material/Stack'
+import Typography from '@mui/material/Typography'
 import Button from '@mui/material/Button'
-import ToggleButton from '@mui/material/ToggleButton'
-import ToggleButtonGroup from '@mui/material/ToggleButtonGroup'
-import GridViewIcon from '@mui/icons-material/GridView'
-import ViewListIcon from '@mui/icons-material/ViewList'
-import { useTheme } from '@mui/material/styles'
+import TextField from '@mui/material/TextField'
+import MenuItem from '@mui/material/MenuItem'
+import Grid from '@mui/material/Grid2'
+import Card from '@mui/material/Card'
+import CardContent from '@mui/material/CardContent'
+import Chip from '@mui/material/Chip'
+import Box from '@mui/material/Box'
+import Dialog from '@mui/material/Dialog'
+import DialogTitle from '@mui/material/DialogTitle'
+import DialogContent from '@mui/material/DialogContent'
+import DialogActions from '@mui/material/DialogActions'
+import Divider from '@mui/material/Divider'
+import Rating from '@mui/material/Rating'
+import Alert from '@mui/material/Alert'
+import CircularProgress from '@mui/material/CircularProgress'
+import CalendarMonthRoundedIcon from '@mui/icons-material/CalendarMonthRounded'
+import PlaceRoundedIcon from '@mui/icons-material/PlaceRounded'
+import PeopleIcon from '@mui/icons-material/People'
+import AttachMoneyIcon from '@mui/icons-material/AttachMoney'
+import SchoolIcon from '@mui/icons-material/School'
+import BusinessIcon from '@mui/icons-material/Business'
+import LinkIcon from '@mui/icons-material/Link'
+import ExpandMoreIcon from '@mui/icons-material/ExpandMore'
+import Accordion from '@mui/material/Accordion'
+import AccordionSummary from '@mui/material/AccordionSummary'
+import AccordionDetails from '@mui/material/AccordionDetails'
+import { alpha } from '@mui/material/styles'
 import { useEffect, useState } from 'react'
 import type { Event } from '../../api/events'
-import { getAllEvents, archiveEvent, getEventAttendeesCount, getRegisteredUsersForExport } from '../../api/events'
-import EventCard from '../../components/EventCard/EventCard'
+import { getAllEvents, getRegisteredUsersForExport, registerForEvent, getUserRegistrations, postEventComment } from '../../api/events'
+import { getCurrentUser } from '../../api/user'
+import { getUserById } from '../../api/users'
+import EventCard from './EventCard'
 import DashboardLayout from '../Student/components/DashboardLayout'
-import PageContainer from '../EventsOffice/components/PageContainer'
+import PaymentModal from '../../components/PaymentModal/PaymentModal'
 import { getSalesReport, type SalesReportEvent } from '../../api/sales'
 import ExcelJS from 'exceljs'
 
@@ -27,13 +54,53 @@ interface UserReference {
 }
 
 export default function Events() {
-  const theme = useTheme()
   const navigate = useNavigate()
   const [events, setEvents] = useState<Event[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [dateError, setDateError] = useState<string | null>(null)
   const [search, setSearch] = useState('')
+
+  // Helper function to calculate average rating
+  const calculateRating = (event: Event): { avgRating: number | null; ratingCount: number } => {
+    if (!event.comments || event.comments.length === 0) {
+      return { avgRating: null, ratingCount: 0 }
+    }
+    const ratingsWithValues = event.comments.filter(c => typeof c.rating === 'number')
+    if (ratingsWithValues.length === 0) {
+      return { avgRating: null, ratingCount: 0 }
+    }
+    const sum = ratingsWithValues.reduce((acc, c) => acc + (c.rating || 0), 0)
+    return {
+      avgRating: sum / ratingsWithValues.length,
+      ratingCount: ratingsWithValues.length
+    }
+  }
+
+  // Helper function to format date range
+  const formatDateRange = (startTime?: string | Date, endTime?: string | Date): string => {
+    if (!startTime) return 'Date TBA'
+    const start = new Date(startTime)
+    if (!endTime) {
+      return start.toLocaleDateString('en-US', {
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
+      })
+    }
+    const end = new Date(endTime)
+    const startMonth = start.toLocaleDateString('en-US', { month: 'short' })
+    const endMonth = end.toLocaleDateString('en-US', { month: 'short' })
+    const startDay = start.getDate()
+    const endDay = end.getDate()
+    if (start.toDateString() === end.toDateString()) {
+      return `${startMonth} ${startDay}`
+    }
+    if (startMonth === endMonth) {
+      return `${startMonth} ${startDay}-${endDay}`
+    }
+    return `${startMonth} ${startDay} - ${endMonth} ${endDay}`
+  }
   const [professorFilter, setProfessorFilter] = useState('')
   const [filterEventType, setFilterEventType] = useState<'' | 'workshop' | 'trip' | 'bazaar' | 'booth' | 'conference'>('')
   const [locationFilter, setLocationFilter] = useState('')
@@ -43,7 +110,7 @@ export default function Events() {
   const [showUpcomingOnly, setShowUpcomingOnly] = useState(false)
   const [showOnlyMine, setShowOnlyMine] = useState(false)
   const [showArchived, setShowArchived] = useState(false)
-  const [view, setView] = useState<'grid'|'list'>('grid')
+  const [view] = useState<'grid' | 'list'>('grid')
   const [refreshTrigger, setRefreshTrigger] = useState(0)
   const useServerFilters = search.trim().length > 0 || professorFilter.trim().length > 0 || filterEventType !== '' || locationFilter.trim().length > 0 || startDateFilter !== '' || endDateFilter !== '' || sortBy !== ''
 
@@ -53,6 +120,28 @@ export default function Events() {
   const [salesData, setSalesData] = useState<SalesReportEvent[]>([])
   const [salesSummary, setSalesSummary] = useState({ totalRevenue: 0, totalPaidAttendees: 0, totalRegisteredAttendees: 0 })
   const [exportingEventId, setExportingEventId] = useState<string | null>(null)
+
+  // Modal state
+  const [selectedEvent, setSelectedEvent] = useState<Event | null>(null)
+  const [isRegistering, setIsRegistering] = useState(false)
+  const [registrationError, setRegistrationError] = useState<string | null>(null)
+  const [registrationSuccess, setRegistrationSuccess] = useState(false)
+  const [registeredEvents, setRegisteredEvents] = useState<Set<string>>(new Set())
+  const [showPaymentModal, setShowPaymentModal] = useState(false)
+  const [paymentData, setPaymentData] = useState<{
+    eventId: string
+    eventName: string
+    amount: number
+    registrationData: { name: string; email: string; studentOrStaffId: string }
+  } | null>(null)
+  const [showReviewForm, setShowReviewForm] = useState(false)
+  const [reviewRating, setReviewRating] = useState<number | null>(null)
+  const [reviewText, setReviewText] = useState('')
+  const [submittingReview, setSubmittingReview] = useState(false)
+  const [reviewError, setReviewError] = useState<string | null>(null)
+  const [reviewSuccess, setReviewSuccess] = useState(false)
+  const [professorNames, setProfessorNames] = useState<string[]>([])
+  const [loadingProfessors, setLoadingProfessors] = useState(false)
 
   // Get current user info from JWT
   function getCurrentUserInfo() {
@@ -71,22 +160,210 @@ export default function Events() {
 
   const currentUserInfo = getCurrentUserInfo()
   const currentUserType = currentUserInfo?.userType
+  const currentUserId = currentUserInfo?.id || null
 
-  // Get dashboard path based on user type
-  function getDashboardPath(userType: string | null): string {
-    switch (userType) {
-      case 'student': return '/student'
-      case 'staff': return '/staff'
-      case 'professor': return '/professor'
-      case 'ta': return '/ta'
-      case 'events_office': return '/events-office'
-      case 'admin': return '/admin'
-      case 'vendor': return '/vendor'
-      default: return '/dashboard'
+  // Helper to get display name for any user type
+  function getDisplayName(user: unknown): string {
+    if (!user || typeof user !== 'object') return ''
+    const userObj = user as UserReference
+    if (userObj.adminName) return userObj.adminName
+    if (userObj.eventName) return userObj.eventName
+    if (userObj.companyName) return userObj.companyName
+    if (userObj.firstName && userObj.lastName) return `${userObj.firstName} ${userObj.lastName}`
+    return userObj.name || userObj.email || 'Unknown'
+  }
+
+  // Refresh function to force re-fetch from MongoDB
+  function refreshEvents() {
+    setRefreshTrigger(prev => prev + 1)
+  }
+
+  // Load user registrations
+  useEffect(() => {
+    const loadRegistrations = async () => {
+      try {
+        const registrations = await getUserRegistrations()
+        const eventNames = new Set<string>(
+          (registrations as Array<{ eventName?: string }>)
+            .map((reg) => reg.eventName?.toLowerCase().trim())
+            .filter((name): name is string => Boolean(name))
+        )
+        setRegisteredEvents(eventNames)
+      } catch (error) {
+        console.error('Failed to load registrations:', error)
+      }
+    }
+    loadRegistrations()
+  }, [])
+
+  // Load professor names when modal opens
+  useEffect(() => {
+    if (!selectedEvent) {
+      setProfessorNames([])
+      return
+    }
+
+    const loadProfessors = async () => {
+      if (!('professorParticipants' in selectedEvent) || !selectedEvent.professorParticipants?.length) {
+        return
+      }
+
+      setLoadingProfessors(true)
+      try {
+        const names = await Promise.all(
+          selectedEvent.professorParticipants.map(async (prof) => {
+            try {
+              if (typeof prof === 'string') {
+                const user = await getUserById(prof) as any
+                return `${user.firstName || ''} ${user.lastName || ''}`.trim() || user.name || user.email || 'Unknown'
+              } else if (prof && typeof prof === 'object') {
+                const profObj = prof as any
+                return `${profObj.firstName || ''} ${profObj.lastName || ''}`.trim() || profObj.name || profObj.email || 'Unknown'
+              }
+              return 'Unknown'
+            } catch {
+              return 'Unknown'
+            }
+          })
+        )
+        setProfessorNames(names.filter((n: string) => n !== 'Unknown'))
+      } catch (error) {
+        console.error('Failed to load professor names:', error)
+      } finally {
+        setLoadingProfessors(false)
+      }
+    }
+
+    loadProfessors()
+  }, [selectedEvent])
+
+  // Check if user is already registered for an event
+  const isAlreadyRegistered = (eventName: string) => {
+    return registeredEvents.has(eventName.toLowerCase().trim())
+  }
+
+  // Check if registration deadline has passed
+  const isRegistrationDeadlinePassed = (deadline?: string) => {
+    if (!deadline) return false
+    return new Date(deadline).getTime() < Date.now()
+  }
+
+  // Check if event requires registration
+  const requiresRegistration = (eventType: string) => {
+    return ['trip', 'workshop', 'conference'].includes(eventType.toLowerCase())
+  }
+
+  // Check if event has ended
+  const hasEventEnded = (endTime?: string) => {
+    if (!endTime) return false
+    return new Date(endTime).getTime() < Date.now()
+  }
+
+  // Check if user can see sensitive information (budget, resources)
+  const canSeeSensitiveInfo = (event: Event) => {
+    // Admin and events office can always see
+    if (currentUserType === 'admin' || currentUserType === 'events_office') {
+      return true
+    }
+    // Event creator can see their own event details
+    if (typeof event.ownerId === 'object' && event.ownerId !== null) {
+      return event.ownerId._id === currentUserInfo?.id
+    }
+    return false
+  }
+
+  // Handle registration
+  const handleRegister = async () => {
+    if (!selectedEvent) return
+
+    setIsRegistering(true)
+    setRegistrationError(null)
+    setRegistrationSuccess(false)
+
+    try {
+      const user = await getCurrentUser()
+      if (!user) {
+        throw new Error('Please log in to register for events.')
+      }
+
+      const name = `${user.firstName || ''} ${user.lastName || ''}`.trim() || user.name || ''
+      const email = user.email || ''
+      const studentOrStaffId = user.gucId || user.studentOrStaffId || user.id || ''
+
+      if (!name || !email || !studentOrStaffId) {
+        throw new Error('Missing required user information. Please update your profile.')
+      }
+
+      const registrationData = { name, email, studentOrStaffId }
+
+      // Check if event has a price (trip)
+      if ('price' in selectedEvent && selectedEvent.price && selectedEvent.price > 0) {
+        // Show payment modal
+        setPaymentData({
+          eventId: selectedEvent._id,
+          eventName: selectedEvent.eventName,
+          amount: selectedEvent.price,
+          registrationData
+        })
+        setShowPaymentModal(true)
+        setIsRegistering(false)
+        return
+      }
+
+      // Free event - register directly
+      const response = await registerForEvent({
+        name: registrationData.name,
+        email: registrationData.email,
+        studentOrStaffId: registrationData.studentOrStaffId,
+        eventName: selectedEvent.eventName,
+        eventType: selectedEvent.eventType as 'workshop' | 'trip'
+      })
+      if (response) {
+        setRegistrationSuccess(true)
+        setRegisteredEvents(prev => new Set([...prev, selectedEvent.eventName.toLowerCase().trim()]))
+
+        // Refresh events list
+        refreshEvents()
+      }
+    } catch (error) {
+      setRegistrationError(error instanceof Error ? error.message : 'Registration failed')
+    } finally {
+      setIsRegistering(false)
     }
   }
 
-  const dashboardPath = getDashboardPath(currentUserType)
+  // Handle review submission
+  const handleSubmitReview = async () => {
+    if (!selectedEvent || !reviewRating) return
+
+    setSubmittingReview(true)
+    setReviewError(null)
+
+    try {
+      await postEventComment(selectedEvent._id, {
+        rating: reviewRating,
+        text: reviewText.trim() || undefined
+      })
+
+      setReviewSuccess(true)
+      setShowReviewForm(false)
+      setReviewRating(null)
+      setReviewText('')
+
+      // Refresh events to show new comment
+      refreshEvents()
+
+      // Reset success message after 3 seconds
+      setTimeout(() => setReviewSuccess(false), 3000)
+    } catch (error) {
+      setReviewError(error instanceof Error ? error.message : 'Failed to submit review')
+    } finally {
+      setSubmittingReview(false)
+    }
+  }
+
+  // Get dashboard path based on user type
+
 
   // Fetch events from MongoDB
   const fetchEventsFromDB = async (opts?: { q?: string; professorName?: string; eventType?: 'workshop' | 'trip' | 'bazaar' | 'booth' | 'conference'; location?: string; startDate?: string; endDate?: string; sortBy?: 'date:asc' | 'date:desc'; archived?: boolean }) => {
@@ -135,15 +412,22 @@ export default function Events() {
     }
   }
 
+  useEffect(() => {
+    if (showReports && reportView === 'sales') {
+      loadSalesReport()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showReports, reportView, startDateFilter, endDateFilter, filterEventType, sortBy])
+
   // Export attendees to Excel
   const exportAttendees = async (eventId: string, eventName: string) => {
     try {
       setExportingEventId(eventId)
       const response = await getRegisteredUsersForExport(eventId)
-      
+
       // Handle response that might be wrapped in an object
-      const users = Array.isArray(response) ? response : response?.users || response?.data || []
-      
+      const users = Array.isArray(response) ? response : response?.users || []
+
       if (!users || users.length === 0) {
         alert('No attendees found for this event')
         return
@@ -199,37 +483,6 @@ export default function Events() {
     }
   }
 
-  // Load sales report when switching to reports view
-  useEffect(() => {
-    if (showReports && (currentUserType === 'events_office' || currentUserType === 'admin')) {
-      loadSalesReport()
-    }
-  }, [showReports, filterEventType, startDateFilter, endDateFilter, sortBy])
-
-  useEffect(() => {
-    // Validate date range before fetching
-    if (startDateFilter && endDateFilter) {
-      const s = new Date(startDateFilter)
-      const e = new Date(endDateFilter)
-      if (e < s) {
-        setDateError('End date must be the same as or after the start date')
-        return
-      }
-    }
-    setDateError(null)
-
-    fetchEventsFromDB(useServerFilters ? {
-      q: search.trim() || undefined,
-      professorName: professorFilter.trim() || undefined,
-      eventType: (filterEventType || undefined) as any,
-      location: locationFilter.trim() || undefined,
-      startDate: startDateFilter || undefined,
-      endDate: endDateFilter || undefined,
-      sortBy: sortBy || undefined
-    } : undefined)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [refreshTrigger])
-
   // Debounced re-fetch when search changes
   useEffect(() => {
     const t = setTimeout(() => {
@@ -256,70 +509,17 @@ export default function Events() {
     }, 300)
     return () => clearTimeout(t)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [search, professorFilter, filterEventType, locationFilter, startDateFilter, endDateFilter, sortBy])
+  }, [search, professorFilter, filterEventType, locationFilter, startDateFilter, endDateFilter, sortBy, refreshTrigger])
 
-  function getCurrentUserId() {
-    const token = localStorage.getItem('token')
-    if (!token) return null
-    try {
-      const payload = JSON.parse(atob(token.split('.')[1]))
-      return payload.id || payload._id || null
-    } catch {
-      return null
+  // Sync selectedEvent with events list when events are refreshed
+  useEffect(() => {
+    if (selectedEvent) {
+      const updatedEvent = events.find(e => e._id === selectedEvent._id)
+      if (updatedEvent) {
+        setSelectedEvent(updatedEvent)
+      }
     }
-  }
-  const currentUserId = getCurrentUserId()
-
-  // Helper to get display name for any user type
-  function getDisplayName(user: unknown): string {
-    if (!user || typeof user !== 'object') return ''
-    const userObj = user as UserReference
-    if (userObj.adminName) return userObj.adminName
-    if (userObj.eventName) return userObj.eventName
-    if (userObj.companyName) return userObj.companyName
-    if (userObj.firstName && userObj.lastName) return `${userObj.firstName} ${userObj.lastName}`
-    return userObj.name || userObj.email || 'Unknown'
-  }
-
-  // Update local events state when EventCard modifies participants
-  const updateEventParticipants = (eventId: string, userId: string, isRegistering: boolean) => {
-    setEvents(prevEvents => 
-      prevEvents.map(event => {
-        if (event._id === eventId && 'participants' in event) {
-          const currentParticipants = Array.isArray(event.participants) 
-            ? [...event.participants] 
-            : []
-          
-          if (isRegistering) {
-            // Add user to participants if not already there
-            if (!currentParticipants.some((id) => 
-              typeof id === 'string' ? id === userId : (id as { _id?: string })?._id === userId
-            )) {
-              currentParticipants.push(userId)
-            }
-            return {
-              ...event,
-              participants: currentParticipants
-            } as Event
-          } else {
-            // Remove user from participants
-            return {
-              ...event,
-              participants: currentParticipants.filter((id) => 
-                typeof id === 'string' ? id !== userId : (id as { _id?: string })?._id !== userId
-              )
-            } as Event
-          }
-        }
-        return event
-      })
-    )
-  }
-
-  // Refresh function to force re-fetch from MongoDB
-  const refreshEvents = () => {
-    setRefreshTrigger(prev => prev + 1)
-  }
+  }, [events])
 
   // ALWAYS use the current events state for filtering
   const filteredEvents = events.filter(event => {
@@ -342,26 +542,26 @@ export default function Events() {
     // Respect per-event exclusion lists so certain user roles don't see the event
     const excludedList = 'excludedUserTypes' in event && Array.isArray((event as any).excludedUserTypes) ? (event as any).excludedUserTypes as string[] : []
     if (currentUserType && excludedList.length > 0 && excludedList.includes(currentUserType)) return false
-    
+
     // Check if user is owner or participant of this workshop (for professors)
-    const ownerIdString = typeof event.ownerId === 'string' 
-      ? event.ownerId 
+    const ownerIdString = typeof event.ownerId === 'string'
+      ? event.ownerId
       : (event.ownerId as { _id?: string })?._id
     const isOwner = currentUserId && ownerIdString === currentUserId
-    
+
     // Check if professor is participating in this workshop
-    const professorParticipants = 'professorParticipants' in event && Array.isArray(event.professorParticipants) 
-      ? event.professorParticipants 
+    const professorParticipants = 'professorParticipants' in event && Array.isArray(event.professorParticipants)
+      ? event.professorParticipants
       : []
     const isProfessorParticipant = currentUserType === 'professor' && currentUserId && professorParticipants.some(
       (id) => typeof id === 'string' ? id === currentUserId : (id as { _id?: string })?._id === currentUserId
     )
-    
+
     // STATUS FILTER: Only show published/approved events to regular users
     // Exceptions: Events Office, Admin, and Professors (for their own/participating workshops)
     const isAdminOrEventsOffice = currentUserType === 'admin' || currentUserType === 'events_office' || currentUserType === 'eventsoffice'
     const isProfessorOwnerOrParticipant = currentUserType === 'professor' && (isOwner || isProfessorParticipant)
-    
+
     if (!isAdminOrEventsOffice && !isProfessorOwnerOrParticipant) {
       // Regular users (students, staff, TAs, vendors) can only see published events
       // For workshops, also allow 'approved' status (but typically should be published)
@@ -378,171 +578,316 @@ export default function Events() {
         return false
       }
     }
-    
+
     if (!showOnlyMine) return true
-    
+
     // Use CURRENT participants data (local state)
-    const participants = 'participants' in event && Array.isArray(event.participants) 
-      ? event.participants 
+    const participants = 'participants' in event && Array.isArray(event.participants)
+      ? event.participants
       : []
     const isRegisteredParticipant = currentUserId && participants.some(
       (id) => typeof id === 'string' ? id === currentUserId : (id as { _id?: string })?._id === currentUserId
     )
-    
+
     // For professors, also check if they're in professorParticipants (workshops they're teaching/participating in)
     if (currentUserType === 'professor' && event.eventType === 'workshop') {
       return isRegisteredParticipant || isProfessorParticipant
     }
-    
+
     return isRegisteredParticipant
   })
 
-  const upcomingEvents = filteredEvents.filter(event => new Date(event.startTime) > new Date())
-  const pastEvents = filteredEvents.filter(event => new Date(event.startTime) <= new Date())
+  const upcomingEvents = filteredEvents.filter(event => {
+    const now = new Date()
+    const isRegistrationOpen = !event.registrationDeadline || new Date(event.registrationDeadline) > now
+    return new Date(event.startTime) > now && isRegistrationOpen
+  })
+
+  const pastEvents = filteredEvents.filter(event => {
+    const now = new Date()
+    const isRegistrationClosed = event.registrationDeadline && new Date(event.registrationDeadline) <= now
+    return new Date(event.startTime) <= now || isRegistrationClosed
+  })
 
   // For professors: separate out workshops they created
-  const myCreatedWorkshops = currentUserType === 'professor' 
+  const myCreatedWorkshops = currentUserType === 'professor'
     ? events.filter(event => {
-        const ownerIdString = typeof event.ownerId === 'string' 
-          ? event.ownerId 
-          : (event.ownerId as { _id?: string })?._id
-        return event.eventType === 'workshop' && ownerIdString === currentUserId
-      })
+      const ownerIdString = typeof event.ownerId === 'string'
+        ? event.ownerId
+        : (event.ownerId as { _id?: string })?._id
+      return event.eventType === 'workshop' && ownerIdString === currentUserId
+    })
     : []
 
   const upcomingCreatedWorkshops = myCreatedWorkshops.filter(event => new Date(event.startTime) > new Date())
   const pastCreatedWorkshops = myCreatedWorkshops.filter(event => new Date(event.startTime) <= new Date())
+  return (
+    <DashboardLayout>
+      <Container maxWidth="xl" sx={{ py: { xs: 2, sm: 3 }, px: { xs: 2, sm: 3, md: 4 } }}>
+        <Stack spacing={3}>
+          {/* Header */}
+          <Stack direction="row" justifyContent="space-between" alignItems="center" flexWrap="wrap" gap={2}>
+            <Box>
+              <Typography variant="h4" sx={{ fontWeight: 600, mb: 0.5 }}>
+                Events
+              </Typography>
+              <Typography variant="body2" color="text.secondary">
+                Discover and join upcoming events at your university
+              </Typography>
+            </Box>
+          </Stack>
 
-  // If inside Events Office role (nested route /events-office/events), render within existing dashboard chrome
-  if (currentUserType === 'events_office') {
-    return (
-      <PageContainer
-        title="Events"
-        breadcrumbs={[{ title: 'Dashboard', href: '/events-office' }, { title: 'Events' }]}
-        subtitle="Browse and manage all campus events"
-        actions={
-          <Button size="small" variant="contained" onClick={() => navigate('/events-office')}>Dashboard</Button>
-        }
-      >
-        {/* Reports Toggle */}
-        {(currentUserType === 'events_office' || currentUserType === 'admin') && (
-          <div className="bg-[#1a1629] rounded-xl p-4 mb-6 border border-[#271E37]">
-            <div className="flex gap-2">
-              <button
-                onClick={() => setShowReports(false)}
-                className={`px-4 py-2 rounded-lg transition-colors ${
-                  !showReports
-                    ? 'bg-[#7c3aed] text-white'
-                    : 'bg-[#271E37] text-gray-300 hover:bg-[#3d2b5a]'
-                }`}
-              >
-                📋 Events List
-              </button>
-              <button
-                onClick={() => {setShowReports(true); setReportView('sales')}}
-                className={`px-4 py-2 rounded-lg transition-colors ${
-                  showReports && reportView === 'sales'
-                    ? 'bg-[#7c3aed] text-white'
-                    : 'bg-[#271E37] text-gray-300 hover:bg-[#3d2b5a]'
-                }`}
-              >
-                💰 Sales Report
-              </button>
-              <button
-                onClick={() => {setShowReports(true); setReportView('attendees')}}
-                className={`px-4 py-2 rounded-lg transition-colors ${
-                  showReports && reportView === 'attendees'
-                    ? 'bg-[#7c3aed] text-white'
-                    : 'bg-[#271E37] text-gray-300 hover:bg-[#3d2b5a]'
-                }`}
-              >
-                👥 Attendees Report
-              </button>
-            </div>
-          </div>
-        )}
-        {/* Existing content reused below (filters, lists) */}
-        {/* Sales Summary */}
-        {showReports && reportView === 'sales' && (
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
-            <div className="bg-[#1a1629] border border-[#271E37] rounded-xl p-4">
-              <p className="text-gray-400 text-sm">Total Revenue</p>
-              <p className="text-2xl font-bold text-green-400 mt-1">${salesSummary.totalRevenue.toFixed(2)}</p>
-            </div>
-            <div className="bg-[#1a1629] border border-[#271E37] rounded-xl p-4">
-              <p className="text-gray-400 text-sm">Paid Attendees</p>
-              <p className="text-2xl font-bold text-blue-400 mt-1">{salesSummary.totalPaidAttendees}</p>
-            </div>
-            <div className="bg-[#1a1629] border border-[#271E37] rounded-xl p-4">
-              <p className="text-gray-400 text-sm">Total Registered</p>
-              <p className="text-2xl font-bold text-purple-400 mt-1">{salesSummary.totalRegisteredAttendees}</p>
-            </div>
-          </div>
-        )}
-        <div className="mb-8 flex items-center gap-3 flex-wrap">
-          <input
-            type="text"
-            value={search}
-            onChange={e => setSearch(e.target.value)}
-            placeholder="Search by event name, type, or organizer..."
-            className="w-full sm:w-96 px-4 py-2 rounded-lg bg-[#1a1629] border border-[#271E37] text-gray-200 focus:outline-none focus:ring-2 focus:ring-[#a78bfa] transition-all"
-          />
-          <input
-            type="text"
-            value={professorFilter}
-            onChange={e => setProfessorFilter(e.target.value)}
-            placeholder="Professor name (workshops & conferences)"
-            className="w-full sm:w-80 px-4 py-2 rounded-lg bg-[#1a1629] border border-[#271E37] text-gray-200 focus:outline-none focus:ring-2 focus:ring-[#a78bfa] transition-all"
-          />
-          <input
-            type="text"
-            value={locationFilter}
-            onChange={e => setLocationFilter(e.target.value)}
-            placeholder="Location"
-            className="w-full sm:w-64 px-4 py-2 rounded-lg bg-[#1a1629] border border-[#271E37] text-gray-200 focus:outline-none focus:ring-2 focus:ring-[#a78bfa] transition-all"
-          />
-          <input type="date" value={startDateFilter} onChange={e => setStartDateFilter(e.target.value)} className="px-3 py-2 rounded-lg bg-[#1a1629] border border-[#271E37] text-gray-200 focus:outline-none focus:ring-2 focus:ring-[#a78bfa]" title="Start date" />
-          <input type="date" value={endDateFilter} onChange={e => setEndDateFilter(e.target.value)} className="px-3 py-2 rounded-lg bg-[#1a1629] border border-[#271E37] text-gray-200 focus:outline-none focus:ring-2 focus:ring-[#a78bfa]" title="End date" />
-          {dateError && (<div className="w-full sm:w-auto text-sm text-red-400 mt-2">{dateError}</div>)}
-          <select value={sortBy} onChange={e => setSortBy(e.target.value as any)} className="px-3 py-2 rounded-lg bg-[#1a1629] border border-[#271E37] text-gray-200 focus:outline-none focus:ring-2 focus:ring-[#a78bfa]">
-            <option value="">Default sort</option>
-            <option value="date:asc">Date ↑ (earliest first)</option>
-            <option value="date:desc">Date ↓ (latest first)</option>
-          </select>
-          <select value={filterEventType} onChange={e => setFilterEventType(e.target.value as any)} className="px-4 py-2 rounded-lg bg-[#1a1629] border border-[#271E37] text-gray-200 focus:outline-none focus:ring-2 focus:ring-[#a78bfa]">
-            <option value="">All types</option>
-            <option value="workshop">Workshop</option>
-            <option value="trip">Trip</option>
-            <option value="bazaar">Bazaar</option>
-            <option value="booth">Booth</option>
-            <option value="conference">Conference</option>
-          </select>
-          {useServerFilters && (
-            <button onClick={() => setShowUpcomingOnly(v => !v)} className={`px-4 py-2 rounded-lg font-medium transition-all duration-200 border ${showUpcomingOnly ? 'bg-[#a78bfa] text-white border-[#a78bfa]' : 'bg-[#1a1629] text-[#a78bfa] border-[#a78bfa]'}`}>{showUpcomingOnly ? 'Showing Upcoming Only' : 'Show Upcoming Only'}</button>
+          {/* Admin & Events Office Reports Toggle */}
+          {(currentUserType === 'events_office' || currentUserType === 'admin') && (
+            <Card sx={{ bgcolor: (theme) => alpha(theme.palette.background.paper, 0.6) }}>
+              <CardContent>
+                <Stack direction="row" spacing={1} flexWrap="wrap">
+                  <Button
+                    onClick={() => setShowReports(false)}
+                    variant={!showReports ? 'contained' : 'outlined'}
+                    startIcon={<span>📋</span>}
+                  >
+                    Events List
+                  </Button>
+                  <Button
+                    onClick={() => { setShowReports(true); setReportView('sales') }}
+                    variant={showReports && reportView === 'sales' ? 'contained' : 'outlined'}
+                    startIcon={<span>💰</span>}
+                  >
+                    Sales Report
+                  </Button>
+                  <Button
+                    onClick={() => { setShowReports(true); setReportView('attendees') }}
+                    variant={showReports && reportView === 'attendees' ? 'contained' : 'outlined'}
+                    startIcon={<span>👥</span>}
+                  >
+                    Attendees Report
+                  </Button>
+                </Stack>
+              </CardContent>
+            </Card>
           )}
-          <button onClick={refreshEvents} className="px-4 py-2 rounded-lg font-medium bg-[#1a1629] text-[#a78bfa] border border-[#a78bfa] hover:bg-[#a78bfa] hover:text-white transition-all duration-200 flex items-center gap-2">
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
-            Refresh Events
-          </button>
-          <ToggleButtonGroup value={view} exclusive onChange={(e, v) => { if (v) setView(v) }} size="small" aria-label="view" className="ml-auto">
-            <ToggleButton value="grid" aria-label="grid view"><GridViewIcon fontSize="small" /></ToggleButton>
-            <ToggleButton value="list" aria-label="list view"><ViewListIcon fontSize="small" /></ToggleButton>
-          </ToggleButtonGroup>
-          <button onClick={() => navigate('/my-conferences')} className="px-4 py-2 rounded-lg font-medium bg-[#7c3aed] text-white hover:bg-[#6d28d9] transition-colors duration-200">My Conferences</button>
-        </div>
-        {loading && (
-          <div className="text-center py-16">
-            <div className="inline-block animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-[#a78bfa]"></div>
-            <p className="text-gray-400 mt-4 text-lg">Loading events...</p>
-          </div>
-        )}
-        {!loading && error && (
-          <div className="bg-red-900/20 border border-red-500 rounded-xl p-6 text-red-200 flex items-center gap-3">
-            <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>{error}
-          </div>
-        )}
-        {!loading && !error && (
-          (showReports && (currentUserType === 'events_office' || currentUserType === 'admin')) ? (
+
+          {/* Sales Summary (only when in sales report view) */}
+          {showReports && reportView === 'sales' && (currentUserType === 'events_office' || currentUserType === 'admin') && (
+            <Grid container spacing={2}>
+              <Grid size={{ xs: 12, sm: 6, md: 4 }}>
+                <Card>
+                  <CardContent>
+                    <Typography variant="body2" color="text.secondary">Total Revenue</Typography>
+                    <Typography variant="h4" sx={{ color: 'success.main', fontWeight: 600, mt: 1 }}>
+                      ${salesSummary.totalRevenue.toFixed(2)}
+                    </Typography>
+                  </CardContent>
+                </Card>
+              </Grid>
+              <Grid size={{ xs: 12, sm: 6, md: 4 }}>
+                <Card>
+                  <CardContent>
+                    <Typography variant="body2" color="text.secondary">Paid Attendees</Typography>
+                    <Typography variant="h4" sx={{ color: 'info.main', fontWeight: 600, mt: 1 }}>
+                      {salesSummary.totalPaidAttendees}
+                    </Typography>
+                  </CardContent>
+                </Card>
+              </Grid>
+              <Grid size={{ xs: 12, sm: 6, md: 4 }}>
+                <Card>
+                  <CardContent>
+                    <Typography variant="body2" color="text.secondary">Total Registered</Typography>
+                    <Typography variant="h4" sx={{ color: 'primary.main', fontWeight: 600, mt: 1 }}>
+                      {salesSummary.totalRegisteredAttendees}
+                    </Typography>
+                  </CardContent>
+                </Card>
+              </Grid>
+            </Grid>
+          )}
+
+          {/* Search and Filters */}
+          <Card sx={{ bgcolor: (theme) => alpha(theme.palette.background.paper, 0.6) }}>
+            <CardContent>
+              <Stack spacing={2}>
+                {/* Search Row */}
+                <Stack direction="row" spacing={2} flexWrap="wrap">
+                  <TextField
+                    value={search}
+                    onChange={e => setSearch(e.target.value)}
+                    placeholder="Search by event name, type, or organizer..."
+                    variant="outlined"
+                    size="small"
+                    sx={{ flexGrow: 1, minWidth: 250 }}
+                  />
+                  <TextField
+                    value={professorFilter}
+                    onChange={e => setProfessorFilter(e.target.value)}
+                    placeholder="Professor name"
+                    variant="outlined"
+                    size="small"
+                    sx={{ minWidth: 200 }}
+                  />
+                  <TextField
+                    value={locationFilter}
+                    onChange={e => setLocationFilter(e.target.value)}
+                    placeholder="Location"
+                    variant="outlined"
+                    size="small"
+                    sx={{ minWidth: 150 }}
+                  />
+                </Stack>
+
+                {/* Date and Type Filters Row */}
+                <Stack direction="row" spacing={2} flexWrap="wrap" alignItems="center">
+                  <TextField
+                    type="date"
+                    value={startDateFilter}
+                    onChange={e => setStartDateFilter(e.target.value)}
+                    label="Start Date"
+                    variant="outlined"
+                    size="small"
+                    InputLabelProps={{ shrink: true }}
+                    sx={{ minWidth: 150 }}
+                  />
+                  <TextField
+                    type="date"
+                    value={endDateFilter}
+                    onChange={e => setEndDateFilter(e.target.value)}
+                    label="End Date"
+                    variant="outlined"
+                    size="small"
+                    InputLabelProps={{ shrink: true }}
+                    sx={{ minWidth: 150 }}
+                  />
+                  <TextField
+                    select
+                    value={sortBy}
+                    onChange={e => setSortBy(e.target.value as any)}
+                    label="Sort By"
+                    variant="outlined"
+                    size="small"
+                    sx={{ minWidth: 150 }}
+                  >
+                    <MenuItem value="">Default sort</MenuItem>
+                    <MenuItem value="date:asc">Date ↑ (earliest first)</MenuItem>
+                    <MenuItem value="date:desc">Date ↓ (latest first)</MenuItem>
+                  </TextField>
+                  <TextField
+                    select
+                    value={filterEventType}
+                    onChange={e => setFilterEventType(e.target.value as any)}
+                    label="Event Type"
+                    variant="outlined"
+                    size="small"
+                    sx={{ minWidth: 150 }}
+                  >
+                    <MenuItem value="">All types</MenuItem>
+                    <MenuItem value="workshop">Workshop</MenuItem>
+                    <MenuItem value="trip">Trip</MenuItem>
+                    <MenuItem value="bazaar">Bazaar</MenuItem>
+                    <MenuItem value="booth">Booth</MenuItem>
+                    <MenuItem value="conference">Conference</MenuItem>
+                  </TextField>
+
+                </Stack>
+
+                {/* Date Error */}
+                {dateError && (
+                  <Typography variant="body2" color="error">
+                    {dateError}
+                  </Typography>
+                )}
+
+                {/* Action Buttons Row */}
+                <Stack direction="row" spacing={1} flexWrap="wrap">
+                  {useServerFilters && (
+                    <Button
+                      onClick={() => setShowUpcomingOnly(v => !v)}
+                      variant={showUpcomingOnly ? 'contained' : 'outlined'}
+                      size="small"
+                    >
+                      {showUpcomingOnly ? 'Showing Upcoming Only' : 'Show Upcoming Only'}
+                    </Button>
+                  )}
+
+                  {!(currentUserType === 'events_office' || currentUserType === 'eventsoffice' || currentUserType === 'admin') && (
+                    <Button
+                      onClick={() => setShowOnlyMine(v => !v)}
+                      variant={showOnlyMine ? 'contained' : 'outlined'}
+                      size="small"
+                    >
+                      {showOnlyMine ? 'Show All Events' : 'My Events'}
+                    </Button>
+                  )}
+
+                  {currentUserType === 'events_office' && (
+                    <Button
+                      onClick={() => {
+                        setShowArchived(v => !v);
+                        setRefreshTrigger(prev => prev + 1);
+                      }}
+                      variant={showArchived ? 'contained' : 'outlined'}
+                      size="small"
+                    >
+                      {showArchived ? 'Active Events' : 'Archived Events'}
+                    </Button>
+                  )}
+
+                  {(search.trim() || professorFilter.trim() || filterEventType || locationFilter.trim() || startDateFilter || endDateFilter || sortBy) && (
+                    <Button
+                      onClick={() => {
+                        setSearch('');
+                        setProfessorFilter('');
+                        setFilterEventType('');
+                        setLocationFilter('');
+                        setStartDateFilter('');
+                        setEndDateFilter('');
+                        setSortBy('');
+                        setDateError(null);
+                        setShowUpcomingOnly(false);
+                        setRefreshTrigger(prev => prev + 1)
+                      }}
+                      variant="outlined"
+                      size="small"
+                      color="secondary"
+                    >
+                      Clear Filters
+                    </Button>
+                  )}
+
+                  <Button
+                    onClick={refreshEvents}
+                    variant="outlined"
+                    size="small"
+                  >
+                    Refresh
+                  </Button>
+
+                  {(currentUserType === 'events_office' || currentUserType === 'eventsoffice') && (
+                    <Button
+                      onClick={() => navigate('/my-conferences')}
+                      variant="contained"
+                      size="small"
+                    >
+                      My Conferences
+                    </Button>
+                  )}
+                </Stack>
+              </Stack>
+            </CardContent>
+          </Card>
+
+          {loading ? (
+            <Box sx={{ textAlign: 'center', py: 8 }}>
+              <Typography variant="body1" color="text.secondary">Loading events...</Typography>
+            </Box>
+          ) : error ? (
+            <Card sx={{ bgcolor: (theme) => alpha(theme.palette.error.main, 0.1), border: (theme) => `1px solid ${theme.palette.error.main}` }}>
+              <CardContent>
+                <Typography color="error">{error}</Typography>
+              </CardContent>
+            </Card>
+          ) : showReports && (currentUserType === 'events_office' || currentUserType === 'admin') ? (
+            // Reports View for Events Office and Admin
             <div className="bg-[#1a1629] rounded-xl border border-[#271E37] overflow-hidden">
               <div className="overflow-x-auto">
                 <table className="w-full">
@@ -576,12 +921,22 @@ export default function Events() {
                             </div>
                           </td>
                           <td className="px-6 py-4">
-                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-[#7c3aed] bg-opacity-20 text-[#a78bfa] capitalize">{sale.eventType}</span>
+                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-[#7c3aed] bg-opacity-20 text-[#a78bfa] capitalize">
+                              {sale.eventType}
+                            </span>
                           </td>
-                          <td className="px-6 py-4 text-gray-300">{new Date(sale.startTime).toLocaleDateString()}</td>
-                          <td className="px-6 py-4 text-right text-gray-300">${sale.price.toFixed(2)}</td>
-                          <td className="px-6 py-4 text-right text-gray-300">{sale.paidCount}</td>
-                          <td className="px-6 py-4 text-right font-semibold text-green-400">${sale.revenue.toFixed(2)}</td>
+                          <td className="px-6 py-4 text-gray-300">
+                            {new Date(sale.startTime).toLocaleDateString()}
+                          </td>
+                          <td className="px-6 py-4 text-right text-gray-300">
+                            ${sale.price.toFixed(2)}
+                          </td>
+                          <td className="px-6 py-4 text-right text-gray-300">
+                            {sale.paidCount}
+                          </td>
+                          <td className="px-6 py-4 text-right font-semibold text-green-400">
+                            ${sale.revenue.toFixed(2)}
+                          </td>
                         </tr>
                       ))
                     ) : (
@@ -594,10 +949,16 @@ export default function Events() {
                             </div>
                           </td>
                           <td className="px-6 py-4">
-                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-[#7c3aed] bg-opacity-20 text-[#a78bfa] capitalize">{event.eventType}</span>
+                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-[#7c3aed] bg-opacity-20 text-[#a78bfa] capitalize">
+                              {event.eventType}
+                            </span>
                           </td>
-                          <td className="px-6 py-4 text-gray-300">{new Date(event.startTime).toLocaleDateString()}</td>
-                          <td className="px-6 py-4 text-right text-gray-300">{(event.participants?.length || 0)}</td>
+                          <td className="px-6 py-4 text-gray-300">
+                            {new Date(event.startTime).toLocaleDateString()}
+                          </td>
+                          <td className="px-6 py-4 text-right text-gray-300">
+                            {('participants' in event ? (event.participants as any[])?.length : 0) || 0}
+                          </td>
                           <td className="px-6 py-4 text-center">
                             <button
                               onClick={() => exportAttendees(event._id, event.eventName)}
@@ -613,10 +974,15 @@ export default function Events() {
                   </tbody>
                 </table>
               </div>
+
               {((reportView === 'sales' && salesData.length === 0) || (reportView === 'attendees' && events.length === 0)) && (
-                <div className="text-center py-12">
-                  <p className="text-gray-400">No data available</p>
-                </div>
+                <Card>
+                  <CardContent sx={{ textAlign: 'center', py: 6 }}>
+                    <Typography variant="body1" color="text.secondary">
+                      No data available
+                    </Typography>
+                  </CardContent>
+                </Card>
               )}
             </div>
           ) : (
@@ -625,560 +991,517 @@ export default function Events() {
                 <section className="mb-12">
                   <div className="flex items-center gap-3 mb-6">
                     <div className="h-8 w-1 bg-blue-500 rounded-full"></div>
-                    <h2 className="text-2xl font-semibold text-[#a78bfa]">Search Results</h2>
-                    <span className="px-2.5 py-1 bg-blue-500/20 text-blue-300 rounded-full text-sm">{filteredEvents.length}</span>
+                    <h2 className="text-2xl font-semibold text-[#a78bfa]">
+                      Search Results
+                    </h2>
+                    {(startDateFilter || endDateFilter) && (
+                      <span className="ml-3 text-sm text-gray-300">
+                        Date: {startDateFilter || 'any'} 17 {endDateFilter || 'any'}
+                      </span>
+                    )}
+                    <span className="px-2.5 py-1 bg-blue-500/20 text-blue-300 rounded-full text-sm">
+                      {filteredEvents.length}
+                    </span>
                   </div>
                   {filteredEvents.length === 0 ? (
-                    <div className="bg-[#1a1629] bg-opacity-95 rounded-xl p-8 text-center border border-[#271E37]"><p className="text-gray-400 text-lg">No events match your search.</p><p className="text-gray-500 mt-2">Try a different keyword or clear filters.</p></div>
+                    <Card>
+                      <CardContent sx={{ textAlign: 'center', py: 6 }}>
+                        <Typography variant="h6" sx={{ fontWeight: 600, mb: 1 }}>
+                          No events match your search
+                        </Typography>
+                        <Typography variant="body2" color="text.secondary">
+                          Try a different keyword or clear filters.
+                        </Typography>
+                      </CardContent>
+                    </Card>
                   ) : (
                     <div className={view === 'grid' ? 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6' : 'space-y-6'}>
-                      {filteredEvents.map(event => (
-                        <EventCard key={event._id} event={event} onParticipantsUpdate={updateEventParticipants} onEventUpdate={refreshEvents} onFavoriteToggle={refreshEvents} view={view} />
-                      ))}
+                      {filteredEvents.map(event => {
+                        const { avgRating, ratingCount } = calculateRating(event)
+                        return (
+                          <EventCard
+                            key={event._id}
+                            event={event}
+                            avgRating={avgRating}
+                            ratingCount={ratingCount}
+                            onClick={() => setSelectedEvent(event)}
+                          />
+                        )
+                      })}
                     </div>
                   )}
                 </section>
               ) : (
                 <>
-                  <section className="mb-12">
-                    <div className="flex items-center gap-3 mb-6"><div className="h-8 w-1 bg-green-500 rounded-full"></div><h2 className="text-2xl font-semibold text-[#a78bfa]">Upcoming Events</h2><span className="px-2.5 py-1 bg-green-500/20 text-green-300 rounded-full text-sm">{upcomingEvents.length}</span></div>
-                    {upcomingEvents.length === 0 ? (<div className="bg-[#1a1629] bg-opacity-95 rounded-xl p-8 text-center border border-[#271E37]"><p className="text-gray-400 text-lg">No upcoming events scheduled.</p><p className="text-gray-500 mt-2">Check back later for new events!</p></div>) : (
-                      <div className={view === 'grid' ? 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6' : 'space-y-6'}>{upcomingEvents.map(event => (<EventCard key={event._id} event={event} onParticipantsUpdate={updateEventParticipants} onEventUpdate={refreshEvents} onFavoriteToggle={refreshEvents} view={view} />))}</div>
-                    )}
-                  </section>
-                  <section>
-                    <div className="flex items-center gap-3 mb-6"><div className="h-8 w-1 bg-gray-500 rounded-full"></div><h2 className="text-2xl font-semibold text-[#a78bfa]">Past Events</h2><span className="px-2.5 py-1 bg-gray-500/20 text-gray-300 rounded-full text-sm">{pastEvents.length}</span></div>
-                    {pastEvents.length === 0 ? (<div className="bg-[#1a1629] bg-opacity-95 rounded-xl p-8 text-center border border-[#271E37]"><p className="text-gray-400 text-lg">No past events to show.</p><p className="text-gray-500 mt-2">Events will appear here after they end.</p></div>) : (<div className="space-y-6">{pastEvents.map(event => (<EventCard key={event._id} event={event} onParticipantsUpdate={updateEventParticipants} onEventUpdate={refreshEvents} onFavoriteToggle={refreshEvents} view={view} />))}</div>)}
-                  </section>
+                  {/* My Created Workshops Section - Only for professors */}
+                  {currentUserType === 'professor' && myCreatedWorkshops.length > 0 && (
+                    <Box sx={{ mb: 4 }}>
+                      <Accordion defaultExpanded sx={{ bgcolor: 'transparent', boxShadow: 'none', '&:before': { display: 'none' } }}>
+                        <AccordionSummary expandIcon={<ExpandMoreIcon />} sx={{ px: 2 }}>
+                          <Stack direction="row" spacing={1} alignItems="center">
+                            <Typography variant="h5" sx={{ fontWeight: 600 }}>
+                              My Created Workshops
+                            </Typography>
+                            <Chip label={myCreatedWorkshops.length} size="small" color="secondary" />
+                          </Stack>
+                        </AccordionSummary>
+                        <AccordionDetails sx={{ px: 0, pb: 2 }}>
+                          {/* Upcoming Created Workshops */}
+                          {upcomingCreatedWorkshops.length > 0 && (
+                            <Box sx={{ pl: 2, mb: 2 }}>
+                              <Accordion defaultExpanded sx={{ bgcolor: 'transparent', boxShadow: 'none', '&:before': { display: 'none' } }}>
+                                <AccordionSummary expandIcon={<ExpandMoreIcon />} sx={{ px: 2 }}>
+                                  <Typography variant="h6" sx={{ fontWeight: 600 }}>
+                                    Upcoming ({upcomingCreatedWorkshops.length})
+                                  </Typography>
+                                </AccordionSummary>
+                                <AccordionDetails sx={{ px: 0 }}>
+                                  <Box
+                                    sx={{
+                                      display: 'flex',
+                                      flexWrap: 'wrap',
+                                      gap: 3,
+                                    }}
+                                  >
+                                    {upcomingCreatedWorkshops.map(event => {
+                                      const { avgRating, ratingCount } = calculateRating(event)
+                                      return (
+                                        <Box key={event._id} sx={{ flex: '1 1 280px', minWidth: 0 }}>
+                                          <EventCard
+                                            event={event}
+                                            avgRating={avgRating}
+                                            ratingCount={ratingCount}
+                                            onClick={() => setSelectedEvent(event)}
+                                          />
+                                        </Box>
+                                      )
+                                    })}
+                                  </Box>
+                                </AccordionDetails>
+                              </Accordion>
+                            </Box>
+                          )}
+
+                          {/* Past Created Workshops */}
+                          {pastCreatedWorkshops.length > 0 && (
+                            <Box sx={{ pl: 2 }}>
+                              <Accordion defaultExpanded sx={{ bgcolor: 'transparent', boxShadow: 'none', '&:before': { display: 'none' } }}>
+                                <AccordionSummary expandIcon={<ExpandMoreIcon />} sx={{ px: 2 }}>
+                                  <Typography variant="h6" sx={{ fontWeight: 600 }}>
+                                    Past ({pastCreatedWorkshops.length})
+                                  </Typography>
+                                </AccordionSummary>
+                                <AccordionDetails sx={{ px: 0 }}>
+                                  <Box
+                                    sx={{
+                                      display: 'flex',
+                                      flexWrap: 'wrap',
+                                      gap: 3,
+                                    }}
+                                  >
+                                    {pastCreatedWorkshops.map(event => {
+                                      const { avgRating, ratingCount } = calculateRating(event)
+                                      return (
+                                        <Box key={event._id} sx={{ flex: '1 1 280px', minWidth: 0 }}>
+                                          <EventCard
+                                            event={event}
+                                            avgRating={avgRating}
+                                            ratingCount={ratingCount}
+                                            onClick={() => setSelectedEvent(event)}
+                                          />
+                                        </Box>
+                                      )
+                                    })}
+                                  </Box>
+                                </AccordionDetails>
+                              </Accordion>
+                            </Box>
+                          )}
+                        </AccordionDetails>
+                      </Accordion>
+                    </Box>
+                  )}
+
+                  <Box sx={{ mb: 4 }}>
+                    <Accordion defaultExpanded sx={{ bgcolor: 'transparent', boxShadow: 'none', '&:before': { display: 'none' } }}>
+                      <AccordionSummary expandIcon={<ExpandMoreIcon />} sx={{ px: 2 }}>
+                        <Stack direction="row" spacing={1} alignItems="center">
+                          <Typography variant="h5" sx={{ fontWeight: 600 }}>
+                            Upcoming Events
+                          </Typography>
+                          <Chip label={upcomingEvents.length} size="small" color="success" />
+                        </Stack>
+                      </AccordionSummary>
+                      <AccordionDetails sx={{ px: 0, pb: 2 }}>
+                        {upcomingEvents.length === 0 ? (
+                          <Card>
+                            <CardContent sx={{ textAlign: 'center', py: 6 }}>
+                              <Typography variant="body1" color="text.secondary" gutterBottom>
+                                No upcoming events scheduled.
+                              </Typography>
+                              <Typography variant="body2" color="text.secondary">
+                                Check back later for new events!
+                              </Typography>
+                            </CardContent>
+                          </Card>
+                        ) : (
+                          <Box
+                            sx={{
+                              display: 'flex',
+                              flexWrap: 'wrap',
+                              gap: 3,
+                            }}
+                          >
+                            {upcomingEvents.map(event => {
+                              const { avgRating, ratingCount } = calculateRating(event)
+                              return (
+                                <Box key={event._id} sx={{ flex: '1 1 280px', minWidth: 0 }}>
+                                  <EventCard
+                                    event={event}
+                                    avgRating={avgRating}
+                                    ratingCount={ratingCount}
+                                    onClick={() => setSelectedEvent(event)}
+                                  />
+                                </Box>
+                              )
+                            })}
+                          </Box>
+                        )}
+                      </AccordionDetails>
+                    </Accordion>
+                  </Box>
+
+                  <Box>
+                    <Accordion defaultExpanded sx={{ bgcolor: 'transparent', boxShadow: 'none', '&:before': { display: 'none' } }}>
+                      <AccordionSummary expandIcon={<ExpandMoreIcon />} sx={{ px: 2 }}>
+                        <Stack direction="row" spacing={1} alignItems="center">
+                          <Typography variant="h5" sx={{ fontWeight: 600 }}>
+                            Past Events
+                          </Typography>
+                          <Chip label={pastEvents.length} size="small" />
+                        </Stack>
+                      </AccordionSummary>
+                      <AccordionDetails sx={{ px: 0, pb: 2 }}>
+                        {pastEvents.length === 0 ? (
+                          <Card>
+                            <CardContent sx={{ textAlign: 'center', py: 6 }}>
+                              <Typography variant="body1" color="text.secondary" gutterBottom>
+                                No past events to show.
+                              </Typography>
+                              <Typography variant="body2" color="text.secondary">
+                                Events will appear here after they end.
+                              </Typography>
+                            </CardContent>
+                          </Card>
+                        ) : (
+                          <Box
+                            sx={{
+                              display: 'flex',
+                              flexWrap: 'wrap',
+                              gap: 3,
+                            }}
+                          >
+                            {pastEvents.map(event => {
+                              const { avgRating, ratingCount } = calculateRating(event)
+                              return (
+                                <Box key={event._id} sx={{ flex: '1 1 280px', minWidth: 0 }}>
+                                  <EventCard
+                                    event={event}
+                                    avgRating={avgRating}
+                                    ratingCount={ratingCount}
+                                    onClick={() => setSelectedEvent(event)}
+                                  />
+                                </Box>
+                              )
+                            })}
+                          </Box>
+                        )}
+                      </AccordionDetails>
+                    </Accordion>
+                  </Box>
                 </>
               )}
             </>
-          )
-        )}
-      </PageContainer>
-    );
-  }
-
-  return (
-    <DashboardLayout>
-      <div className="max-w-7xl mx-auto p-6">
-        <div className="flex flex-col sm:flex-row justify-between items-center gap-4 mb-8">
-          <div>
-            <h1 className="text-3xl font-bold mb-2" style={{ color: theme.palette.primary.main }}>Events</h1>
-            <p className="text-gray-400">Discover and join upcoming events at your university</p>
-          </div>
-          <Button
-            onClick={() => navigate(dashboardPath)}
-            variant="contained"
-            color="primary"
-            size="large"
-            className="flex items-center gap-2"
-          >
-            <svg 
-              className="w-5 h-5 transform transition-transform group-hover:-translate-x-1" 
-              fill="none" 
-              stroke="currentColor" 
-              viewBox="0 0 24 24"
-            >
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-            </svg>
-            Back to Dashboard
-          </Button>
-        </div>
-
-        {/* Admin & Events Office Reports Toggle */}
-        {(currentUserType === 'events_office' || currentUserType === 'admin') && (
-          <div className="bg-[#1a1629] rounded-xl p-4 mb-6 border border-[#271E37]">
-            <div className="flex gap-2">
-              <button
-                onClick={() => setShowReports(false)}
-                className={`px-4 py-2 rounded-lg transition-colors ${
-                  !showReports
-                    ? 'bg-[#7c3aed] text-white'
-                    : 'bg-[#271E37] text-gray-300 hover:bg-[#3d2b5a]'
-                }`}
-              >
-                📋 Events List
-              </button>
-              <button
-                onClick={() => {setShowReports(true); setReportView('sales')}}
-                className={`px-4 py-2 rounded-lg transition-colors ${
-                  showReports && reportView === 'sales'
-                    ? 'bg-[#7c3aed] text-white'
-                    : 'bg-[#271E37] text-gray-300 hover:bg-[#3d2b5a]'
-                }`}
-              >
-                💰 Sales Report
-              </button>
-              <button
-                onClick={() => {setShowReports(true); setReportView('attendees')}}
-                className={`px-4 py-2 rounded-lg transition-colors ${
-                  showReports && reportView === 'attendees'
-                    ? 'bg-[#7c3aed] text-white'
-                    : 'bg-[#271E37] text-gray-300 hover:bg-[#3d2b5a]'
-                }`}
-              >
-                👥 Attendees Report
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* Sales Summary (only when in sales report view) */}
-        {showReports && reportView === 'sales' && (currentUserType === 'events_office' || currentUserType === 'admin') && (
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
-            <div className="bg-[#1a1629] border border-[#271E37] rounded-xl p-4">
-              <p className="text-gray-400 text-sm">Total Revenue</p>
-              <p className="text-2xl font-bold text-green-400 mt-1">${salesSummary.totalRevenue.toFixed(2)}</p>
-            </div>
-            <div className="bg-[#1a1629] border border-[#271E37] rounded-xl p-4">
-              <p className="text-gray-400 text-sm">Paid Attendees</p>
-              <p className="text-2xl font-bold text-blue-400 mt-1">{salesSummary.totalPaidAttendees}</p>
-            </div>
-            <div className="bg-[#1a1629] border border-[#271E37] rounded-xl p-4">
-              <p className="text-gray-400 text-sm">Total Registered</p>
-              <p className="text-2xl font-bold text-purple-400 mt-1">{salesSummary.totalRegisteredAttendees}</p>
-            </div>
-          </div>
-        )}
-        
-        <div className="mb-8 flex items-center gap-3 flex-wrap">
-          <input
-            type="text"
-            value={search}
-            onChange={e => setSearch(e.target.value)}
-            placeholder="Search by event name, type, or organizer..."
-            className="w-full sm:w-96 px-4 py-2 rounded-lg bg-[#1a1629] border border-[#271E37] text-gray-200 focus:outline-none focus:ring-2 focus:ring-[#a78bfa] transition-all"
-          />
-
-          {/* Professor filter */}
-          <input
-            type="text"
-            value={professorFilter}
-            onChange={e => setProfessorFilter(e.target.value)}
-            placeholder="Professor name (workshops & conferences)"
-            className="w-full sm:w-80 px-4 py-2 rounded-lg bg-[#1a1629] border border-[#271E37] text-gray-200 focus:outline-none focus:ring-2 focus:ring-[#a78bfa] transition-all"
-          />
-
-          {/* Location filter */}
-          <input
-            type="text"
-            value={locationFilter}
-            onChange={e => setLocationFilter(e.target.value)}
-            placeholder="Location"
-            className="w-full sm:w-64 px-4 py-2 rounded-lg bg-[#1a1629] border border-[#271E37] text-gray-200 focus:outline-none focus:ring-2 focus:ring-[#a78bfa] transition-all"
-          />
-
-          {/* Start / End Date filters */}
-          <input
-            type="date"
-            value={startDateFilter}
-            onChange={e => setStartDateFilter(e.target.value)}
-            className="px-3 py-2 rounded-lg bg-[#1a1629] border border-[#271E37] text-gray-200 focus:outline-none focus:ring-2 focus:ring-[#a78bfa]"
-            title="Start date"
-          />
-          <input
-            type="date"
-            value={endDateFilter}
-            onChange={e => setEndDateFilter(e.target.value)}
-            className="px-3 py-2 rounded-lg bg-[#1a1629] border border-[#271E37] text-gray-200 focus:outline-none focus:ring-2 focus:ring-[#a78bfa]"
-            title="End date"
-          />
-
-          {/* Date validation message */}
-          {dateError && (
-            <div className="w-full sm:w-auto text-sm text-red-400 mt-2">{dateError}</div>
           )}
+        </Stack>
+      </Container>
+      {selectedEvent && (
+        <Dialog
+          open
+          onClose={() => setSelectedEvent(null)}
+          maxWidth="md"
+          fullWidth
+        >
+          <DialogTitle sx={{ pb: 1 }}>
+            <Typography variant="h5" sx={{ fontWeight: 600, mb: 1 }}>
+              {selectedEvent.eventName}
+            </Typography>
+            <Chip
+              label={selectedEvent.eventType.toUpperCase()}
+              size="small"
+            />
+          </DialogTitle>
+          <DialogContent dividers sx={{ p: 0 }}>
+            <Stack spacing={0} sx={{ width: '100%' }}>
+              {/* Description Section */}
+              <Box sx={{ p: 3 }}>
+                <Typography variant="subtitle2" color="text.secondary" gutterBottom sx={{ fontWeight: 600, textTransform: 'uppercase', letterSpacing: 0.5 }}>
+                  About this Event
+                </Typography>
+                <Typography variant="body1" color="text.primary" sx={{ lineHeight: 1.6 }}>
+                  {selectedEvent.description || 'Details for this event will be shared soon.'}
+                </Typography>
+              </Box>
 
-          {/* Sort by date */}
-          <select
-            value={sortBy}
-            onChange={e => setSortBy(e.target.value as any)}
-            className="px-3 py-2 rounded-lg bg-[#1a1629] border border-[#271E37] text-gray-200 focus:outline-none focus:ring-2 focus:ring-[#a78bfa]"
-          >
-            <option value="">Default sort</option>
-            <option value="date:asc">Date ↑ (earliest first)</option>
-            <option value="date:desc">Date ↓ (latest first)</option>
-          </select>
+              <Divider />
 
-          {/* Event type filter */}
-          <select
-            value={filterEventType}
-            onChange={e => setFilterEventType(e.target.value as any)}
-            className="px-4 py-2 rounded-lg bg-[#1a1629] border border-[#271E37] text-gray-200 focus:outline-none focus:ring-2 focus:ring-[#a78bfa]"
-          >
-            <option value="">All types</option>
-            <option value="workshop">Workshop</option>
-            <option value="trip">Trip</option>
-            <option value="bazaar">Bazaar</option>
-            <option value="booth">Booth</option>
-            <option value="conference">Conference</option>
-          </select>
+              {/* Details Grid */}
+              <Box sx={{ p: 3, display: 'flex', flexWrap: 'wrap', gap: 2 }}>
+                {/* Date & Time */}
+                <Box sx={{ p: 2, bgcolor: 'action.hover', borderRadius: 2, border: '1px solid', borderColor: 'divider', flex: '1 1 200px' }}>
+                  <Stack spacing={1}>
+                    <Stack direction="row" spacing={1} alignItems="center">
+                      <CalendarMonthRoundedIcon fontSize="small" color="primary" />
+                      <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>Date & Time</Typography>
+                    </Stack>
+                    <Typography variant="body2" color="text.secondary">
+                      {formatDateRange(selectedEvent.startTime, selectedEvent.endTime)}
+                    </Typography>
+                  </Stack>
+                </Box>
 
-          {/* Show upcoming only toggle (when searching/filtering) */}
-          {useServerFilters && (
-            <button
-              onClick={() => setShowUpcomingOnly(v => !v)}
-              className={`px-4 py-2 rounded-lg font-medium transition-all duration-200 border ${showUpcomingOnly ? 'bg-[#a78bfa] text-white border-[#a78bfa]' : 'bg-[#1a1629] text-[#a78bfa] border-[#a78bfa]'}`}
-            >
-              {showUpcomingOnly ? 'Showing Upcoming Only' : 'Show Upcoming Only'}
-            </button>
-          )}
+                {/* Location */}
+                <Box sx={{ p: 2, bgcolor: 'action.hover', borderRadius: 2, border: '1px solid', borderColor: 'divider', flex: '1 1 200px' }}>
+                  <Stack spacing={1}>
+                    <Stack direction="row" spacing={1} alignItems="center">
+                      <PlaceRoundedIcon fontSize="small" color="primary" />
+                      <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>Location</Typography>
+                    </Stack>
+                    <Typography variant="body2" color="text.secondary">
+                      {selectedEvent.location || 'Location TBA'}
+                    </Typography>
+                  </Stack>
+                </Box>
 
-          {!(currentUserType === 'events_office' || currentUserType === 'eventsoffice' || currentUserType === 'admin') && (
-            <button
-              onClick={() => setShowOnlyMine(v => !v)}
-              className={`px-4 py-2 rounded-lg font-medium transition-all duration-200 border border-[#a78bfa] ${showOnlyMine ? 'bg-[#a78bfa] text-white' : 'bg-[#1a1629] text-[#a78bfa]'}`}
-            >
-              {showOnlyMine ? 'Show All Events' : 'Show Only My Registered Events'}
-            </button>
-          )}
-
-          {/* Show archived events toggle */}
-          {currentUserType === 'events_office' && (
-            <button
-              onClick={() => {
-                setShowArchived(v => !v);
-                setRefreshTrigger(prev => prev + 1);
-              }}
-              className={`px-4 py-2 rounded-lg font-medium transition-all duration-200 border ${showArchived ? 'bg-[#a78bfa] text-white border-[#a78bfa]' : 'bg-[#1a1629] text-[#a78bfa] border-[#a78bfa]'}`}
-            >
-              {showArchived ? 'Showing Active Events' : 'Show Archived Events'}
-            </button>
-          )}
-
-          {(search.trim() || professorFilter.trim() || filterEventType || locationFilter.trim() || startDateFilter || endDateFilter || sortBy) && (
-            <button
-              onClick={() => { setSearch(''); setProfessorFilter(''); setFilterEventType(''); setLocationFilter(''); setStartDateFilter(''); setEndDateFilter(''); setSortBy(''); setDateError(null); setShowUpcomingOnly(false); setRefreshTrigger(prev => prev + 1) }}
-              className="px-4 py-2 rounded-lg font-medium bg-[#332447] text-white hover:bg-[#3f2a57] transition-all border border-[#4a3466]"
-            >
-              Clear
-            </button>
-          )}
-          
-          {/* Manual refresh button */}
-          <button
-            onClick={refreshEvents}
-            className="px-4 py-2 rounded-lg font-medium bg-[#1a1629] text-[#a78bfa] border border-[#a78bfa] hover:bg-[#a78bfa] hover:text-white transition-all duration-200 flex items-center gap-2"
-          >
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-            </svg>
-            Refresh Events
-          </button>
-
-          {/* View toggle */}
-          <ToggleButtonGroup
-            value={view}
-            exclusive
-            onChange={(e, v) => { if (v) setView(v) }}
-            size="small"
-            aria-label="view"
-            className="ml-auto"
-          >
-            <ToggleButton value="grid" aria-label="grid view">
-              <GridViewIcon fontSize="small" />
-            </ToggleButton>
-            <ToggleButton value="list" aria-label="list view">
-              <ViewListIcon fontSize="small" />
-            </ToggleButton>
-          </ToggleButtonGroup>
-
-          {(currentUserType === 'events_office' || currentUserType === 'eventsoffice') && (
-            <button
-              onClick={() => navigate('/my-conferences')}
-              className="px-4 py-2 rounded-lg font-medium bg-[#7c3aed] text-white hover:bg-[#6d28d9] transition-colors duration-200"
-            >
-              My Conferences
-            </button>
-          )}
-        </div>
-
-        {loading ? (
-          <div className="text-center py-16">
-            <div className="inline-block animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-[#a78bfa]"></div>
-            <p className="text-gray-400 mt-4 text-lg">Loading events...</p>
-          </div>
-        ) : error ? (
-          <div className="bg-red-900/20 border border-red-500 rounded-xl p-6 text-red-200 flex items-center gap-3">
-            <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-            </svg>
-            {error}
-          </div>
-        ) : showReports && (currentUserType === 'events_office' || currentUserType === 'admin') ? (
-          // Reports View for Events Office and Admin
-          <div className="bg-[#1a1629] rounded-xl border border-[#271E37] overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full">
-                <thead className="bg-[#271E37]">
-                  <tr>
-                    <th className="px-6 py-4 text-left text-sm font-semibold text-[#a78bfa]">Event Name</th>
-                    <th className="px-6 py-4 text-left text-sm font-semibold text-[#a78bfa]">Type</th>
-                    <th className="px-6 py-4 text-left text-sm font-semibold text-[#a78bfa]">Date</th>
-                    {reportView === 'sales' ? (
-                      <>
-                        <th className="px-6 py-4 text-right text-sm font-semibold text-[#a78bfa]">Price</th>
-                        <th className="px-6 py-4 text-right text-sm font-semibold text-[#a78bfa]">Paid</th>
-                        <th className="px-6 py-4 text-right text-sm font-semibold text-[#a78bfa]">Revenue</th>
-                      </>
-                    ) : (
-                      <>
-                        <th className="px-6 py-4 text-right text-sm font-semibold text-[#a78bfa]">Registered</th>
-                        <th className="px-6 py-4 text-center text-sm font-semibold text-[#a78bfa]">Actions</th>
-                      </>
-                    )}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#271E37]">
-                  {reportView === 'sales' ? (
-                    salesData.map((sale) => (
-                      <tr key={sale.eventId} className="hover:bg-[#271E37] transition-colors">
-                        <td className="px-6 py-4">
-                          <div>
-                            <p className="text-white font-medium">{sale.eventName}</p>
-                            <p className="text-sm text-gray-400">{sale.location || 'N/A'}</p>
-                          </div>
-                        </td>
-                        <td className="px-6 py-4">
-                          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-[#7c3aed] bg-opacity-20 text-[#a78bfa] capitalize">
-                            {sale.eventType}
-                          </span>
-                        </td>
-                        <td className="px-6 py-4 text-gray-300">
-                          {new Date(sale.startTime).toLocaleDateString()}
-                        </td>
-                        <td className="px-6 py-4 text-right text-gray-300">
-                          ${sale.price.toFixed(2)}
-                        </td>
-                        <td className="px-6 py-4 text-right text-gray-300">
-                          {sale.paidCount}
-                        </td>
-                        <td className="px-6 py-4 text-right font-semibold text-green-400">
-                          ${sale.revenue.toFixed(2)}
-                        </td>
-                      </tr>
-                    ))
-                  ) : (
-                    events.map((event) => (
-                      <tr key={event._id} className="hover:bg-[#271E37] transition-colors">
-                        <td className="px-6 py-4">
-                          <div>
-                            <p className="text-white font-medium">{event.eventName}</p>
-                            <p className="text-sm text-gray-400">{event.location || 'N/A'}</p>
-                          </div>
-                        </td>
-                        <td className="px-6 py-4">
-                          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-[#7c3aed] bg-opacity-20 text-[#a78bfa] capitalize">
-                            {event.eventType}
-                          </span>
-                        </td>
-                        <td className="px-6 py-4 text-gray-300">
-                          {new Date(event.startTime).toLocaleDateString()}
-                        </td>
-                        <td className="px-6 py-4 text-right text-gray-300">
-                          {(event.participants?.length || 0)}
-                        </td>
-                        <td className="px-6 py-4 text-center">
-                          <button
-                            onClick={() => exportAttendees(event._id, event.eventName)}
-                            disabled={exportingEventId === event._id}
-                            className="bg-[#7c3aed] hover:bg-[#6d28d9] text-white px-4 py-1 rounded text-sm disabled:opacity-50 disabled:cursor-not-allowed"
-                          >
-                            {exportingEventId === event._id ? 'Exporting...' : '📥 Export'}
-                          </button>
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-            
-            {((reportView === 'sales' && salesData.length === 0) || (reportView === 'attendees' && events.length === 0)) && (
-              <div className="text-center py-12">
-                <p className="text-gray-400">No data available</p>
-              </div>
-            )}
-          </div>
-        ) : (
-          <>
-            {useServerFilters ? (
-              <section className="mb-12">
-                <div className="flex items-center gap-3 mb-6">
-                  <div className="h-8 w-1 bg-blue-500 rounded-full"></div>
-                  <h2 className="text-2xl font-semibold text-[#a78bfa]">
-                    Search Results
-                  </h2>
-                  {(startDateFilter || endDateFilter) && (
-                    <span className="ml-3 text-sm text-gray-300">
-                      Date: {startDateFilter || 'any'} 17 {endDateFilter || 'any'}
-                    </span>
-                  )}
-                  <span className="px-2.5 py-1 bg-blue-500/20 text-blue-300 rounded-full text-sm">
-                    {filteredEvents.length}
-                  </span>
-                </div>
-                {filteredEvents.length === 0 ? (
-                  <div className="bg-[#1a1629] bg-opacity-95 rounded-xl p-8 text-center border border-[#271E37]">
-                    <svg className="w-12 h-12 text-gray-500 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                    </svg>
-                    <p className="text-gray-400 text-lg">No events match your search.</p>
-                    <p className="text-gray-500 mt-2">Try a different keyword or clear filters.</p>
-                  </div>
-                ) : (
-                  <div className={view === 'grid' ? 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6' : 'space-y-6'}>
-                      {filteredEvents.map(event => (
-                      <EventCard 
-                        key={event._id} 
-                        event={event} 
-                        onParticipantsUpdate={updateEventParticipants}
-                        onEventUpdate={refreshEvents}
-                        onFavoriteToggle={refreshEvents}
-                        view={view}
-                      />
-                    ))}
-                  </div>
+                {/* Organized By */}
+                {typeof selectedEvent.ownerId === 'object' && selectedEvent.ownerId !== null && (
+                  <Box sx={{ p: 2, bgcolor: 'action.hover', borderRadius: 2, border: '1px solid', borderColor: 'divider', flex: '1 1 200px' }}>
+                    <Stack spacing={1}>
+                      <Stack direction="row" spacing={1} alignItems="center">
+                        <BusinessIcon fontSize="small" color="primary" />
+                        <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>Organized by</Typography>
+                      </Stack>
+                      <Typography variant="body2" color="text.secondary">
+                        {getDisplayName(selectedEvent.ownerId)}
+                      </Typography>
+                    </Stack>
+                  </Box>
                 )}
-              </section>
+
+                {/* Registration Deadline */}
+                <Box sx={{ p: 2, bgcolor: 'action.hover', borderRadius: 2, border: '1px solid', borderColor: 'divider', flex: '1 1 200px' }}>
+                  <Stack spacing={1}>
+                    <Stack direction="row" spacing={1} alignItems="center">
+                      <CalendarMonthRoundedIcon fontSize="small" color="primary" />
+                      <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>Deadline</Typography>
+                    </Stack>
+                    <Typography variant="body2" color="text.secondary">
+                      {selectedEvent.registrationDeadline
+                        ? formatDateRange(selectedEvent.registrationDeadline)
+                        : 'Not announced'}
+                    </Typography>
+                  </Stack>
+                </Box>
+
+                {/* Capacity */}
+                {'capacity' in selectedEvent && selectedEvent.capacity && (
+                  <Box sx={{ p: 2, bgcolor: 'action.hover', borderRadius: 2, border: '1px solid', borderColor: 'divider', flex: '1 1 200px' }}>
+                    <Stack spacing={1}>
+                      <Stack direction="row" spacing={1} alignItems="center">
+                        <PeopleIcon fontSize="small" color="primary" />
+                        <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>Capacity</Typography>
+                      </Stack>
+                      <Typography variant="body2" color="text.secondary">
+                        {selectedEvent.capacity} participants
+                        {'participants' in selectedEvent && selectedEvent.participants && (
+                          <Typography component="span" variant="caption" display="block">
+                            ({selectedEvent.participants.length} registered)
+                          </Typography>
+                        )}
+                      </Typography>
+                    </Stack>
+                  </Box>
+                )}
+
+                {/* Price */}
+                {'price' in selectedEvent && selectedEvent.price !== undefined && (
+                  <Box sx={{ p: 2, bgcolor: 'action.hover', borderRadius: 2, border: '1px solid', borderColor: 'divider', flex: '1 1 200px' }}>
+                    <Stack spacing={1}>
+                      <Stack direction="row" spacing={1} alignItems="center">
+                        <AttachMoneyIcon fontSize="small" color="primary" />
+                        <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>Price</Typography>
+                      </Stack>
+                      <Typography variant="body2" color="text.secondary">
+                        {selectedEvent.price === 0 ? 'Free' : `$${selectedEvent.price}`}
+                      </Typography>
+                    </Stack>
+                  </Box>
+                )}
+
+                {/* Faculty */}
+                {'faculty' in selectedEvent && selectedEvent.faculty && (
+                  <Box sx={{ p: 2, bgcolor: 'action.hover', borderRadius: 2, border: '1px solid', borderColor: 'divider', flex: '1 1 200px' }}>
+                    <Stack spacing={1}>
+                      <Stack direction="row" spacing={1} alignItems="center">
+                        <SchoolIcon fontSize="small" color="primary" />
+                        <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>Faculty</Typography>
+                      </Stack>
+                      <Typography variant="body2" color="text.secondary">
+                        {selectedEvent.faculty}
+                      </Typography>
+                    </Stack>
+                  </Box>
+                )}
+
+                {/* Professors */}
+                {professorNames.length > 0 && (
+                  <Box sx={{ p: 2, bgcolor: 'action.hover', borderRadius: 2, border: '1px solid', borderColor: 'divider', flex: '1 1 100%' }}>
+                    <Stack spacing={1}>
+                      <Stack direction="row" spacing={1} alignItems="center">
+                        <SchoolIcon fontSize="small" color="primary" />
+                        <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>Professors Participating</Typography>
+                      </Stack>
+                      {loadingProfessors ? (
+                        <CircularProgress size={16} />
+                      ) : (
+                        <Typography variant="body2" color="text.secondary">
+                          {professorNames.join(', ')}
+                        </Typography>
+                      )}
+                    </Stack>
+                  </Box>
+                )}
+
+                {/* Agenda */}
+                {'fullAgenda' in selectedEvent && selectedEvent.fullAgenda && (
+                  <Box sx={{ p: 2, bgcolor: 'action.hover', borderRadius: 2, border: '1px solid', borderColor: 'divider', flex: '1 1 100%' }}>
+                    <Stack spacing={1}>
+                      <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>Agenda</Typography>
+                      <Typography variant="body2" color="text.secondary" sx={{ whiteSpace: 'pre-wrap' }}>
+                        {selectedEvent.fullAgenda}
+                      </Typography>
+                    </Stack>
+                  </Box>
+                )}
+
+                {/* Website */}
+                {'websiteLink' in selectedEvent && selectedEvent.websiteLink && (
+                  <Box sx={{ p: 2, bgcolor: 'action.hover', borderRadius: 2, border: '1px solid', borderColor: 'divider', flex: '1 1 200px' }}>
+                    <Stack spacing={1}>
+                      <Stack direction="row" spacing={1} alignItems="center">
+                        <LinkIcon fontSize="small" color="primary" />
+                        <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>Website</Typography>
+                      </Stack>
+                      <Typography variant="body2" color="text.secondary" sx={{ wordBreak: 'break-all' }}>
+                        <a
+                          href={selectedEvent.websiteLink}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          style={{ color: 'inherit', textDecoration: 'underline' }}
+                        >
+                          {selectedEvent.websiteLink}
+                        </a>
+                      </Typography>
+                    </Stack>
+                  </Box>
+                )}
+
+                {/* Budget */}
+                {canSeeSensitiveInfo(selectedEvent) && 'budget' in selectedEvent && selectedEvent.budget && (
+                  <Box sx={{ p: 2, bgcolor: 'action.hover', borderRadius: 2, border: '1px solid', borderColor: 'divider', flex: '1 1 200px' }}>
+                    <Stack spacing={1}>
+                      <Stack direction="row" spacing={1} alignItems="center">
+                        <AttachMoneyIcon fontSize="small" color="primary" />
+                        <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>Budget</Typography>
+                      </Stack>
+                      <Typography variant="body2" color="text.secondary">
+                        ${selectedEvent.budget}
+                        {'fundingSource' in selectedEvent && selectedEvent.fundingSource && (
+                          <Typography component="span" variant="caption" display="block">
+                            (Source: {selectedEvent.fundingSource})
+                          </Typography>
+                        )}
+                      </Typography>
+                    </Stack>
+                  </Box>
+                )}
+              </Box>
+            </Stack>
+          </DialogContent>
+          <DialogActions sx={{ justifyContent: 'space-between', alignItems: 'center' }}>
+            {isAlreadyRegistered(selectedEvent.eventName) && !registrationSuccess ? (
+              <Alert severity="info" sx={{ py: 0, flex: 1, mr: 2 }}>
+                You're already registered for this event.
+              </Alert>
             ) : (
-            <>
-            {/* My Created Workshops Section - Only for professors */}
-            {currentUserType === 'professor' && myCreatedWorkshops.length > 0 && (
-              <section className="mb-12">
-                <div className="flex items-center gap-3 mb-6">
-                  <div className="h-8 w-1 bg-purple-500 rounded-full"></div>
-                  <h2 className="text-2xl font-semibold text-[#a78bfa]">
-                    My Created Workshops
-                  </h2>
-                  <span className="px-2.5 py-1 bg-purple-500/20 text-purple-300 rounded-full text-sm">
-                    {myCreatedWorkshops.length}
-                  </span>
-                </div>
-                
-                {/* Upcoming Created Workshops */}
-                {upcomingCreatedWorkshops.length > 0 && (
-                  <div className="mb-8">
-                    <h3 className="text-lg font-medium text-gray-300 mb-4 flex items-center gap-2">
-                      <svg className="w-5 h-5 text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                      </svg>
-                      Upcoming ({upcomingCreatedWorkshops.length})
-                    </h3>
-                    <div className={view === 'grid' ? 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6' : 'space-y-6'}>
-                      {upcomingCreatedWorkshops.map(event => (
-                        <EventCard 
-                          key={event._id} 
-                          event={event} 
-                          onParticipantsUpdate={updateEventParticipants}
-                          onEventUpdate={refreshEvents}
-                          onFavoriteToggle={refreshEvents}
-                          view={view}
-                        />
-                      ))}
-                    </div>
-                  </div>
-                )}
-                
-                {/* Past Created Workshops */}
-                {pastCreatedWorkshops.length > 0 && (
-                  <div>
-                    <h3 className="text-lg font-medium text-gray-300 mb-4 flex items-center gap-2">
-                      <svg className="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-                      </svg>
-                      Past ({pastCreatedWorkshops.length})
-                    </h3>
-                    <div className={view === 'grid' ? 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6' : 'space-y-6'}>
-                      {pastCreatedWorkshops.map(event => (
-                        <EventCard 
-                          key={event._id} 
-                          event={event} 
-                          onParticipantsUpdate={updateEventParticipants}
-                          onEventUpdate={refreshEvents}
-                          onFavoriteToggle={refreshEvents}
-                          view={view}
-                        />
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </section>
+              <Box sx={{ flex: 1 }} />
             )}
+            <Box sx={{ display: 'flex', gap: 1 }}>
+              <Button
+                onClick={() => {
+                  setSelectedEvent(null)
+                  setRegistrationSuccess(false)
+                  setRegistrationError(null)
+                  setShowReviewForm(false)
+                  setReviewRating(null)
+                  setReviewText('')
+                  setReviewError(null)
+                  setReviewSuccess(false)
+                }}
+              >
+                Close
+              </Button>
+              {requiresRegistration(selectedEvent.eventType) &&
+                !isAlreadyRegistered(selectedEvent.eventName) &&
+                !isRegistrationDeadlinePassed(selectedEvent.registrationDeadline) &&
+                !registrationSuccess && (
+                  <Button
+                    variant="contained"
+                    onClick={handleRegister}
+                    disabled={isRegistering}
+                    startIcon={isRegistering ? <CircularProgress size={16} /> : null}
+                  >
+                    {isRegistering ? 'Registering...' : 'Register Now'}
+                  </Button>
+                )}
+            </Box>
+          </DialogActions>
+        </Dialog>
+      )}
 
-            <section className="mb-12">
-              <div className="flex items-center gap-3 mb-6">
-                <div className="h-8 w-1 bg-green-500 rounded-full"></div>
-                <h2 className="text-2xl font-semibold text-[#a78bfa]">
-                  Upcoming Events
-                </h2>
-                <span className="px-2.5 py-1 bg-green-500/20 text-green-300 rounded-full text-sm">
-                  {upcomingEvents.length}
-                </span>
-              </div>
-              {upcomingEvents.length === 0 ? (
-                <div className="bg-[#1a1629] bg-opacity-95 rounded-xl p-8 text-center border border-[#271E37]">
-                  <svg className="w-12 h-12 text-gray-500 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                  </svg>
-                  <p className="text-gray-400 text-lg">No upcoming events scheduled.</p>
-                  <p className="text-gray-500 mt-2">Check back later for new events!</p>
-                </div>
-              ) : (
-                    <div className={view === 'grid' ? 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6' : 'space-y-6'}>
-                  {upcomingEvents.map(event => (
-                    <EventCard 
-                      key={event._id} 
-                      event={event} 
-                      onParticipantsUpdate={updateEventParticipants}
-                      onEventUpdate={refreshEvents}
-                      onFavoriteToggle={refreshEvents}
-                      view={view}
-                    />
-                  ))}
-                </div>
-              )}
-            </section>
-
-            <section>
-              <div className="flex items-center gap-3 mb-6">
-                <div className="h-8 w-1 bg-gray-500 rounded-full"></div>
-                <h2 className="text-2xl font-semibold text-[#a78bfa]">
-                  Past Events
-                </h2>
-                <span className="px-2.5 py-1 bg-gray-500/20 text-gray-300 rounded-full text-sm">
-                  {pastEvents.length}
-                </span>
-              </div>
-              {pastEvents.length === 0 ? (
-                <div className="bg-[#1a1629] bg-opacity-95 rounded-xl p-8 text-center border border-[#271E37]">
-                  <svg className="w-12 h-12 text-gray-500 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
-                  </svg>
-                  <p className="text-gray-400 text-lg">No past events to show.</p>
-                  <p className="text-gray-500 mt-2">Events will appear here after they end.</p>
-                </div>
-              ) : (
-                <div className="space-y-6">
-                  {pastEvents.map(event => (
-                    <EventCard 
-                      key={event._id} 
-                      event={event} 
-                      onParticipantsUpdate={updateEventParticipants}
-                      onEventUpdate={refreshEvents}
-                      onFavoriteToggle={refreshEvents}
-                      view={view}
-                    />
-                  ))}
-                </div>
-              )}
-            </section>
-            </>
-            )}
-          </>
-        )}
-      </div>
+      {/* Payment Modal */}
+      {showPaymentModal && paymentData && (
+        <PaymentModal
+          isOpen={showPaymentModal}
+          onClose={() => {
+            setShowPaymentModal(false)
+            setPaymentData(null)
+          }}
+          eventId={paymentData.eventId}
+          eventName={paymentData.eventName}
+          amount={paymentData.amount}
+          registrationData={paymentData.registrationData}
+          onPaymentSuccess={() => {
+            setShowPaymentModal(false)
+            setPaymentData(null)
+            setRegistrationSuccess(true)
+            if (selectedEvent) {
+              setRegisteredEvents(prev => new Set([...prev, selectedEvent.eventName.toLowerCase().trim()]))
+            }
+            refreshEvents()
+          }}
+        />
+      )}
     </DashboardLayout>
   )
 }
