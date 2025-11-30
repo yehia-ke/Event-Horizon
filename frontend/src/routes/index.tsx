@@ -138,7 +138,6 @@ const AppRoutes: React.FC = () => {
       <Route path="/court-schedules" element={<ProtectedRoute allowedRoles={['student', 'staff', 'professor', 'ta']}><CourtSchedule /></ProtectedRoute>} />
       <Route path="/courts/reserve/:type" element={<ProtectedRoute allowedRoles={['student', 'staff', 'professor', 'ta']}><CourtReserveByType /></ProtectedRoute>} />
       <Route path="/courts/day/:date" element={<ProtectedRoute allowedRoles={['student', 'staff', 'professor', 'ta']}><CourtDayAvailability /></ProtectedRoute>} />
-      <Route path="/gym-schedule" element={<ProtectedRoute allowedRoles={['student', 'staff', 'professor', 'ta']}><GymSchedule publicView={true} /></ProtectedRoute>} />
       <Route path="/loyalty-partners" element={<ProtectedRoute allowedRoles={['student', 'staff', 'ta', 'professor', 'events_office', 'admin']}><LoyaltyPartners /></ProtectedRoute>} />
 
       <Route path="*" element={<NotFound />} />
