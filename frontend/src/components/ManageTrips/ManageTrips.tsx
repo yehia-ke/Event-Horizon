@@ -108,12 +108,18 @@ export function ManageTrips({ isOpen, onClose, selectedTrip }: ManageTripsProps)
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    // Clear previous messages
+    setMessage('');
+    setErrors({});
+    
     // client-side validation
     const validationErrors: Record<string, string> = {};
     const name = (formData.eventName || '').toString().trim();
     const location = (formData.location || '').toString().trim();
     const description = (formData.description || '').toString().trim();
-    const price = Number(formData.price ?? 0); // Default to 0 (free) if not provided
+    const price = formData.price !== undefined && formData.price !== null && formData.price !== '' 
+      ? Number(formData.price) 
+      : 0; // Default to 0 (free) if not provided
     const capacity = Number(formData.capacity ?? NaN);
     const start = formData.startTime ? new Date(formData.startTime) : null;
     const end = formData.endTime ? new Date(formData.endTime) : null;
@@ -128,6 +134,7 @@ export function ManageTrips({ isOpen, onClose, selectedTrip }: ManageTripsProps)
     // Price is optional - can be 0 for free trips
     if (Number.isNaN(price)) validationErrors.price = 'Price must be a valid number';
     else if (price < 0) validationErrors.price = 'Price cannot be negative';
+    else if (price > 999999.99) validationErrors.price = 'Price cannot exceed $999,999.99';
     if (Number.isNaN(capacity)) validationErrors.capacity = 'Capacity is required and must be a number';
     else if (!Number.isInteger(capacity) || capacity <= 0) validationErrors.capacity = 'Capacity must be a positive integer';
     if (start && end && start >= end) validationErrors.endTime = 'End time must be after start time';
@@ -135,49 +142,58 @@ export function ManageTrips({ isOpen, onClose, selectedTrip }: ManageTripsProps)
 
     if (Object.keys(validationErrors).length > 0) {
       setErrors(validationErrors);
-      setMessage('Please fix the highlighted fields');
+      setMessage('❌ Please fix the highlighted fields');
       return;
     }
 
     try {
-      // Ensure backend-required discriminator field is present
-      const payload: Partial<Trip> = { ...formData, eventType: 'trip' };
+      // Prepare payload with proper type conversion and defaults
+      const payload: any = {
+        eventName: name,
+        location,
+        description,
+        startTime: formData.startTime,
+        endTime: formData.endTime,
+        registrationDeadline: formData.registrationDeadline,
+        price,
+        capacity,
+        eventType: 'trip',
+        excludedUserTypes: formData.excludedUserTypes || [],
+        allowedUserIds: formData.allowedUserIds || []
+      };
+
+      console.log('ManageTrips - Submitting payload:', payload);
 
       if (editingId) {
-        // log payload for debugging
-  console.log('ManageTrips - update payload:', payload);
-        await updateTrip(editingId, payload as Partial<Trip>);
+        await updateTrip(editingId, payload);
         setMessage("✅ Trip updated successfully");
       } else {
-        // createEvent will add its own `type` field. strip eventType from the cast so types align
-  const createPayload = { ...payload } as unknown as Omit<Trip, '_id' | 'eventType'>;
-  console.log('ManageTrips - create payload:', createPayload);
-  console.log('ManageTrips - calling createEvent...');
-  const result = await createEvent(createPayload);
-  console.log('ManageTrips - createEvent result:', result);
+        const result = await createEvent(payload);
+        console.log('ManageTrips - createEvent result:', result);
         setMessage("✅ Trip created successfully");
       }
-      setEditingId(null);
-      setErrors({});
-      // close modal and let parent refresh the trip list
-      onClose()
+      
+      // Wait a moment to show success message before closing
+      setTimeout(() => {
+        setEditingId(null);
+        setFormData({});
+        setErrors({});
+        onClose();
+      }, 1000);
     } catch (error: unknown) {
       console.error("Error saving trip:", error);
-      console.error("Error type:", typeof error);
-      console.error("Error details:", JSON.stringify(error, null, 2));
 
       let errorMessage = "❌ Failed to save trip"
       if (typeof error === 'object' && error !== null) {
         const err = error as Record<string, unknown>
-        console.error("Error object keys:", Object.keys(err));
         const body = err.body as Record<string, unknown> | undefined
         if (body && typeof body.message === 'string') {
-          errorMessage = body.message
+          errorMessage = `❌ ${body.message}`
         } else if (typeof err.message === 'string') {
-          errorMessage = err.message
+          errorMessage = `❌ ${err.message}`
         }
       } else if (typeof error === 'string') {
-        errorMessage = error
+        errorMessage = `❌ ${error}`
       }
 
       setMessage(errorMessage)
