@@ -5,10 +5,6 @@ import Typography from '@mui/material/Typography'
 import Button from '@mui/material/Button'
 import TextField from '@mui/material/TextField'
 import MenuItem from '@mui/material/MenuItem'
-import ToggleButton from '@mui/material/ToggleButton'
-import ToggleButtonGroup from '@mui/material/ToggleButtonGroup'
-import GridViewIcon from '@mui/icons-material/GridView'
-import ViewListIcon from '@mui/icons-material/ViewList'
 import Grid from '@mui/material/Grid2'
 import Card from '@mui/material/Card'
 import CardContent from '@mui/material/CardContent'
@@ -29,6 +25,10 @@ import AttachMoneyIcon from '@mui/icons-material/AttachMoney'
 import SchoolIcon from '@mui/icons-material/School'
 import BusinessIcon from '@mui/icons-material/Business'
 import LinkIcon from '@mui/icons-material/Link'
+import ExpandMoreIcon from '@mui/icons-material/ExpandMore'
+import Accordion from '@mui/material/Accordion'
+import AccordionSummary from '@mui/material/AccordionSummary'
+import AccordionDetails from '@mui/material/AccordionDetails'
 import { alpha } from '@mui/material/styles'
 import { useEffect, useState } from 'react'
 import type { Event } from '../../api/events'
@@ -110,7 +110,7 @@ export default function Events() {
   const [showUpcomingOnly, setShowUpcomingOnly] = useState(false)
   const [showOnlyMine, setShowOnlyMine] = useState(false)
   const [showArchived, setShowArchived] = useState(false)
-  const [view, setView] = useState<'grid' | 'list'>('grid')
+  const [view] = useState<'grid' | 'list'>('grid')
   const [refreshTrigger, setRefreshTrigger] = useState(0)
   const useServerFilters = search.trim().length > 0 || professorFilter.trim().length > 0 || filterEventType !== '' || locationFilter.trim().length > 0 || startDateFilter !== '' || endDateFilter !== '' || sortBy !== ''
 
@@ -346,20 +346,7 @@ export default function Events() {
   }
 
   // Get dashboard path based on user type
-  function getDashboardPath(userType: string | null): string {
-    switch (userType) {
-      case 'student': return '/student'
-      case 'staff': return '/staff'
-      case 'professor': return '/professor'
-      case 'ta': return '/ta'
-      case 'events_office': return '/events-office'
-      case 'admin': return '/admin'
-      case 'vendor': return '/vendor'
-      default: return '/dashboard'
-    }
-  }
 
-  const dashboardPath = getDashboardPath(currentUserType)
 
   // Fetch events from MongoDB
   const fetchEventsFromDB = async (opts?: { q?: string; professorName?: string; eventType?: 'workshop' | 'trip' | 'bazaar' | 'booth' | 'conference'; location?: string; startDate?: string; endDate?: string; sortBy?: 'date:asc' | 'date:desc'; archived?: boolean }) => {
@@ -1074,167 +1061,192 @@ export default function Events() {
                   {/* My Created Workshops Section - Only for professors */}
                   {currentUserType === 'professor' && myCreatedWorkshops.length > 0 && (
                     <Box sx={{ mb: 4 }}>
-                      <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 3 }}>
-                        <Typography variant="h5" sx={{ fontWeight: 600 }}>
-                          My Created Workshops
-                        </Typography>
-                        <Chip label={myCreatedWorkshops.length} size="small" color="secondary" />
-                      </Stack>
+                      <Accordion defaultExpanded sx={{ bgcolor: 'transparent', boxShadow: 'none', '&:before': { display: 'none' } }}>
+                        <AccordionSummary expandIcon={<ExpandMoreIcon />} sx={{ px: 2 }}>
+                          <Stack direction="row" spacing={1} alignItems="center">
+                            <Typography variant="h5" sx={{ fontWeight: 600 }}>
+                              My Created Workshops
+                            </Typography>
+                            <Chip label={myCreatedWorkshops.length} size="small" color="secondary" />
+                          </Stack>
+                        </AccordionSummary>
+                        <AccordionDetails sx={{ px: 0, pb: 2 }}>
+                          {/* Upcoming Created Workshops */}
+                          {upcomingCreatedWorkshops.length > 0 && (
+                            <Accordion defaultExpanded sx={{ bgcolor: 'transparent', boxShadow: 'none', '&:before': { display: 'none' }, pl: 2, mb: 2 }}>
+                              <AccordionSummary expandIcon={<ExpandMoreIcon />} sx={{ px: 2 }}>
+                                <Typography variant="h6" sx={{ fontWeight: 600 }}>
+                                  Upcoming ({upcomingCreatedWorkshops.length})
+                                </Typography>
+                              </AccordionSummary>
+                              <AccordionDetails sx={{ px: 0 }}>
+                                <Box
+                                  sx={{
+                                    display: 'grid',
+                                    gap: 3,
+                                    gridTemplateColumns: {
+                                      xs: 'repeat(auto-fit, minmax(280px, 1fr))',
+                                      lg: `repeat(${Math.min(upcomingCreatedWorkshops.length, 3)}, minmax(0, 1fr))`,
+                                    },
+                                  }}
+                                >
+                                  {upcomingCreatedWorkshops.map(event => {
+                                    const { avgRating, ratingCount } = calculateRating(event)
+                                    return (
+                                      <EventCard
+                                        key={event._id}
+                                        event={event}
+                                        avgRating={avgRating}
+                                        ratingCount={ratingCount}
+                                        onClick={() => setSelectedEvent(event)}
+                                      />
+                                    )
+                                  })}
+                                </Box>
+                              </AccordionDetails>
+                            </Accordion>
+                          )}
 
-                      {/* Upcoming Created Workshops */}
-                      {upcomingCreatedWorkshops.length > 0 && (
-                        <Box sx={{ mb: 4 }}>
-                          <Typography variant="h6" sx={{ mb: 2 }}>
-                            Upcoming ({upcomingCreatedWorkshops.length})
-                          </Typography>
-                          <Box
-                            sx={{
-                              display: 'grid',
-                              gap: 3,
-                              gridTemplateColumns: {
-                                xs: 'repeat(auto-fit, minmax(280px, 1fr))',
-                                lg: `repeat(${Math.min(upcomingCreatedWorkshops.length, 3)}, minmax(0, 1fr))`,
-                              },
-                            }}
-                          >
-                            {upcomingCreatedWorkshops.map(event => {
-                              const { avgRating, ratingCount } = calculateRating(event)
-                              return (
-                                <EventCard
-                                  key={event._id}
-                                  event={event}
-                                  avgRating={avgRating}
-                                  ratingCount={ratingCount}
-                                  onClick={() => setSelectedEvent(event)}
-                                />
-                              )
-                            })}
-                          </Box>
-                        </Box>
-                      )}
-
-                      {/* Past Created Workshops */}
-                      {pastCreatedWorkshops.length > 0 && (
-                        <Box>
-                          <Typography variant="h6" sx={{ mb: 2 }}>
-                            Past ({pastCreatedWorkshops.length})
-                          </Typography>
-                          <Box
-                            sx={{
-                              display: 'grid',
-                              gap: 3,
-                              gridTemplateColumns: {
-                                xs: 'repeat(auto-fit, minmax(280px, 1fr))',
-                                lg: `repeat(${Math.min(pastCreatedWorkshops.length, 3)}, minmax(0, 1fr))`,
-                              },
-                            }}
-                          >
-                            {pastCreatedWorkshops.map(event => {
-                              const { avgRating, ratingCount } = calculateRating(event)
-                              return (
-                                <EventCard
-                                  key={event._id}
-                                  event={event}
-                                  avgRating={avgRating}
-                                  ratingCount={ratingCount}
-                                  onClick={() => setSelectedEvent(event)}
-                                />
-                              )
-                            })}
-                          </Box>
-                        </Box>
-                      )}
+                          {/* Past Created Workshops */}
+                          {pastCreatedWorkshops.length > 0 && (
+                            <Accordion defaultExpanded sx={{ bgcolor: 'transparent', boxShadow: 'none', '&:before': { display: 'none' }, pl: 2 }}>
+                              <AccordionSummary expandIcon={<ExpandMoreIcon />} sx={{ px: 2 }}>
+                                <Typography variant="h6" sx={{ fontWeight: 600 }}>
+                                  Past ({pastCreatedWorkshops.length})
+                                </Typography>
+                              </AccordionSummary>
+                              <AccordionDetails sx={{ px: 0 }}>
+                                <Box
+                                  sx={{
+                                    display: 'grid',
+                                    gap: 3,
+                                    gridTemplateColumns: {
+                                      xs: 'repeat(auto-fit, minmax(280px, 1fr))',
+                                      lg: `repeat(${Math.min(pastCreatedWorkshops.length, 3)}, minmax(0, 1fr))`,
+                                    },
+                                  }}
+                                >
+                                  {pastCreatedWorkshops.map(event => {
+                                    const { avgRating, ratingCount } = calculateRating(event)
+                                    return (
+                                      <EventCard
+                                        key={event._id}
+                                        event={event}
+                                        avgRating={avgRating}
+                                        ratingCount={ratingCount}
+                                        onClick={() => setSelectedEvent(event)}
+                                      />
+                                    )
+                                  })}
+                                </Box>
+                              </AccordionDetails>
+                            </Accordion>
+                          )}
+                        </AccordionDetails>
+                      </Accordion>
                     </Box>
                   )}
 
                   <Box sx={{ mb: 4 }}>
-                    <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 3 }}>
-                      <Typography variant="h5" sx={{ fontWeight: 600 }}>
-                        Upcoming Events
-                      </Typography>
-                      <Chip label={upcomingEvents.length} size="small" color="success" />
-                    </Stack>
-                    {upcomingEvents.length === 0 ? (
-                      <Card>
-                        <CardContent sx={{ textAlign: 'center', py: 6 }}>
-                          <Typography variant="body1" color="text.secondary" gutterBottom>
-                            No upcoming events scheduled.
+                    <Accordion defaultExpanded sx={{ bgcolor: 'transparent', boxShadow: 'none', '&:before': { display: 'none' } }}>
+                      <AccordionSummary expandIcon={<ExpandMoreIcon />} sx={{ px: 2 }}>
+                        <Stack direction="row" spacing={1} alignItems="center">
+                          <Typography variant="h5" sx={{ fontWeight: 600 }}>
+                            Upcoming Events
                           </Typography>
-                          <Typography variant="body2" color="text.secondary">
-                            Check back later for new events!
-                          </Typography>
-                        </CardContent>
-                      </Card>
-                    ) : (
-                      <Box
-                        sx={{
-                          display: 'grid',
-                          gap: 3,
-                          gridTemplateColumns: {
-                            xs: 'repeat(auto-fit, minmax(280px, 1fr))',
-                            lg: `repeat(${Math.min(upcomingEvents.length, 3)}, minmax(0, 1fr))`,
-                          },
-                        }}
-                      >
-                        {upcomingEvents.map(event => {
-                          const { avgRating, ratingCount } = calculateRating(event)
-                          return (
-                            <EventCard
-                              key={event._id}
-                              event={event}
-                              avgRating={avgRating}
-                              ratingCount={ratingCount}
-                              onClick={() => setSelectedEvent(event)}
-                            />
-                          )
-                        })}
-                      </Box>
-                    )}
+                          <Chip label={upcomingEvents.length} size="small" color="success" />
+                        </Stack>
+                      </AccordionSummary>
+                      <AccordionDetails sx={{ px: 0, pb: 2 }}>
+                        {upcomingEvents.length === 0 ? (
+                          <Card>
+                            <CardContent sx={{ textAlign: 'center', py: 6 }}>
+                              <Typography variant="body1" color="text.secondary" gutterBottom>
+                                No upcoming events scheduled.
+                              </Typography>
+                              <Typography variant="body2" color="text.secondary">
+                                Check back later for new events!
+                              </Typography>
+                            </CardContent>
+                          </Card>
+                        ) : (
+                          <Box
+                            sx={{
+                              display: 'grid',
+                              gap: 3,
+                              gridTemplateColumns: {
+                                xs: 'repeat(auto-fit, minmax(280px, 1fr))',
+                                lg: `repeat(${Math.min(upcomingEvents.length, 3)}, minmax(0, 1fr))`,
+                              },
+                            }}
+                          >
+                            {upcomingEvents.map(event => {
+                              const { avgRating, ratingCount } = calculateRating(event)
+                              return (
+                                <EventCard
+                                  key={event._id}
+                                  event={event}
+                                  avgRating={avgRating}
+                                  ratingCount={ratingCount}
+                                  onClick={() => setSelectedEvent(event)}
+                                />
+                              )
+                            })}
+                          </Box>
+                        )}
+                      </AccordionDetails>
+                    </Accordion>
                   </Box>
 
                   <Box>
-                    <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 3 }}>
-                      <Typography variant="h5" sx={{ fontWeight: 600 }}>
-                        Past Events
-                      </Typography>
-                      <Chip label={pastEvents.length} size="small" />
-                    </Stack>
-                    {pastEvents.length === 0 ? (
-                      <Card>
-                        <CardContent sx={{ textAlign: 'center', py: 6 }}>
-                          <Typography variant="body1" color="text.secondary" gutterBottom>
-                            No past events to show.
+                    <Accordion defaultExpanded sx={{ bgcolor: 'transparent', boxShadow: 'none', '&:before': { display: 'none' } }}>
+                      <AccordionSummary expandIcon={<ExpandMoreIcon />} sx={{ px: 2 }}>
+                        <Stack direction="row" spacing={1} alignItems="center">
+                          <Typography variant="h5" sx={{ fontWeight: 600 }}>
+                            Past Events
                           </Typography>
-                          <Typography variant="body2" color="text.secondary">
-                            Events will appear here after they end.
-                          </Typography>
-                        </CardContent>
-                      </Card>
-                    ) : (
-                      <Box
-                        sx={{
-                          display: 'grid',
-                          gap: 3,
-                          gridTemplateColumns: {
-                            xs: 'repeat(auto-fit, minmax(280px, 1fr))',
-                            lg: `repeat(${Math.min(pastEvents.length, 3)}, minmax(0, 1fr))`,
-                          },
-                        }}
-                      >
-                        {pastEvents.map(event => {
-                          const { avgRating, ratingCount } = calculateRating(event)
-                          return (
-                            <EventCard
-                              key={event._id}
-                              event={event}
-                              avgRating={avgRating}
-                              ratingCount={ratingCount}
-                              onClick={() => setSelectedEvent(event)}
-                            />
-                          )
-                        })}
-                      </Box>
-                    )}
+                          <Chip label={pastEvents.length} size="small" />
+                        </Stack>
+                      </AccordionSummary>
+                      <AccordionDetails sx={{ px: 0, pb: 2 }}>
+                        {pastEvents.length === 0 ? (
+                          <Card>
+                            <CardContent sx={{ textAlign: 'center', py: 6 }}>
+                              <Typography variant="body1" color="text.secondary" gutterBottom>
+                                No past events to show.
+                              </Typography>
+                              <Typography variant="body2" color="text.secondary">
+                                Events will appear here after they end.
+                              </Typography>
+                            </CardContent>
+                          </Card>
+                        ) : (
+                          <Box
+                            sx={{
+                              display: 'grid',
+                              gap: 3,
+                              gridTemplateColumns: {
+                                xs: 'repeat(auto-fit, minmax(280px, 1fr))',
+                                lg: `repeat(${Math.min(pastEvents.length, 3)}, minmax(0, 1fr))`,
+                              },
+                            }}
+                          >
+                            {pastEvents.map(event => {
+                              const { avgRating, ratingCount } = calculateRating(event)
+                              return (
+                                <EventCard
+                                  key={event._id}
+                                  event={event}
+                                  avgRating={avgRating}
+                                  ratingCount={ratingCount}
+                                  onClick={() => setSelectedEvent(event)}
+                                />
+                              )
+                            })}
+                          </Box>
+                        )}
+                      </AccordionDetails>
+                    </Accordion>
                   </Box>
                 </>
               )}
