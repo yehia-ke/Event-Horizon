@@ -485,7 +485,7 @@ export async function getAllEvents(req, res, next) {
     // Visibility filtering: hide events that explicitly exclude the requesting user's role
     const userRole = req.user?.role;
     const userId = req.user?.id;
-    const bypassRoles = ['admin', 'events_office']; // roles that bypass allowedUserIds whitelist
+    const bypassRoles = ['admin', 'events_office', 'eventsoffice']; // roles that bypass allowedUserIds whitelist and status filters
 
     // Build role-exclusion filter
     const roleExclusionFilter = userRole

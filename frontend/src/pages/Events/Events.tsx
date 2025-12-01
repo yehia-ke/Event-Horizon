@@ -31,6 +31,10 @@ import StarIcon from '@mui/icons-material/Star'
 import RateReviewIcon from '@mui/icons-material/RateReview'
 import DeleteIcon from '@mui/icons-material/Delete'
 import CancelIcon from '@mui/icons-material/Cancel'
+import CheckCircleIcon from '@mui/icons-material/CheckCircle'
+import PublishIcon from '@mui/icons-material/Publish'
+import BlockIcon from '@mui/icons-material/Block'
+import EditIcon from '@mui/icons-material/Edit'
 import Accordion from '@mui/material/Accordion'
 import AccordionSummary from '@mui/material/AccordionSummary'
 import AccordionDetails from '@mui/material/AccordionDetails'
@@ -38,7 +42,7 @@ import Rating from '@mui/material/Rating'
 import { alpha, useTheme } from '@mui/material/styles'
 import { useEffect, useState } from 'react'
 import type { Event } from '../../api/events'
-import { getAllEvents, getRegisteredUsersForExport, registerForEvent, getUserRegistrations, cancelRegistration, postEventComment, deleteEventComment, getWorkshopParticipants, type WorkshopParticipant, createWorkshop, updateWorkshop, type CreateWorkshopData } from '../../api/events'
+import { getAllEvents, getRegisteredUsersForExport, registerForEvent, getUserRegistrations, cancelRegistration, postEventComment, deleteEventComment, getWorkshopParticipants, type WorkshopParticipant, createWorkshop, updateWorkshop, type CreateWorkshopData, approveWorkshop, publishWorkshop, rejectWorkshop, requestWorkshopEdit, unrequestWorkshopEdit } from '../../api/events'
 import { getFavorites, addFavorite, removeFavorite } from '../../api/favorites'
 import { getCurrentUser } from '../../api/user'
 import { getUserById, getAllProfessors, type Professor } from '../../api/users'
@@ -174,6 +178,11 @@ export default function Events() {
     participants: WorkshopParticipant[];
   } | null>(null)
   const [loadingParticipants, setLoadingParticipants] = useState(false)
+
+  // Events Office workshop management state
+  const [workshopActionLoading, setWorkshopActionLoading] = useState(false)
+  const [workshopActionError, setWorkshopActionError] = useState<string | null>(null)
+  const [workshopActionSuccess, setWorkshopActionSuccess] = useState<string | null>(null)
 
   // Workshop Creation/Editing State
   const [showWorkshopDialog, setShowWorkshopDialog] = useState(false)
@@ -856,6 +865,128 @@ export default function Events() {
     }
   }
 
+  // Events Office: Approve workshop
+  const handleApproveWorkshop = async () => {
+    if (!selectedEvent) return
+    setWorkshopActionLoading(true)
+    setWorkshopActionError(null)
+    setWorkshopActionSuccess(null)
+
+    try {
+      await approveWorkshop(selectedEvent._id)
+      setWorkshopActionSuccess('Workshop approved successfully!')
+      refreshEvents()
+      
+      // Update selected event status
+      setTimeout(() => {
+        setSelectedEvent(null)
+        setWorkshopActionSuccess(null)
+      }, 2000)
+    } catch (error) {
+      setWorkshopActionError(error instanceof Error ? error.message : 'Failed to approve workshop')
+    } finally {
+      setWorkshopActionLoading(false)
+    }
+  }
+
+  // Events Office: Publish workshop
+  const handlePublishWorkshop = async () => {
+    if (!selectedEvent) return
+    setWorkshopActionLoading(true)
+    setWorkshopActionError(null)
+    setWorkshopActionSuccess(null)
+
+    try {
+      await publishWorkshop(selectedEvent._id)
+      setWorkshopActionSuccess('Workshop published successfully!')
+      refreshEvents()
+      
+      // Update selected event status
+      setTimeout(() => {
+        setSelectedEvent(null)
+        setWorkshopActionSuccess(null)
+      }, 2000)
+    } catch (error) {
+      setWorkshopActionError(error instanceof Error ? error.message : 'Failed to publish workshop')
+    } finally {
+      setWorkshopActionLoading(false)
+    }
+  }
+
+  // Events Office: Reject workshop
+  const handleRejectWorkshop = async () => {
+    if (!selectedEvent) return
+    
+    if (!window.confirm(`Are you sure you want to reject "${selectedEvent.eventName}"? This action will notify the professor.`)) {
+      return
+    }
+
+    setWorkshopActionLoading(true)
+    setWorkshopActionError(null)
+    setWorkshopActionSuccess(null)
+
+    try {
+      await rejectWorkshop(selectedEvent._id)
+      setWorkshopActionSuccess('Workshop rejected.')
+      refreshEvents()
+      
+      setTimeout(() => {
+        setSelectedEvent(null)
+        setWorkshopActionSuccess(null)
+      }, 2000)
+    } catch (error) {
+      setWorkshopActionError(error instanceof Error ? error.message : 'Failed to reject workshop')
+    } finally {
+      setWorkshopActionLoading(false)
+    }
+  }
+
+  // Events Office: Request edits
+  const handleRequestEdits = async () => {
+    if (!selectedEvent) return
+    setWorkshopActionLoading(true)
+    setWorkshopActionError(null)
+    setWorkshopActionSuccess(null)
+
+    try {
+      await requestWorkshopEdit(selectedEvent._id)
+      setWorkshopActionSuccess('Edit request sent to professor.')
+      refreshEvents()
+      
+      setTimeout(() => {
+        setSelectedEvent(null)
+        setWorkshopActionSuccess(null)
+      }, 2000)
+    } catch (error) {
+      setWorkshopActionError(error instanceof Error ? error.message : 'Failed to request edits')
+    } finally {
+      setWorkshopActionLoading(false)
+    }
+  }
+
+  // Events Office: Clear edit request
+  const handleClearEditRequest = async () => {
+    if (!selectedEvent) return
+    setWorkshopActionLoading(true)
+    setWorkshopActionError(null)
+    setWorkshopActionSuccess(null)
+
+    try {
+      await unrequestWorkshopEdit(selectedEvent._id)
+      setWorkshopActionSuccess('Edit request cleared.')
+      refreshEvents()
+      
+      setTimeout(() => {
+        setSelectedEvent(null)
+        setWorkshopActionSuccess(null)
+      }, 2000)
+    } catch (error) {
+      setWorkshopActionError(error instanceof Error ? error.message : 'Failed to clear edit request')
+    } finally {
+      setWorkshopActionLoading(false)
+    }
+  }
+
   // Handle favorite toggle
   const handleToggleFavorite = async (eventId: string, e?: React.MouseEvent) => {
     // Prevent card click from firing
@@ -919,8 +1050,9 @@ export default function Events() {
         delete apiParams.archived;
       }
       const fetchedEvents = await getAllEvents(apiParams);
-      console.log('Fetched events count:', fetchedEvents.length)
-      console.log('My workshops:', fetchedEvents.filter((e: any) => e.eventType === 'workshop' && (typeof e.ownerId === 'string' ? e.ownerId : e.ownerId?._id) === currentUserId))
+      console.log('[fetchEventsFromDB] Fetched events count:', fetchedEvents.length)
+      console.log('[fetchEventsFromDB] Current user type:', currentUserType)
+      console.log('[fetchEventsFromDB] All workshops:', fetchedEvents.filter((e: any) => e.eventType === 'workshop').map((e: any) => ({ name: e.eventName, status: e.status })))
       // Only sort client-side if no server-side sorting was requested
       if (!opts?.sortBy) {
         // Default sort: events by start time, upcoming first
@@ -1108,6 +1240,19 @@ export default function Events() {
     // Exceptions: Events Office, Admin, and Professors (for their own/participating workshops)
     const isAdminOrEventsOffice = currentUserType === 'admin' || currentUserType === 'events_office' || currentUserType === 'eventsoffice'
     const isProfessorOwnerOrParticipant = currentUserType === 'professor' && (isOwner || isProfessorParticipant)
+
+    // Debug logging for first event
+    if (event._id === events[0]?._id) {
+      console.log('[Frontend Filter] First event check:', {
+        eventName: event.eventName,
+        eventType: event.eventType,
+        status: 'status' in event ? (event as any).status : 'no status',
+        currentUserType,
+        isAdminOrEventsOffice,
+        isProfessorOwnerOrParticipant,
+        willApplyStatusFilter: !isAdminOrEventsOffice && !isProfessorOwnerOrParticipant
+      })
+    }
 
     if (!isAdminOrEventsOffice && !isProfessorOwnerOrParticipant) {
       // Regular users (students, staff, TAs, vendors) can only see published events
@@ -1740,6 +1885,9 @@ export default function Events() {
                     <div className={view === 'grid' ? 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6' : 'space-y-6'}>
                       {filteredEvents.map(event => {
                         const { avgRating, ratingCount } = calculateRating(event)
+                        const isAdminOrEventsOffice = currentUserType === 'admin' || currentUserType === 'events_office' || currentUserType === 'eventsoffice'
+                        const isWorkshop = event.eventType === 'workshop'
+                        const showBadge = isAdminOrEventsOffice && isWorkshop
                         return (
                           <EventCard
                             key={event._id}
@@ -1749,6 +1897,7 @@ export default function Events() {
                             onClick={() => setSelectedEvent(event)}
                             isFavorited={favoriteEvents.has(event._id)}
                             onToggleFavorite={(e) => handleToggleFavorite(event._id, e)}
+                            showStatusBadge={showBadge}
                           />
                         )
                       })}
@@ -1894,6 +2043,8 @@ export default function Events() {
                               const isWorkshop = event.eventType === 'workshop'
                               const hasNotStarted = new Date(event.startTime) > new Date()
                               const canEdit = isOwner && isWorkshop && hasNotStarted
+                              const isAdminOrEventsOffice = currentUserType === 'admin' || currentUserType === 'events_office' || currentUserType === 'eventsoffice'
+                              const showBadge = isAdminOrEventsOffice && isWorkshop
                               return (
                                 <Box key={event._id} sx={{ flex: '1 1 280px', minWidth: 0 }}>
                                   <EventCard
@@ -1908,6 +2059,7 @@ export default function Events() {
                                       e.stopPropagation()
                                       handleOpenEditWorkshop(event)
                                     }}
+                                    showStatusBadge={showBadge}
                                   />
                                 </Box>
                               )
@@ -1951,6 +2103,9 @@ export default function Events() {
                             {pastEvents.map(event => {
                               const { avgRating, ratingCount } = calculateRating(event)
                               // Past events cannot be edited
+                              const isAdminOrEventsOffice = currentUserType === 'admin' || currentUserType === 'events_office' || currentUserType === 'eventsoffice'
+                              const isWorkshop = event.eventType === 'workshop'
+                              const showBadge = isAdminOrEventsOffice && isWorkshop
                               return (
                                 <Box key={event._id} sx={{ flex: '1 1 280px', minWidth: 0 }}>
                                   <EventCard
@@ -1960,6 +2115,7 @@ export default function Events() {
                                     onClick={() => setSelectedEvent(event)}
                                     isFavorited={favoriteEvents.has(event._id)}
                                     onToggleFavorite={(e) => handleToggleFavorite(event._id, e)}
+                                    showStatusBadge={showBadge}
                                   />
                                 </Box>
                               )
@@ -2442,7 +2598,7 @@ export default function Events() {
           </DialogContent>
           <DialogActions sx={{ justifyContent: 'space-between', alignItems: 'center' }}>
             <Box sx={{ display: 'flex', gap: 1, flex: 1 }}>
-              {isAlreadyRegistered(selectedEvent.eventName) && !registrationSuccess && !unregisterError && (
+              {isAlreadyRegistered(selectedEvent.eventName) && !registrationSuccess && !unregisterError && !workshopActionSuccess && (
                 <Alert severity="info" sx={{ py: 0, flex: 1 }}>
                   You're already registered for this event.
                 </Alert>
@@ -2452,7 +2608,7 @@ export default function Events() {
                   {unregisterError}
                 </Alert>
               )}
-              {registrationSuccess && (
+              {registrationSuccess && !workshopActionSuccess && (
                 <Alert severity="success" sx={{ py: 0, flex: 1 }}>
                   Successfully registered!
                 </Alert>
@@ -2460,6 +2616,16 @@ export default function Events() {
               {reviewSuccess && (
                 <Alert severity="success" sx={{ py: 0, flex: 1 }}>
                   Review submitted successfully!
+                </Alert>
+              )}
+              {workshopActionError && (
+                <Alert severity="error" sx={{ py: 0, flex: 1 }}>
+                  {workshopActionError}
+                </Alert>
+              )}
+              {workshopActionSuccess && (
+                <Alert severity="success" sx={{ py: 0, flex: 1 }}>
+                  {workshopActionSuccess}
                 </Alert>
               )}
             </Box>
@@ -2479,6 +2645,65 @@ export default function Events() {
               >
                 Close
               </Button>
+              {/* Events Office: Workshop Management Actions */}
+              {selectedEvent.eventType === 'workshop' && (currentUserType === 'events_office' || currentUserType === 'eventsoffice') && (
+                <>
+                  {('status' in selectedEvent && (selectedEvent as any).status === 'pending') && (
+                    <>
+                      <Button
+                        variant="contained"
+                        color="success"
+                        startIcon={workshopActionLoading ? <CircularProgress size={16} /> : <CheckCircleIcon />}
+                        onClick={handleApproveWorkshop}
+                        disabled={workshopActionLoading}
+                      >
+                        {workshopActionLoading ? 'Approving...' : 'Approve'}
+                      </Button>
+                      <Button
+                        variant="outlined"
+                        color="error"
+                        startIcon={workshopActionLoading ? <CircularProgress size={16} /> : <BlockIcon />}
+                        onClick={handleRejectWorkshop}
+                        disabled={workshopActionLoading}
+                      >
+                        {workshopActionLoading ? 'Rejecting...' : 'Reject'}
+                      </Button>
+                      {('editRequested' in selectedEvent && (selectedEvent as any).editRequested === true) ? (
+                        <Button
+                          variant="outlined"
+                          color="secondary"
+                          startIcon={workshopActionLoading ? <CircularProgress size={16} /> : <CheckCircleIcon />}
+                          onClick={handleClearEditRequest}
+                          disabled={workshopActionLoading}
+                        >
+                          {workshopActionLoading ? 'Clearing...' : 'Clear Request'}
+                        </Button>
+                      ) : (
+                        <Button
+                          variant="outlined"
+                          color="warning"
+                          startIcon={workshopActionLoading ? <CircularProgress size={16} /> : <EditIcon />}
+                          onClick={handleRequestEdits}
+                          disabled={workshopActionLoading}
+                        >
+                          {workshopActionLoading ? 'Requesting...' : 'Request Edits'}
+                        </Button>
+                      )}
+                    </>
+                  )}
+                  {('status' in selectedEvent && (selectedEvent as any).status === 'approved') && (
+                    <Button
+                      variant="contained"
+                      color="primary"
+                      startIcon={workshopActionLoading ? <CircularProgress size={16} /> : <PublishIcon />}
+                      onClick={handlePublishWorkshop}
+                      disabled={workshopActionLoading}
+                    >
+                      {workshopActionLoading ? 'Publishing...' : 'Publish Workshop'}
+                    </Button>
+                  )}
+                </>
+              )}
               {selectedEvent.eventType === 'workshop' && currentUserType === 'professor' && selectedEvent.ownerId?._id === currentUserId && (
                 <Button
                   variant="outlined"

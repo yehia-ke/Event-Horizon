@@ -38,6 +38,9 @@ export async function optionalAuth(req, res, next) {
   const authHeader = req.headers.authorization || '';
   const [, token] = authHeader.split(' '); // "Bearer <token>"
   
+  console.log('[optionalAuth] Auth header:', authHeader ? 'present' : 'missing');
+  console.log('[optionalAuth] Token:', token ? 'present' : 'missing');
+  
   if (!token) {
     // No token provided, continue without user
     req.user = null;
@@ -46,13 +49,17 @@ export async function optionalAuth(req, res, next) {
 
   try {
     const payload = jwt.verify(token, process.env.JWT_SECRET);
+    console.log('[optionalAuth] Token payload:', payload);
     
     // Fetch current user from DB
     const user = await User.findById(payload.id);
     if (!user) {
+      console.log('[optionalAuth] User not found in DB for id:', payload.id);
       req.user = null;
       return next();
     }
+
+    console.log('[optionalAuth] User authenticated:', { id: user._id.toString(), role: user.role, email: user.email });
 
     // Attach user info to req
     req.user = {
@@ -65,6 +72,7 @@ export async function optionalAuth(req, res, next) {
     next();
   } catch (err) {
     // Invalid token, continue without user
+    console.log('[optionalAuth] Token verification failed:', err.message);
     req.user = null;
     next();
   }
