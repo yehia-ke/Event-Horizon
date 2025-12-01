@@ -29,6 +29,7 @@ import ExpandMoreIcon from '@mui/icons-material/ExpandMore'
 import StarIcon from '@mui/icons-material/Star'
 import RateReviewIcon from '@mui/icons-material/RateReview'
 import DeleteIcon from '@mui/icons-material/Delete'
+import CancelIcon from '@mui/icons-material/Cancel'
 import Accordion from '@mui/material/Accordion'
 import AccordionSummary from '@mui/material/AccordionSummary'
 import AccordionDetails from '@mui/material/AccordionDetails'
@@ -36,7 +37,7 @@ import Rating from '@mui/material/Rating'
 import { alpha, useTheme } from '@mui/material/styles'
 import { useEffect, useState } from 'react'
 import type { Event } from '../../api/events'
-import { getAllEvents, getRegisteredUsersForExport, registerForEvent, getUserRegistrations, postEventComment, deleteEventComment } from '../../api/events'
+import { getAllEvents, getRegisteredUsersForExport, registerForEvent, getUserRegistrations, cancelRegistration, postEventComment, deleteEventComment } from '../../api/events'
 import { getFavorites, addFavorite, removeFavorite } from '../../api/favorites'
 import { getCurrentUser } from '../../api/user'
 import { getUserById } from '../../api/users'
@@ -134,7 +135,10 @@ export default function Events() {
   const [registrationError, setRegistrationError] = useState<string | null>(null)
   const [registrationSuccess, setRegistrationSuccess] = useState(false)
   const [registeredEvents, setRegisteredEvents] = useState<Set<string>>(new Set())
+  const [registrationMap, setRegistrationMap] = useState<Map<string, string>>(new Map())
   const [favoriteEvents, setFavoriteEvents] = useState<Set<string>>(new Set())
+  const [isUnregistering, setIsUnregistering] = useState(false)
+  const [unregisterError, setUnregisterError] = useState<string | null>(null)
   const [showPaymentModal, setShowPaymentModal] = useState(false)
   const [paymentData, setPaymentData] = useState<{
     eventId: string
@@ -199,7 +203,15 @@ export default function Events() {
             .map((reg) => reg.eventName?.toLowerCase().trim())
             .filter((name): name is string => Boolean(name))
         )
+        // Create a map of event names to registration IDs for cancellation
+        const regMap = new Map<string, string>()
+        ;(registrations as Array<{ _id?: string; eventName?: string }>).forEach((reg) => {
+          if (reg._id && reg.eventName) {
+            regMap.set(reg.eventName.toLowerCase().trim(), reg._id)
+          }
+        })
         setRegisteredEvents(eventNames)
+        setRegistrationMap(regMap)
       } catch (error) {
         console.error('Failed to load registrations:', error)
       }
@@ -526,6 +538,59 @@ export default function Events() {
       alert(error instanceof Error ? error.message : 'Failed to delete comment')
     } finally {
       setDeletingCommentId(null)
+    }
+  }
+
+  // Handle unregister
+  const handleUnregister = async () => {
+    if (!selectedEvent) return
+
+    const eventKey = selectedEvent.eventName.toLowerCase().trim()
+    const registrationId = registrationMap.get(eventKey)
+
+    if (!registrationId) {
+      setUnregisterError('Registration ID not found')
+      return
+    }
+
+    if (!window.confirm(`Are you sure you want to cancel your registration for "${selectedEvent.eventName}"? This action cannot be undone.`)) {
+      return
+    }
+
+    setIsUnregistering(true)
+    setUnregisterError(null)
+
+    try {
+      const result = await cancelRegistration(registrationId)
+      
+      // Update local state
+      setRegisteredEvents(prev => {
+        const newSet = new Set(prev)
+        newSet.delete(eventKey)
+        return newSet
+      })
+      setRegistrationMap(prev => {
+        const newMap = new Map(prev)
+        newMap.delete(eventKey)
+        return newMap
+      })
+
+      // Show success message
+      setRegistrationSuccess(true)
+      setRegistrationError(result.message || 'Registration cancelled successfully')
+
+      // Refresh events list
+      refreshEvents()
+
+      // Clear success message after 3 seconds
+      setTimeout(() => {
+        setRegistrationSuccess(false)
+        setRegistrationError(null)
+      }, 3000)
+    } catch (error) {
+      setUnregisterError(error instanceof Error ? error.message : 'Failed to cancel registration')
+    } finally {
+      setIsUnregistering(false)
     }
   }
 
@@ -2082,9 +2147,19 @@ export default function Events() {
           </DialogContent>
           <DialogActions sx={{ justifyContent: 'space-between', alignItems: 'center' }}>
             <Box sx={{ display: 'flex', gap: 1, flex: 1 }}>
-              {isAlreadyRegistered(selectedEvent.eventName) && !registrationSuccess && (
+              {isAlreadyRegistered(selectedEvent.eventName) && !registrationSuccess && !unregisterError && (
                 <Alert severity="info" sx={{ py: 0, flex: 1 }}>
                   You're already registered for this event.
+                </Alert>
+              )}
+              {unregisterError && (
+                <Alert severity="error" sx={{ py: 0, flex: 1 }}>
+                  {unregisterError}
+                </Alert>
+              )}
+              {registrationSuccess && (
+                <Alert severity="success" sx={{ py: 0, flex: 1 }}>
+                  {registrationError || 'Success!'}
                 </Alert>
               )}
               {reviewSuccess && (
@@ -2099,6 +2174,7 @@ export default function Events() {
                   setSelectedEvent(null)
                   setRegistrationSuccess(false)
                   setRegistrationError(null)
+                  setUnregisterError(null)
                   setShowReviewForm(false)
                   setReviewRating(null)
                   setReviewText('')
@@ -2117,6 +2193,19 @@ export default function Events() {
                   Leave Review
                 </Button>
               )}
+              {requiresRegistration(selectedEvent.eventType) &&
+                isAlreadyRegistered(selectedEvent.eventName) &&
+                !registrationSuccess && (
+                  <Button
+                    variant="outlined"
+                    color="error"
+                    onClick={handleUnregister}
+                    disabled={isUnregistering}
+                    startIcon={isUnregistering ? <CircularProgress size={16} /> : <CancelIcon />}
+                  >
+                    {isUnregistering ? 'Cancelling...' : 'Cancel Registration'}
+                  </Button>
+                )}
               {requiresRegistration(selectedEvent.eventType) &&
                 !isAlreadyRegistered(selectedEvent.eventName) &&
                 !isRegistrationDeadlinePassed(selectedEvent.registrationDeadline) &&
