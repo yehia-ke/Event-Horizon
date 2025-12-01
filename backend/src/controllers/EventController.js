@@ -594,13 +594,10 @@ export async function addCommentToEvent(req, res, next) {
       // Check if the user already has a rating entry
       const existingIndex = (event.comments || []).findIndex(c => c.userId && String(c.userId) === String(userId) && c.rating !== undefined && c.rating !== null);
       if (existingIndex !== -1) {
-        // Update the existing rating entry
+        // Update the existing rating entry (both rating and text)
         event.comments[existingIndex].rating = rating
+        event.comments[existingIndex].text = text || event.comments[existingIndex].text
         event.comments[existingIndex].updatedAt = new Date()
-        // If text is provided alongside the rating change, append a separate textual comment so we keep history
-        if (text && text.trim() !== '') {
-          event.comments.push({ userId, rating: undefined, text, createdAt: new Date() })
-        }
       } else {
         // No existing rating by this user; append new entry with rating (and optional text)
         event.comments = event.comments || [];

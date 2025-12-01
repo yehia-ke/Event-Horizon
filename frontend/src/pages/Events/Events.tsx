@@ -26,9 +26,12 @@ import SchoolIcon from '@mui/icons-material/School'
 import BusinessIcon from '@mui/icons-material/Business'
 import LinkIcon from '@mui/icons-material/Link'
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore'
+import StarIcon from '@mui/icons-material/Star'
+import RateReviewIcon from '@mui/icons-material/RateReview'
 import Accordion from '@mui/material/Accordion'
 import AccordionSummary from '@mui/material/AccordionSummary'
 import AccordionDetails from '@mui/material/AccordionDetails'
+import Rating from '@mui/material/Rating'
 import { alpha, useTheme } from '@mui/material/styles'
 import { useEffect, useState } from 'react'
 import type { Event } from '../../api/events'
@@ -40,6 +43,7 @@ import DashboardLayout from '../Student/components/DashboardLayout'
 import PaymentModal from '../../components/PaymentModal/PaymentModal'
 import { getSalesReport, type SalesReportEvent } from '../../api/sales'
 import ExcelJS from 'exceljs'
+import TextareaAutosize from '@mui/material/TextareaAutosize'
 
 // Type for user objects that might be in ownerId
 interface UserReference {
@@ -324,6 +328,63 @@ export default function Events() {
   const hasEventEnded = (endTime?: string) => {
     if (!endTime) return false
     return new Date(endTime).getTime() < Date.now()
+  }
+
+  // Check if user has attended the event (is registered/participated)
+  const hasUserAttended = (event: Event) => {
+    if (!currentUserId) return false
+    
+    // Check if user is in participants list
+    const participants = 'participants' in event && Array.isArray(event.participants)
+      ? event.participants
+      : []
+    const isParticipant = participants.some(
+      (id) => typeof id === 'string' ? id === currentUserId : (id as { _id?: string })?._id === currentUserId
+    )
+    
+    // Check if professor participated in workshop
+    if (currentUserType === 'professor' && event.eventType === 'workshop') {
+      const professorParticipants = 'professorParticipants' in event && Array.isArray(event.professorParticipants)
+        ? event.professorParticipants
+        : []
+      const isProfessorParticipant = professorParticipants.some(
+        (id) => typeof id === 'string' ? id === currentUserId : (id as { _id?: string })?._id === currentUserId
+      )
+      return isParticipant || isProfessorParticipant
+    }
+    
+    return isParticipant
+  }
+
+  // Check if user can rate the event (attended and event has concluded)
+  const canRateEvent = (event: Event) => {
+    return hasUserAttended(event) && hasEventEnded(event.endTime)
+  }
+
+  // Check if user has already rated the event
+  const hasUserRated = (event: Event) => {
+    if (!currentUserId || !event.comments) return false
+    return event.comments.some(
+      (comment) => {
+        // Check both user._id and userId fields (backend uses userId)
+        const userId = comment.user?._id || (typeof comment.user === 'string' ? comment.user : null) || (comment as any).userId
+        const userIdString = typeof userId === 'string' ? userId : userId?._id || userId?.toString()
+        return userIdString === currentUserId && typeof comment.rating === 'number'
+      }
+    )
+  }
+
+  // Get user's existing review
+  const getUserReview = (event: Event) => {
+    if (!currentUserId || !event.comments) return null
+    return event.comments.find(
+      (comment) => {
+        // Check both user._id and userId fields (backend uses userId)
+        const userId = comment.user?._id || (typeof comment.user === 'string' ? comment.user : null) || (comment as any).userId
+        const userIdString = typeof userId === 'string' ? userId : userId?._id || userId?.toString()
+        return userIdString === currentUserId && typeof comment.rating === 'number'
+      }
+    )
   }
 
   // Check if user can see sensitive information (budget, resources)
@@ -1668,6 +1729,77 @@ export default function Events() {
                   </Box>
                 )}
 
+                {/* Ratings and Comments */}
+                {selectedEvent.comments && selectedEvent.comments.length > 0 && (() => {
+                  const { avgRating, ratingCount } = calculateRating(selectedEvent)
+                  const commentsWithText = selectedEvent.comments.filter(c => c.text && c.text.trim())
+                  return (
+                    <Box sx={{ p: 2, bgcolor: 'action.hover', borderRadius: 2, border: '1px solid', borderColor: 'divider', flex: '1 1 100%' }}>
+                      <Stack spacing={2}>
+                        {/* Average Rating */}
+                        {avgRating !== null && (
+                          <Box>
+                            <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 1 }}>
+                              <StarIcon fontSize="small" color="primary" />
+                              <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>Average Rating</Typography>
+                            </Stack>
+                            <Stack direction="row" spacing={1} alignItems="center">
+                              <Rating value={avgRating} precision={0.1} readOnly size="small" />
+                              <Typography variant="body2" color="text.secondary">
+                                {avgRating.toFixed(1)} ({ratingCount} {ratingCount === 1 ? 'review' : 'reviews'})
+                              </Typography>
+                            </Stack>
+                          </Box>
+                        )}
+                        
+                        {/* Comments */}
+                        {commentsWithText.length > 0 && (
+                          <Box>
+                            <Typography variant="subtitle2" sx={{ fontWeight: 600, mb: 1 }}>Reviews</Typography>
+                            <Stack spacing={1.5}>
+                              {commentsWithText.map((comment, idx) => (
+                                <Box key={comment._id || idx} sx={{ p: 1.5, bgcolor: 'background.paper', borderRadius: 1, border: '1px solid', borderColor: 'divider' }}>
+                                  <Stack spacing={0.5}>
+                                    <Stack direction="row" spacing={1} alignItems="center" justifyContent="space-between">
+                                      <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                                        {comment.user?.firstName && comment.user?.lastName
+                                          ? `${comment.user.firstName} ${comment.user.lastName}`
+                                          : comment.user?.name || 'Anonymous'}
+                                      </Typography>
+                                      {typeof comment.rating === 'number' && (
+                                        <Rating value={comment.rating} readOnly size="small" />
+                                      )}
+                                    </Stack>
+                                    <Typography variant="body2" color="text.secondary" sx={{ fontStyle: 'italic' }}>
+                                      {comment.text}
+                                    </Typography>
+                                    <Stack direction="row" spacing={1} alignItems="center">
+                                      {comment.createdAt && (
+                                        <Typography variant="caption" color="text.disabled">
+                                          {new Date(comment.createdAt).toLocaleDateString('en-US', {
+                                            year: 'numeric',
+                                            month: 'short',
+                                            day: 'numeric'
+                                          })}
+                                        </Typography>
+                                      )}
+                                      {comment.updatedAt && comment.updatedAt !== comment.createdAt && (
+                                        <Typography variant="caption" color="text.disabled" sx={{ fontStyle: 'italic' }}>
+                                          (edited)
+                                        </Typography>
+                                      )}
+                                    </Stack>
+                                  </Stack>
+                                </Box>
+                              ))}
+                            </Stack>
+                          </Box>
+                        )}
+                      </Stack>
+                    </Box>
+                  )
+                })()}
+
                 {/* Budget */}
                 {canSeeSensitiveInfo(selectedEvent) && 'budget' in selectedEvent && selectedEvent.budget && (
                   <Box sx={{ p: 2, bgcolor: 'action.hover', borderRadius: 2, border: '1px solid', borderColor: 'divider', flex: '1 1 200px' }}>
@@ -1688,16 +1820,169 @@ export default function Events() {
                   </Box>
                 )}
               </Box>
+
+              {/* User's Existing Review Display */}
+              {canRateEvent(selectedEvent) && hasUserRated(selectedEvent) && !showReviewForm && (() => {
+                const userReview = getUserReview(selectedEvent)
+                if (!userReview) return null
+                return (
+                  <Box sx={{ p: 3, bgcolor: alpha(theme.palette.primary.main, 0.05), borderTop: '1px solid', borderColor: 'divider' }}>
+                    <Stack spacing={2}>
+                      <Stack direction="row" justifyContent="space-between" alignItems="center">
+                        <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>Your Review</Typography>
+                        <Button
+                          size="small"
+                          variant="outlined"
+                          onClick={() => {
+                            setReviewRating(userReview.rating || null)
+                            setReviewText(userReview.text || '')
+                            setShowReviewForm(true)
+                          }}
+                          startIcon={<RateReviewIcon />}
+                        >
+                          Edit Review
+                        </Button>
+                      </Stack>
+                      <Box>
+                        <Typography variant="body2" sx={{ mb: 1, color: 'text.secondary' }}>Rating</Typography>
+                        <Rating value={userReview.rating || 0} readOnly size="large" />
+                      </Box>
+                      {userReview.text && (
+                        <Box>
+                          <Typography variant="body2" sx={{ mb: 1, color: 'text.secondary' }}>Review</Typography>
+                          <Typography variant="body1" color="text.primary">
+                            {userReview.text}
+                          </Typography>
+                        </Box>
+                      )}
+                      {userReview.updatedAt && userReview.updatedAt !== userReview.createdAt && (
+                        <Typography variant="caption" color="text.disabled" sx={{ fontStyle: 'italic' }}>
+                          Last edited: {new Date(userReview.updatedAt).toLocaleDateString('en-US', {
+                            year: 'numeric',
+                            month: 'short',
+                            day: 'numeric'
+                          })}
+                        </Typography>
+                      )}
+                    </Stack>
+                  </Box>
+                )
+              })()}
+
+              {/* Review Form */}
+              {showReviewForm && (
+                <Box 
+                  sx={{ p: 3, bgcolor: alpha(theme.palette.primary.main, 0.05), borderTop: '1px solid', borderColor: 'divider' }}
+                >
+                  <Stack spacing={2}>
+                    <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>{hasUserRated(selectedEvent) ? 'Edit Review' : 'Leave a Review'}</Typography>
+                    
+                    {reviewError && (
+                      <Alert severity="error" onClose={() => setReviewError(null)}>
+                        {reviewError}
+                      </Alert>
+                    )}
+                    
+                    {reviewSuccess && (
+                      <Alert severity="success">
+                        Review submitted successfully!
+                      </Alert>
+                    )}
+
+                    <Box>
+                      <Typography variant="body2" sx={{ mb: 1 }}>Rating *</Typography>
+                      <Rating
+                        value={reviewRating}
+                        onChange={(_, newValue) => setReviewRating(newValue)}
+                        size="large"
+                      />
+                    </Box>
+
+                    <Box>
+                      <Typography variant="body2" sx={{ mb: 1 }}>Your Review (optional)</Typography>
+                      <TextareaAutosize
+                        minRows={3}
+                        maxRows={8}
+                        value={reviewText}
+                        onChange={(e) => {
+                          const words = e.target.value.trim().split(/\s+/).filter(w => w.length > 0)
+                          const limited = words.slice(0, 100).join(' ')
+                          // Preserve trailing space if under limit to keep typing natural
+                          setReviewText(words.length <= 100 ? e.target.value : limited)
+                        }}
+                        placeholder="Share your experience (max 100 words)..."
+                        style={{
+                          width: '100%',
+                          padding: '12px 14px',
+                          resize: 'vertical',
+                          lineHeight: 1.5,
+                          boxSizing: 'border-box',
+                          borderRadius: 8,
+                          border: `1px solid ${theme.palette.divider}`,
+                          background: theme.palette.background.paper,
+                          color: theme.palette.text.primary,
+                          fontFamily: 'inherit',
+                          fontSize: '0.95rem',
+                          wordBreak: 'break-word',
+                          overflowWrap: 'anywhere',
+                          whiteSpace: 'pre-wrap',
+                          hyphens: 'auto',
+                          outline: 'none'
+                        }}
+                      />
+                      <Typography
+                        variant="caption"
+                        sx={{
+                          mt: 0.5,
+                          display: 'block',
+                          color: (theme) => {
+                            const count = reviewText.trim().split(/\s+/).filter(w => w.length > 0).length
+                            return count >= 100 ? theme.palette.error.main : theme.palette.text.secondary
+                          }
+                        }}
+                      >
+                        {reviewText.trim().split(/\s+/).filter(w => w.length > 0).length} / 100 words
+                      </Typography>
+                    </Box>
+
+                    <Stack direction="row" spacing={1} justifyContent="flex-end">
+                      <Button
+                        onClick={() => {
+                          setShowReviewForm(false)
+                          setReviewRating(null)
+                          setReviewText('')
+                          setReviewError(null)
+                        }}
+                      >
+                        Cancel
+                      </Button>
+                      <Button
+                        variant="contained"
+                        onClick={handleSubmitReview}
+                        disabled={!reviewRating || submittingReview}
+                        startIcon={submittingReview ? <CircularProgress size={16} /> : null}
+                      >
+                        {submittingReview ? 'Submitting...' : (selectedEvent && hasUserRated(selectedEvent) ? 'Update Review' : 'Submit Review')}
+                      </Button>
+                    </Stack>
+                  </Stack>
+                </Box>
+              )}
             </Stack>
           </DialogContent>
           <DialogActions sx={{ justifyContent: 'space-between', alignItems: 'center' }}>
-            {isAlreadyRegistered(selectedEvent.eventName) && !registrationSuccess ? (
-              <Alert severity="info" sx={{ py: 0, flex: 1, mr: 2 }}>
-                You're already registered for this event.
-              </Alert>
-            ) : (
-              <Box sx={{ flex: 1 }} />
-            )}
+            <Box sx={{ display: 'flex', gap: 1, flex: 1 }}>
+              {isAlreadyRegistered(selectedEvent.eventName) && !registrationSuccess && (
+                <Alert severity="info" sx={{ py: 0, flex: 1 }}>
+                  You're already registered for this event.
+                </Alert>
+              )}
+              {reviewSuccess && (
+                <Alert severity="success" sx={{ py: 0, flex: 1 }}>
+                  Review submitted successfully!
+                </Alert>
+              )}
+            </Box>
             <Box sx={{ display: 'flex', gap: 1 }}>
               <Button
                 onClick={() => {
@@ -1713,6 +1998,15 @@ export default function Events() {
               >
                 Close
               </Button>
+              {canRateEvent(selectedEvent) && !hasUserRated(selectedEvent) && !showReviewForm && (
+                <Button
+                  variant="outlined"
+                  onClick={() => setShowReviewForm(true)}
+                  startIcon={<RateReviewIcon />}
+                >
+                  Leave Review
+                </Button>
+              )}
               {requiresRegistration(selectedEvent.eventType) &&
                 !isAlreadyRegistered(selectedEvent.eventName) &&
                 !isRegistrationDeadlinePassed(selectedEvent.registrationDeadline) &&
