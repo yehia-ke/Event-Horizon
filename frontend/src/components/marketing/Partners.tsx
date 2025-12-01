@@ -5,14 +5,14 @@ import Typography from '@mui/material/Typography';
 import { motion } from 'framer-motion';
 
 const logos = [
-    'https://eventhorizonmedia.in/wp-content/uploads/2025/07/image-1685087874-removebg-preview-e1751726316628.png',
-    'https://bitsmungoa.co.in/assets/img/sponsors_25/ixigo_logo.png',
-    'https://eventhorizonmedia.in/wp-content/uploads/2025/07/1636390736396.abhibus-logo__1_-removebg-preview.png',
-    'https://eventhorizonmedia.in/wp-content/uploads/2025/07/OIP__1_-removebg-preview-e1751726602361.png',
-    'https://eventhorizonmedia.in/wp-content/uploads/2025/07/iykarxk1i8qhlbrtuwas-e1751728160149.avif',
-    'https://eventhorizonmedia.in/wp-content/uploads/2025/07/BMW-Logo-PNG-150x150.png',
-    'https://bikanervala.com/cdn/shop/files/logo_footer_630488c3-eec9-4f24-a6f9-1aa9346c0083.png?v=1686633966',
-    'https://eventhorizonmedia.in/wp-content/uploads/2025/07/The_Polaris_Store_logo_e39b1034-9d1e-4cc0-9252-75b80d81c53e-e1751727016930.webp',
+    'https://upload.wikimedia.org/wikipedia/commons/thumb/4/4d/Coachella_Festival_Logo.svg/2560px-Coachella_Festival_Logo.svg.png',
+    'https://upload.wikimedia.org/wikipedia/commons/thumb/5/58/Tomorrowland_Logo.svg/1200px-Tomorrowland_Logo.svg.png',
+    'https://upload.wikimedia.org/wikipedia/commons/thumb/a/aa/TED_three_letter_logo.svg/1200px-TED_three_letter_logo.svg.png',
+    'https://upload.wikimedia.org/wikipedia/en/thumb/a/a2/Glastonbury_Festival_Logo.svg/1200px-Glastonbury_Festival_Logo.svg.png',
+    'https://upload.wikimedia.org/wikipedia/commons/thumb/3/36/SXSW_Logo.svg/1200px-SXSW_Logo.svg.png',
+    'https://upload.wikimedia.org/wikipedia/commons/thumb/8/86/Comic-Con_International_logo.svg/1200px-Comic-Con_International_logo.svg.png',
+    'https://upload.wikimedia.org/wikipedia/commons/thumb/2/23/Burning_Man_logo.svg/1200px-Burning_Man_logo.svg.png',
+    'https://upload.wikimedia.org/wikipedia/en/thumb/e/e7/Festival_de_Cannes_Logo.svg/1200px-Festival_de_Cannes_Logo.svg.png',
 ];
 
 export default function Partners() {
