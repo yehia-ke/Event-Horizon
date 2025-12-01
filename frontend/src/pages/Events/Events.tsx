@@ -36,6 +36,8 @@ import PublishIcon from '@mui/icons-material/Publish'
 import BlockIcon from '@mui/icons-material/Block'
 import EditIcon from '@mui/icons-material/Edit'
 import ArchiveIcon from '@mui/icons-material/Archive'
+import QrCodeIcon from '@mui/icons-material/QrCode'
+import DownloadIcon from '@mui/icons-material/Download'
 import Accordion from '@mui/material/Accordion'
 import AccordionSummary from '@mui/material/AccordionSummary'
 import AccordionDetails from '@mui/material/AccordionDetails'
@@ -43,7 +45,7 @@ import Rating from '@mui/material/Rating'
 import { alpha, useTheme } from '@mui/material/styles'
 import { useEffect, useState } from 'react'
 import type { Event } from '../../api/events'
-import { getAllEvents, getRegisteredUsersForExport, registerForEvent, getUserRegistrations, cancelRegistration, postEventComment, deleteEventComment, getWorkshopParticipants, type WorkshopParticipant, createWorkshop, updateWorkshop, type CreateWorkshopData, approveWorkshop, publishWorkshop, rejectWorkshop, requestWorkshopEdit, unrequestWorkshopEdit, archiveEvent, deleteEvent, updateEventRestrictions } from '../../api/events'
+import { getAllEvents, getRegisteredUsersForExport, registerForEvent, getUserRegistrations, cancelRegistration, postEventComment, deleteEventComment, getWorkshopParticipants, type WorkshopParticipant, createWorkshop, updateWorkshop, type CreateWorkshopData, approveWorkshop, publishWorkshop, rejectWorkshop, requestWorkshopEdit, unrequestWorkshopEdit, archiveEvent, deleteEvent, updateEventRestrictions, generateEventQRCode } from '../../api/events'
 import { getFavorites, addFavorite, removeFavorite } from '../../api/favorites'
 import { getCurrentUser } from '../../api/user'
 import { getUserById, getAllProfessors, type Professor } from '../../api/users'
@@ -189,6 +191,11 @@ export default function Events() {
   const [showRestrictionsDialog, setShowRestrictionsDialog] = useState(false)
   const [restrictionsLoading, setRestrictionsLoading] = useState(false)
   const [selectedRestrictions, setSelectedRestrictions] = useState<string[]>([])
+
+  // QR Code state
+  const [showQRDialog, setShowQRDialog] = useState(false)
+  const [qrCodeData, setQRCodeData] = useState<string | null>(null)
+  const [qrLoading, setQRLoading] = useState(false)
 
   // Workshop Creation/Editing State
   const [showWorkshopDialog, setShowWorkshopDialog] = useState(false)
@@ -1049,6 +1056,32 @@ export default function Events() {
     } finally {
       setRestrictionsLoading(false)
     }
+  }
+
+  // Events Office: Generate QR Code
+  const handleGenerateQRCode = async () => {
+    if (!selectedEvent) return
+    setQRLoading(true)
+
+    try {
+      const response = await generateEventQRCode(selectedEvent._id) as { qrCode: string }
+      setQRCodeData(response.qrCode)
+      setShowQRDialog(true)
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'Failed to generate QR code')
+    } finally {
+      setQRLoading(false)
+    }
+  }
+
+  // Download QR Code
+  const handleDownloadQRCode = () => {
+    if (!qrCodeData || !selectedEvent) return
+    
+    const link = document.createElement('a')
+    link.href = qrCodeData
+    link.download = `${selectedEvent.eventName}-QRCode.png`
+    link.click()
   }
 
   // Handle favorite toggle
@@ -2856,6 +2889,19 @@ export default function Events() {
                   Manage Restrictions
                 </Button>
               )}
+              {/* Events Office: Generate QR Code for Bazaars/Career Fairs */}
+              {(currentUserType === 'events_office' || currentUserType === 'eventsoffice' || currentUserType === 'admin') && 
+                (selectedEvent.eventType === 'bazaar' || selectedEvent.eventType === 'booth') && (
+                <Button
+                  variant="outlined"
+                  color="secondary"
+                  startIcon={qrLoading ? <CircularProgress size={16} /> : <QrCodeIcon />}
+                  onClick={handleGenerateQRCode}
+                  disabled={qrLoading}
+                >
+                  {qrLoading ? 'Generating...' : 'Generate QR Code'}
+                </Button>
+              )}
               {/* Events Office: Archive Events */}
               {(currentUserType === 'events_office' || currentUserType === 'eventsoffice' || currentUserType === 'admin') && 
                 !selectedEvent.archived && (
@@ -3372,6 +3418,73 @@ export default function Events() {
             startIcon={restrictionsLoading ? <CircularProgress size={16} /> : null}
           >
             {restrictionsLoading ? 'Saving...' : 'Save Restrictions'}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* QR Code Dialog */}
+      <Dialog
+        open={showQRDialog}
+        onClose={() => {
+          setShowQRDialog(false)
+          setQRCodeData(null)
+        }}
+        maxWidth="sm"
+        fullWidth
+      >
+        <DialogTitle>
+          External Visitor QR Code
+          <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+            {selectedEvent?.eventName}
+          </Typography>
+        </DialogTitle>
+        <DialogContent dividers>
+          <Stack spacing={3} alignItems="center">
+            {qrCodeData ? (
+              <>
+                <Box
+                  sx={{
+                    p: 3,
+                    bgcolor: 'white',
+                    borderRadius: 2,
+                    border: '2px solid',
+                    borderColor: 'divider',
+                    display: 'flex',
+                    justifyContent: 'center',
+                    alignItems: 'center',
+                  }}
+                >
+                  <img 
+                    src={qrCodeData} 
+                    alt="Event QR Code" 
+                    style={{ maxWidth: '100%', height: 'auto', display: 'block' }}
+                  />
+                </Box>
+                <Alert severity="info">
+                  External visitors can scan this QR code to register for the event. Share or print this code at the event entrance.
+                </Alert>
+              </>
+            ) : (
+              <CircularProgress />
+            )}
+          </Stack>
+        </DialogContent>
+        <DialogActions>
+          <Button 
+            onClick={() => {
+              setShowQRDialog(false)
+              setQRCodeData(null)
+            }}
+          >
+            Close
+          </Button>
+          <Button
+            onClick={handleDownloadQRCode}
+            variant="contained"
+            startIcon={<DownloadIcon />}
+            disabled={!qrCodeData}
+          >
+            Download QR Code
           </Button>
         </DialogActions>
       </Dialog>

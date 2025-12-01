@@ -78,6 +78,57 @@ export async function updateEventRestrictions(req, res, next) {
   }
 }
 
+// Generate QR code for external visitors (Events Office only)
+export async function generateEventQRCode(req, res, next) {
+  try {
+    const event = await Event.findById(req.params.id);
+    
+    if (!event) {
+      return res.status(404).json({ message: 'Event not found' });
+    }
+
+    // Only allow QR codes for bazaar and booth (career fair) events
+    if (event.eventType !== 'bazaar' && event.eventType !== 'booth') {
+      return res.status(400).json({ 
+        message: 'QR codes can only be generated for bazaars and career fairs (booths)' 
+      });
+    }
+
+    const QRCode = (await import('qrcode')).default;
+    
+    // Create QR code data with event information
+    const qrData = JSON.stringify({
+      eventId: event._id,
+      eventName: event.eventName,
+      eventType: event.eventType,
+      location: event.location,
+      startTime: event.startTime,
+      endTime: event.endTime,
+      // You can add a URL to a visitor registration page if you have one
+      registrationUrl: `${process.env.FRONTEND_URL || 'http://localhost:5173'}/events/${event._id}/external-visitor`
+    });
+
+    // Generate QR code as data URL
+    const qrCodeDataUrl = await QRCode.toDataURL(qrData, {
+      width: 400,
+      margin: 2,
+      color: {
+        dark: '#000000',
+        light: '#FFFFFF'
+      }
+    });
+
+    res.json({ 
+      success: true, 
+      qrCode: qrCodeDataUrl,
+      eventName: event.eventName,
+      eventType: event.eventType
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
 // Joi schema for optional query parameters (eventType, ownerId, q, professorName)
 const getEventsSchema = Joi.object({
   eventType: Joi.string().valid('workshop', 'trip', 'bazaar', 'booth', 'conference').optional(),

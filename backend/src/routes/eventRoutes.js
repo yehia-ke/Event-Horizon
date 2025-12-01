@@ -27,7 +27,8 @@ import {
   editTrip,
   updateWorkshopEvent,
   sendWorkshopCertificates,
-  updateEventRestrictions
+  updateEventRestrictions,
+  generateEventQRCode
 } from '../controllers/EventController.js';
 import { getEventComments, addCommentToEvent, deleteEventComment } from '../controllers/EventController.js';
 import { isEventsOffice } from '../middleware/isEventsOffice.js';
@@ -87,5 +88,8 @@ router.patch('/:id/archive', authenticateToken, requireEventsOffice, archiveEven
 
 // Update event restrictions (Events Office only)
 router.patch('/:id/restrictions', authenticateToken, requireEventsOffice, updateEventRestrictions);
+
+// Generate QR code for external visitors (Events Office only)
+router.get('/:id/qr-code', authenticateToken, requireEventsOffice, generateEventQRCode);
 
 export default router;

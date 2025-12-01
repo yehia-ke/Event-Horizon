@@ -44,6 +44,10 @@ export async function updateEventRestrictions(eventId: string, excludedUserTypes
   })
 }
 
+export async function generateEventQRCode(eventId: string) {
+  return api(`/api/events/${eventId}/qr-code`, { method: 'GET' })
+}
+
 export interface BaseEvent {
   _id: string
   eventType: 'workshop' | 'trip' | 'bazaar' | 'booth' | 'conference'

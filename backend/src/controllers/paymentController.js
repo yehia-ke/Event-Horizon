@@ -258,13 +258,19 @@ export async function payWithWallet(req, res) {
       return res.status(404).json({ message: 'Event not found' });
     }
 
-    // Only trips require payment
-    if (event.eventType !== 'trip') {
+    // Only trips and workshops can require payment
+    if (event.eventType !== 'trip' && event.eventType !== 'workshop') {
       await session.abortTransaction();
       return res.status(400).json({ message: 'This event does not require payment' });
     }
 
-    const amount = event.price;
+    const amount = event.price || 0;
+    
+    // Check if event actually requires payment
+    if (!amount || amount === 0) {
+      await session.abortTransaction();
+      return res.status(400).json({ message: 'This event is free and does not require payment' });
+    }
 
     // Get user and check wallet balance
     const user = await User.findById(userId).session(session);
