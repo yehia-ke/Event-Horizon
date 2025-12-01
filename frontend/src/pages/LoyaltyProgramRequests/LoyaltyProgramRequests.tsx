@@ -144,9 +144,18 @@ export default function LoyaltyProgramRequests() {
       await approveLoyaltyProgram(request._id);
       alert('Loyalty program approved successfully! All students and staff have been notified.');
       await loadRequests();
-    } catch (e) {
+    } catch (e: any) {
       console.error('Error approving loyalty program:', e);
-      alert('Failed to approve loyalty program');
+      const errorMessage = e?.message || 'Failed to approve loyalty program';
+      if (errorMessage.includes('status: active')) {
+        alert('This loyalty program has already been approved. Refreshing the list...');
+        await loadRequests();
+      } else if (errorMessage.includes('status: rejected')) {
+        alert('This loyalty program has been rejected and cannot be approved.');
+        await loadRequests();
+      } else {
+        alert(`Failed to approve loyalty program: ${errorMessage}`);
+      }
     } finally { setProcessingId(null); }
   }
 
@@ -429,26 +438,35 @@ export default function LoyaltyProgramRequests() {
                         Applied: {new Date(request.createdAt).toLocaleDateString()}
                       </Typography>
 
+                      {request.status !== 'pending' && (
+                        <Chip 
+                          label={request.status.toUpperCase()} 
+                          size="small"
+                          color={request.status === 'active' ? 'success' : request.status === 'rejected' ? 'error' : 'default'}
+                          sx={{ mt: 1 }}
+                        />
+                      )}
+
                       <Stack direction="row" spacing={1} sx={{ mt: 1, justifyContent: 'flex-end' }}>
                         <Button
                           variant="contained"
                           color="success"
                           size="small"
                           startIcon={<CheckCircleIcon />}
-                          disabled={processingId === request._id}
+                          disabled={processingId === request._id || request.status !== 'pending'}
                           onClick={() => handleApprove(request)}
                         >
-                          {processingId === request._id ? 'Processing...' : 'Approve'}
+                          {request.status === 'active' ? 'Approved' : processingId === request._id ? 'Processing...' : 'Approve'}
                         </Button>
                         <Button
                           variant="contained"
                           color="error"
                           size="small"
                           startIcon={<CancelIcon />}
-                          disabled={processingId === request._id}
+                          disabled={processingId === request._id || request.status !== 'pending'}
                           onClick={() => openRejectModal(request)}
                         >
-                          Reject
+                          {request.status === 'rejected' ? 'Rejected' : 'Reject'}
                         </Button>
                       </Stack>
                     </DashboardCard>
