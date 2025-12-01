@@ -365,53 +365,106 @@ export default function AdminHome() {
           ]
 
           return (
-            <Grid container spacing={2}>
+            <Grid container spacing={3}>
               {quickActions.map((action) => (
                 <Grid key={action.title} size={{ xs: 12, sm: 6, md: 3 }}>
                   <Card
                     onClick={() => navigate(action.path)}
                     sx={{
                       height: '100%',
+                      display: 'flex',
+                      flexDirection: 'column',
                       cursor: 'pointer',
                       backdropFilter: 'blur(16px)',
                       background: (theme) => theme.palette.mode === 'dark'
                         ? 'rgba(30, 20, 50, 0.35)'
-                        : 'rgba(255, 255, 255, 0.6)',
+                        : 'rgba(255, 255, 255, 0.35)',
                       border: (theme) => `1px solid ${theme.palette.mode === 'dark' 
                         ? 'rgba(167, 139, 250, 0.2)' 
                         : 'rgba(167, 139, 250, 0.3)'}`,
-                      transition: 'transform 0.15s ease, box-shadow 0.15s ease',
+                      borderRadius: 3,
+                      position: 'relative',
+                      overflow: 'hidden',
+                      transition: 'all 0.3s ease',
+                      boxShadow: (theme) => theme.palette.mode === 'dark'
+                        ? '0 8px 32px rgba(0, 0, 0, 0.4)'
+                        : '0 8px 32px rgba(0, 0, 0, 0.1)',
+                      '&::before': {
+                        content: '""',
+                        position: 'absolute',
+                        top: 0,
+                        left: 0,
+                        right: 0,
+                        bottom: 0,
+                        background: (theme) => theme.palette.mode === 'dark'
+                          ? 'radial-gradient(circle at 50% 0%, rgba(167, 139, 250, 0.1), transparent 70%)'
+                          : 'radial-gradient(circle at 50% 0%, rgba(167, 139, 250, 0.08), transparent 70%)',
+                        opacity: 0,
+                        transition: 'opacity 0.3s ease',
+                      },
                       '&:hover': {
-                        transform: 'translateY(-2px)',
-                        boxShadow: (theme) => `0 8px 24px ${theme.palette.mode === 'dark' ? 'rgba(0,0,0,0.3)' : 'rgba(0,0,0,0.12)'}`,
+                        transform: 'translateY(-8px) scale(1.02)',
+                        background: (theme) => theme.palette.mode === 'dark'
+                          ? 'rgba(50, 40, 70, 0.6)'
+                          : 'rgba(255, 255, 255, 0.7)',
+                        borderColor: 'primary.main',
+                        borderWidth: '2px',
+                        boxShadow: (theme) => theme.palette.mode === 'dark'
+                          ? `0 12px 48px ${theme.palette.primary.main}70, inset 0 0 30px ${theme.palette.primary.main}25`
+                          : `0 12px 48px ${theme.palette.primary.main}40, inset 0 0 30px ${theme.palette.primary.main}15`,
+                        '&::before': {
+                          opacity: 1,
+                        },
                       },
                     }}
                   >
-                    <CardContent>
-                      <Stack direction="row" spacing={2} alignItems="center">
+                    <CardContent sx={{ flexGrow: 1, position: 'relative', zIndex: 1 }}>
+                      <Stack spacing={2}>
                         <Box
                           sx={{
-                            width: 48,
-                            height: 48,
-                            borderRadius: 2,
-                            display: 'grid',
-                            placeItems: 'center',
-                            color: (theme) => getColorFromTheme(theme as Theme, action.color).main,
-                            background: (theme) => (theme.palette.mode === 'dark'
-                              ? getColorFromTheme(theme as Theme, action.color).main + '20'
-                              : getColorFromTheme(theme as Theme, action.color).light + '40'),
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            width: 56,
+                            height: 56,
+                            borderRadius: 2.5,
+                            background: (theme) => {
+                              const pal = getColorFromTheme(theme as Theme, action.color)
+                              const colorMain = pal.main
+                              const colorDark = pal.dark ?? colorMain
+                              return `linear-gradient(135deg, ${colorMain}, ${colorDark})`
+                            },
+                            color: (theme) => theme.palette.common.white,
+                            boxShadow: 'none',
+                            filter: (theme) => theme.palette.mode === 'dark'
+                              ? 'drop-shadow(0 6px 16px rgba(0,0,0,0.6))'
+                              : 'drop-shadow(0 6px 12px rgba(0,0,0,0.12))',
+                            border: (theme) => `2px solid ${theme.palette.mode === 'dark' 
+                              ? 'rgba(255, 255, 255, 0.1)' 
+                              : 'rgba(255, 255, 255, 0.5)'}`,
                           }}
                         >
                           {action.icon}
                         </Box>
-                        <Box>
-                          <Typography variant="subtitle1" fontWeight={700}>
-                            {action.title}
-                          </Typography>
-                          <Typography variant="body2" color="text.secondary">
-                            {action.description}
-                          </Typography>
-                        </Box>
+                        <Typography 
+                          variant="h6" 
+                          component="div"
+                          sx={{
+                            fontWeight: 600,
+                            textShadow: (theme) => theme.palette.mode === 'dark'
+                              ? '0 2px 8px rgba(167, 139, 250, 0.2)'
+                              : 'none',
+                          }}
+                        >
+                          {action.title}
+                        </Typography>
+                        <Typography 
+                          variant="body2" 
+                          color="text.secondary"
+                          sx={{ opacity: 0.85 }}
+                        >
+                          {action.description}
+                        </Typography>
                       </Stack>
                     </CardContent>
                   </Card>
