@@ -37,10 +37,10 @@ import Rating from '@mui/material/Rating'
 import { alpha, useTheme } from '@mui/material/styles'
 import { useEffect, useState } from 'react'
 import type { Event } from '../../api/events'
-import { getAllEvents, getRegisteredUsersForExport, registerForEvent, getUserRegistrations, cancelRegistration, postEventComment, deleteEventComment, getWorkshopParticipants, type WorkshopParticipant } from '../../api/events'
+import { getAllEvents, getRegisteredUsersForExport, registerForEvent, getUserRegistrations, cancelRegistration, postEventComment, deleteEventComment, getWorkshopParticipants, type WorkshopParticipant, createWorkshop, updateWorkshop, type CreateWorkshopData, type UpdateWorkshopData } from '../../api/events'
 import { getFavorites, addFavorite, removeFavorite } from '../../api/favorites'
 import { getCurrentUser } from '../../api/user'
-import { getUserById } from '../../api/users'
+import { getUserById, getAllProfessors, type Professor } from '../../api/users'
 import EventCard from './EventCard'
 import DashboardLayout from '../Student/components/DashboardLayout'
 import Table from '@mui/material/Table'
@@ -174,6 +174,31 @@ export default function Events() {
   } | null>(null)
   const [loadingParticipants, setLoadingParticipants] = useState(false)
 
+  // Workshop Creation/Editing State
+  const [showWorkshopDialog, setShowWorkshopDialog] = useState(false)
+  const [editingWorkshop, setEditingWorkshop] = useState<Event | null>(null)
+  const [workshopFormData, setWorkshopFormData] = useState({
+    workshopName: '',
+    location: 'GUC Cairo',
+    startDate: '',
+    endDate: '',
+    shortDescription: '',
+    fullAgenda: '',
+    facultyResponsible: '',
+    professorParticipants: [] as string[],
+    requiredBudget: 0,
+    fundingSource: 'GUC',
+    extraResources: '',
+    capacity: 30,
+    registrationDeadline: '',
+    price: 0
+  })
+  const [allProfessors, setAllProfessors] = useState<Professor[]>([])
+  const [loadingAllProfessors, setLoadingAllProfessors] = useState(false)
+  const [submittingWorkshop, setSubmittingWorkshop] = useState(false)
+  const [workshopError, setWorkshopError] = useState<string | null>(null)
+  const [workshopSuccess, setWorkshopSuccess] = useState(false)
+
   // Get current user info from JWT
   function getCurrentUserInfo() {
     const token = localStorage.getItem('token')
@@ -207,6 +232,200 @@ export default function Events() {
   // Refresh function to force re-fetch from MongoDB
   function refreshEvents() {
     setRefreshTrigger(prev => prev + 1)
+  }
+
+  // Load all professors for workshop form
+  useEffect(() => {
+    const loadProfessors = async () => {
+      if (currentUserType !== 'professor') return
+      setLoadingAllProfessors(true)
+      try {
+        const response = await getAllProfessors()
+        setAllProfessors(response.professors || [])
+      } catch (error) {
+        console.error('Failed to load professors:', error)
+      } finally {
+        setLoadingAllProfessors(false)
+      }
+    }
+    loadProfessors()
+  }, [currentUserType])
+
+  // Handle workshop form field changes
+  const handleWorkshopFieldChange = (field: string, value: any) => {
+    setWorkshopFormData(prev => ({ ...prev, [field]: value }))
+  }
+
+  // Open create workshop dialog
+  const handleOpenCreateWorkshop = () => {
+    setEditingWorkshop(null)
+    setWorkshopFormData({
+      workshopName: '',
+      location: 'GUC Cairo',
+      startDate: '',
+      endDate: '',
+      shortDescription: '',
+      fullAgenda: '',
+      facultyResponsible: '',
+      professorParticipants: currentUserId ? [currentUserId] : [],
+      requiredBudget: 0,
+      fundingSource: 'GUC',
+      extraResources: '',
+      capacity: 30,
+      registrationDeadline: '',
+      price: 0
+    })
+    setWorkshopError(null)
+    setWorkshopSuccess(false)
+    setShowWorkshopDialog(true)
+  }
+
+  // Open edit workshop dialog
+  const handleOpenEditWorkshop = (workshop: Event) => {
+    setEditingWorkshop(workshop)
+    
+    // Pre-populate form with workshop data
+    const professorIds = 'professorParticipants' in workshop && Array.isArray(workshop.professorParticipants)
+      ? workshop.professorParticipants.map(p => typeof p === 'string' ? p : (p as any)._id)
+      : []
+
+    setWorkshopFormData({
+      workshopName: workshop.eventName || '',
+      location: workshop.location || 'GUC Cairo',
+      startDate: workshop.startTime ? new Date(workshop.startTime).toISOString().slice(0, 16) : '',
+      endDate: workshop.endTime ? new Date(workshop.endTime).toISOString().slice(0, 16) : '',
+      shortDescription: workshop.description || '',
+      fullAgenda: 'fullAgenda' in workshop ? (workshop as any).fullAgenda : '',
+      facultyResponsible: 'faculty' in workshop ? (workshop as any).faculty : '',
+      professorParticipants: professorIds,
+      requiredBudget: 'budget' in workshop ? (workshop as any).budget : 0,
+      fundingSource: 'fundingSource' in workshop ? (workshop as any).fundingSource : 'GUC',
+      extraResources: 'extraResources' in workshop ? (workshop as any).extraResources : '',
+      capacity: 'capacity' in workshop ? (workshop as any).capacity : 30,
+      registrationDeadline: workshop.registrationDeadline ? new Date(workshop.registrationDeadline).toISOString().slice(0, 16) : '',
+      price: 'price' in workshop ? (workshop as any).price || 0 : 0
+    })
+    setWorkshopError(null)
+    setWorkshopSuccess(false)
+    setShowWorkshopDialog(true)
+  }
+
+  // Submit workshop (create or update)
+  const handleSubmitWorkshop = async () => {
+    setSubmittingWorkshop(true)
+    setWorkshopError(null)
+    setWorkshopSuccess(false)
+
+    try {
+      // Validate required fields
+      if (!workshopFormData.workshopName.trim()) {
+        throw new Error('Workshop name is required')
+      }
+      if (!workshopFormData.location.trim()) {
+        throw new Error('Location is required')
+      }
+      if (!workshopFormData.startDate) {
+        throw new Error('Start date and time are required')
+      }
+      if (!workshopFormData.endDate) {
+        throw new Error('End date and time are required')
+      }
+      if (!workshopFormData.shortDescription.trim()) {
+        throw new Error('Short description is required')
+      }
+      if (!workshopFormData.fullAgenda.trim()) {
+        throw new Error('Full agenda is required')
+      }
+      if (!workshopFormData.facultyResponsible.trim()) {
+        throw new Error('Faculty responsible is required')
+      }
+      if (workshopFormData.professorParticipants.length === 0) {
+        throw new Error('At least one professor must be participating')
+      }
+      if (!workshopFormData.fundingSource.trim()) {
+        throw new Error('Funding source is required')
+      }
+      if (!workshopFormData.registrationDeadline) {
+        throw new Error('Registration deadline is required')
+      }
+
+      // Validate dates
+      const startDate = new Date(workshopFormData.startDate)
+      const endDate = new Date(workshopFormData.endDate)
+      const regDeadline = new Date(workshopFormData.registrationDeadline)
+
+      if (endDate < startDate) {
+        throw new Error('End date must be after start date')
+      }
+      if (regDeadline >= startDate) {
+        throw new Error('Registration deadline must be before start date')
+      }
+
+      if (editingWorkshop) {
+        // Update existing workshop
+        const updateData: UpdateWorkshopData = {
+          eventName: workshopFormData.workshopName,
+          location: workshopFormData.location,
+          startTime: workshopFormData.startDate,
+          endTime: workshopFormData.endDate,
+          description: workshopFormData.shortDescription,
+          fullAgenda: workshopFormData.fullAgenda,
+          faculty: workshopFormData.facultyResponsible,
+          professorParticipants: workshopFormData.professorParticipants,
+          budget: workshopFormData.requiredBudget,
+          fundingSource: workshopFormData.fundingSource,
+          extraResources: workshopFormData.extraResources,
+          capacity: workshopFormData.capacity,
+          registrationDeadline: workshopFormData.registrationDeadline,
+          price: workshopFormData.price
+        }
+
+        await updateWorkshop(editingWorkshop._id, updateData)
+        setWorkshopSuccess(true)
+        
+        // Refresh events and close dialog after a short delay
+        setTimeout(() => {
+          refreshEvents()
+          setShowWorkshopDialog(false)
+        }, 1500)
+      } else {
+        // Create new workshop
+        if (!currentUserId) {
+          throw new Error('User not authenticated')
+        }
+
+        const createData: CreateWorkshopData = {
+          workshopName: workshopFormData.workshopName,
+          location: workshopFormData.location,
+          startDate: workshopFormData.startDate,
+          endDate: workshopFormData.endDate,
+          shortDescription: workshopFormData.shortDescription,
+          fullAgenda: workshopFormData.fullAgenda,
+          facultyResponsible: workshopFormData.facultyResponsible,
+          professorParticipants: workshopFormData.professorParticipants,
+          requiredBudget: workshopFormData.requiredBudget,
+          fundingSource: workshopFormData.fundingSource,
+          extraResources: workshopFormData.extraResources,
+          capacity: workshopFormData.capacity,
+          registrationDeadline: workshopFormData.registrationDeadline,
+          price: workshopFormData.price,
+          ownerId: currentUserId
+        }
+
+        await createWorkshop(createData)
+        setWorkshopSuccess(true)
+        
+        // Refresh events and close dialog after a short delay
+        setTimeout(() => {
+          refreshEvents()
+          setShowWorkshopDialog(false)
+        }, 1500)
+      }
+    } catch (error) {
+      setWorkshopError(error instanceof Error ? error.message : 'Failed to save workshop')
+    } finally {
+      setSubmittingWorkshop(false)
+    }
   }
 
   // Load user registrations
@@ -608,7 +827,7 @@ export default function Events() {
 
       // Show success message
       setRegistrationSuccess(true)
-      setRegistrationError(result.message || 'Registration cancelled successfully')
+      setRegistrationError((result as any)?.message || 'Registration cancelled successfully')
 
       // Refresh events list
       refreshEvents()
@@ -935,6 +1154,7 @@ export default function Events() {
 
   const upcomingCreatedWorkshops = myCreatedWorkshops.filter(event => new Date(event.startTime) > new Date())
   const pastCreatedWorkshops = myCreatedWorkshops.filter(event => new Date(event.startTime) <= new Date())
+
   return (
     <DashboardLayout>
       <Container maxWidth="xl" sx={{ py: { xs: 2, sm: 3 }, px: { xs: 2, sm: 3, md: 4 } }}>
@@ -1173,6 +1393,18 @@ export default function Events() {
 
                 {/* Action Buttons Row */}
                 <Stack direction="row" spacing={1} flexWrap="wrap">
+                  {currentUserType === 'professor' && (
+                    <Button
+                      onClick={handleOpenCreateWorkshop}
+                      variant="contained"
+                      size="small"
+                      startIcon={<span>➕</span>}
+                      sx={{ fontWeight: 600 }}
+                    >
+                      Create Workshop
+                    </Button>
+                  )}
+
                   {useServerFilters && (
                     <Button
                       onClick={() => setShowUpcomingOnly(v => !v)}
@@ -1552,6 +1784,11 @@ export default function Events() {
                                             onClick={() => setSelectedEvent(event)}
                                             isFavorited={favoriteEvents.has(event._id)}
                                             onToggleFavorite={(e) => handleToggleFavorite(event._id, e)}
+                                            canEdit={true}
+                                            onEdit={(e) => {
+                                              e.stopPropagation()
+                                              handleOpenEditWorkshop(event)
+                                            }}
                                           />
                                         </Box>
                                       )
@@ -1636,6 +1873,11 @@ export default function Events() {
                           >
                             {upcomingEvents.map(event => {
                               const { avgRating, ratingCount } = calculateRating(event)
+                              const ownerIdString = typeof event.ownerId === 'string' ? event.ownerId : event.ownerId?._id
+                              const isOwner = currentUserId && ownerIdString === currentUserId
+                              const isWorkshop = event.eventType === 'workshop'
+                              const hasNotStarted = new Date(event.startTime) > new Date()
+                              const canEdit = isOwner && isWorkshop && hasNotStarted
                               return (
                                 <Box key={event._id} sx={{ flex: '1 1 280px', minWidth: 0 }}>
                                   <EventCard
@@ -1645,6 +1887,11 @@ export default function Events() {
                                     onClick={() => setSelectedEvent(event)}
                                     isFavorited={favoriteEvents.has(event._id)}
                                     onToggleFavorite={(e) => handleToggleFavorite(event._id, e)}
+                                    canEdit={canEdit}
+                                    onEdit={(e) => {
+                                      e.stopPropagation()
+                                      handleOpenEditWorkshop(event)
+                                    }}
                                   />
                                 </Box>
                               )
@@ -1687,6 +1934,7 @@ export default function Events() {
                           >
                             {pastEvents.map(event => {
                               const { avgRating, ratingCount } = calculateRating(event)
+                              // Past events cannot be edited
                               return (
                                 <Box key={event._id} sx={{ flex: '1 1 280px', minWidth: 0 }}>
                                   <EventCard
@@ -2364,6 +2612,242 @@ export default function Events() {
         <DialogActions>
           <Button onClick={() => setShowParticipants(false)}>
             Close
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* Workshop Creation/Editing Dialog */}
+      <Dialog
+        open={showWorkshopDialog}
+        onClose={() => !submittingWorkshop && setShowWorkshopDialog(false)}
+        maxWidth="md"
+        fullWidth
+      >
+        <DialogTitle>
+          {editingWorkshop ? 'Edit Workshop' : 'Create New Workshop'}
+        </DialogTitle>
+        <DialogContent dividers>
+          <Stack spacing={3} sx={{ pt: 2 }}>
+            {workshopError && (
+              <Alert severity="error" onClose={() => setWorkshopError(null)}>
+                {workshopError}
+              </Alert>
+            )}
+            {workshopSuccess && (
+              <Alert severity="success">
+                Workshop {editingWorkshop ? 'updated' : 'created'} successfully!
+              </Alert>
+            )}
+
+            <TextField
+              label="Workshop Name"
+              value={workshopFormData.workshopName}
+              onChange={(e) => handleWorkshopFieldChange('workshopName', e.target.value)}
+              fullWidth
+              required
+              disabled={submittingWorkshop}
+            />
+
+            <TextField
+              select
+              label="Location"
+              value={workshopFormData.location}
+              onChange={(e) => handleWorkshopFieldChange('location', e.target.value)}
+              fullWidth
+              required
+              disabled={submittingWorkshop}
+            >
+              <MenuItem value="GUC Cairo">GUC Cairo</MenuItem>
+              <MenuItem value="GUC Berlin">GUC Berlin</MenuItem>
+            </TextField>
+
+            <Stack direction="row" spacing={2}>
+              <TextField
+                label="Start Date & Time"
+                type="datetime-local"
+                value={workshopFormData.startDate}
+                onChange={(e) => handleWorkshopFieldChange('startDate', e.target.value)}
+                fullWidth
+                required
+                disabled={submittingWorkshop}
+                InputLabelProps={{ shrink: true }}
+              />
+              <TextField
+                label="End Date & Time"
+                type="datetime-local"
+                value={workshopFormData.endDate}
+                onChange={(e) => handleWorkshopFieldChange('endDate', e.target.value)}
+                fullWidth
+                required
+                disabled={submittingWorkshop}
+                InputLabelProps={{ shrink: true }}
+              />
+            </Stack>
+
+            <TextField
+              label="Registration Deadline"
+              type="datetime-local"
+              value={workshopFormData.registrationDeadline}
+              onChange={(e) => handleWorkshopFieldChange('registrationDeadline', e.target.value)}
+              fullWidth
+              required
+              disabled={submittingWorkshop}
+              InputLabelProps={{ shrink: true }}
+              helperText="Must be before the workshop starts"
+            />
+
+            <TextField
+              label="Short Description"
+              value={workshopFormData.shortDescription}
+              onChange={(e) => handleWorkshopFieldChange('shortDescription', e.target.value)}
+              fullWidth
+              required
+              multiline
+              rows={3}
+              disabled={submittingWorkshop}
+              helperText="Brief overview of the workshop"
+            />
+
+            <TextField
+              label="Full Agenda"
+              value={workshopFormData.fullAgenda}
+              onChange={(e) => handleWorkshopFieldChange('fullAgenda', e.target.value)}
+              fullWidth
+              required
+              multiline
+              rows={5}
+              disabled={submittingWorkshop}
+              helperText="Detailed agenda with schedule and topics"
+            />
+
+            <TextField
+              select
+              label="Faculty Responsible"
+              value={workshopFormData.facultyResponsible}
+              onChange={(e) => handleWorkshopFieldChange('facultyResponsible', e.target.value)}
+              fullWidth
+              required
+              disabled={submittingWorkshop}
+            >
+              <MenuItem value="MET">MET (Media Engineering & Technology)</MenuItem>
+              <MenuItem value="IET">IET (Information Engineering & Technology)</MenuItem>
+              <MenuItem value="Management">Management</MenuItem>
+              <MenuItem value="Pharmacy">Pharmacy</MenuItem>
+              <MenuItem value="Biotechnology">Biotechnology</MenuItem>
+              <MenuItem value="Law">Law</MenuItem>
+              <MenuItem value="Applied Arts & Sciences">Applied Arts & Sciences</MenuItem>
+            </TextField>
+
+            <TextField
+              select
+              label="Professor(s) Participating"
+              value={workshopFormData.professorParticipants}
+              onChange={(e) => handleWorkshopFieldChange('professorParticipants', e.target.value)}
+              fullWidth
+              required
+              disabled={submittingWorkshop || loadingAllProfessors}
+              SelectProps={{
+                multiple: true,
+                renderValue: (selected) => {
+                  const selectedIds = selected as string[]
+                  return selectedIds
+                    .map(id => {
+                      const prof = allProfessors.find(p => p._id === id)
+                      return prof ? `${prof.firstName} ${prof.lastName}` : id
+                    })
+                    .join(', ')
+                }
+              }}
+              helperText="Select one or more professors"
+            >
+              {loadingAllProfessors ? (
+                <MenuItem disabled>
+                  <CircularProgress size={20} />
+                </MenuItem>
+              ) : (
+                allProfessors.map((prof) => (
+                  <MenuItem key={prof._id} value={prof._id}>
+                    {prof.firstName} {prof.lastName} ({prof.email})
+                  </MenuItem>
+                ))
+              )}
+            </TextField>
+
+            <Stack direction="row" spacing={2}>
+              <TextField
+                label="Required Budget"
+                type="number"
+                value={workshopFormData.requiredBudget}
+                onChange={(e) => handleWorkshopFieldChange('requiredBudget', Number(e.target.value))}
+                fullWidth
+                required
+                disabled={submittingWorkshop}
+                InputProps={{ inputProps: { min: 0 } }}
+              />
+              <TextField
+                select
+                label="Funding Source"
+                value={workshopFormData.fundingSource}
+                onChange={(e) => handleWorkshopFieldChange('fundingSource', e.target.value)}
+                fullWidth
+                required
+                disabled={submittingWorkshop}
+              >
+                <MenuItem value="GUC">GUC</MenuItem>
+                <MenuItem value="external">External</MenuItem>
+              </TextField>
+            </Stack>
+
+            <TextField
+              label="Extra Required Resources"
+              value={workshopFormData.extraResources}
+              onChange={(e) => handleWorkshopFieldChange('extraResources', e.target.value)}
+              fullWidth
+              multiline
+              rows={2}
+              disabled={submittingWorkshop}
+              helperText="Optional: List any additional resources needed"
+            />
+
+            <Stack direction="row" spacing={2}>
+              <TextField
+                label="Capacity"
+                type="number"
+                value={workshopFormData.capacity}
+                onChange={(e) => handleWorkshopFieldChange('capacity', Number(e.target.value))}
+                fullWidth
+                required
+                disabled={submittingWorkshop}
+                InputProps={{ inputProps: { min: 1 } }}
+                helperText="Maximum number of participants"
+              />
+              <TextField
+                label="Price (Optional)"
+                type="number"
+                value={workshopFormData.price}
+                onChange={(e) => handleWorkshopFieldChange('price', Number(e.target.value))}
+                fullWidth
+                disabled={submittingWorkshop}
+                InputProps={{ inputProps: { min: 0 } }}
+                helperText="Leave 0 for free workshop"
+              />
+            </Stack>
+          </Stack>
+        </DialogContent>
+        <DialogActions>
+          <Button 
+            onClick={() => setShowWorkshopDialog(false)} 
+            disabled={submittingWorkshop}
+          >
+            Cancel
+          </Button>
+          <Button
+            onClick={handleSubmitWorkshop}
+            variant="contained"
+            disabled={submittingWorkshop}
+            startIcon={submittingWorkshop ? <CircularProgress size={16} /> : null}
+          >
+            {submittingWorkshop ? 'Saving...' : (editingWorkshop ? 'Update Workshop' : 'Create Workshop')}
           </Button>
         </DialogActions>
       </Dialog>

@@ -322,3 +322,74 @@ export async function getBazaarQRCode(bazaarId: string): Promise<{ qrDataUrl: st
     throw error
   }
 }
+
+// Workshop CRUD operations for Professors
+export interface CreateWorkshopData {
+  workshopName: string
+  location: string
+  startDate: string
+  endDate: string
+  shortDescription: string
+  fullAgenda: string
+  facultyResponsible: string
+  professorParticipants: string[]
+  requiredBudget: number
+  fundingSource: string
+  extraResources?: string
+  capacity: number
+  registrationDeadline: string
+  price?: number
+  ownerId: string
+}
+
+export interface UpdateWorkshopData {
+  eventName?: string
+  location?: string
+  startTime?: string
+  endTime?: string
+  description?: string
+  fullAgenda?: string
+  faculty?: string
+  professorParticipants?: string[]
+  budget?: number
+  fundingSource?: string
+  extraResources?: string
+  capacity?: number
+  registrationDeadline?: string
+  price?: number
+}
+
+export async function createWorkshop(data: CreateWorkshopData) {
+  try {
+    return api<Workshop>('/api/events', {
+      method: 'POST',
+      body: JSON.stringify(data)
+    })
+  } catch (error) {
+    console.error('Error creating workshop:', error)
+    throw error
+  }
+}
+
+export async function updateWorkshop(workshopId: string, data: UpdateWorkshopData) {
+  try {
+    return api<Workshop>(`/api/events/workshops/${workshopId}`, {
+      method: 'PUT',
+      body: JSON.stringify(data)
+    })
+  } catch (error) {
+    console.error('Error updating workshop:', error)
+    throw error
+  }
+}
+
+export async function getMyWorkshops(professorId: string) {
+  try {
+    return api<Workshop[]>(`/api/users/professors/${professorId}/workshops`, {
+      method: 'GET'
+    })
+  } catch (error) {
+    console.error('Error fetching my workshops:', error)
+    throw error
+  }
+}

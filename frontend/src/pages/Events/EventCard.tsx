@@ -11,6 +11,7 @@ import CalendarMonthRoundedIcon from '@mui/icons-material/CalendarMonthRounded';
 import PlaceRoundedIcon from '@mui/icons-material/PlaceRounded';
 import FavoriteIcon from '@mui/icons-material/Favorite';
 import FavoriteBorderIcon from '@mui/icons-material/FavoriteBorder';
+import EditIcon from '@mui/icons-material/Edit';
 import IconButton from '@mui/material/IconButton';
 import type { Event } from '../../api/events';
 
@@ -33,9 +34,11 @@ interface EventCardProps {
   onClick?: () => void;
   isFavorited?: boolean;
   onToggleFavorite?: (e: React.MouseEvent) => void;
+  canEdit?: boolean;
+  onEdit?: (e: React.MouseEvent) => void;
 }
 
-export default function EventCard({ event, avgRating, ratingCount = 0, onClick, isFavorited = false, onToggleFavorite }: EventCardProps) {
+export default function EventCard({ event, avgRating, ratingCount = 0, onClick, isFavorited = false, onToggleFavorite, canEdit = false, onEdit }: EventCardProps) {
 
   const getEventImage = (eventType: string): string => {
     const normalizedType = eventType.toLowerCase().replace(/\s+/g, '');
@@ -144,6 +147,29 @@ export default function EventCard({ event, avgRating, ratingCount = 0, onClick, 
             backgroundPosition: 'center',
           }}
         >
+          {canEdit && onEdit && (
+            <IconButton
+              onClick={onEdit}
+              sx={{
+                position: 'absolute',
+                top: 8,
+                left: 8,
+                padding: 0,
+                bgcolor: (theme) => alpha(theme.palette.background.paper, 0.9),
+                '&:hover': {
+                  transform: 'scale(1.15)',
+                  bgcolor: (theme) => theme.palette.background.paper,
+                },
+                transition: 'transform 0.2s ease',
+              }}
+              size="small"
+              disableRipple
+              disableFocusRipple
+              disableTouchRipple
+            >
+              <EditIcon sx={{ color: 'primary.main', fontSize: 20 }} />
+            </IconButton>
+          )}
           {onToggleFavorite && (
             <IconButton
               onClick={onToggleFavorite}
