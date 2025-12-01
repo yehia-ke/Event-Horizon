@@ -36,6 +36,7 @@ import CourtSchedule from '../pages/CourtSchedules/CourtSchedule'
 import CourtDayAvailability from '../pages/CourtSchedules/CourtDayAvailability'
 import CourtReserveByType from '../pages/CourtSchedules/CourtReserveByType'
 import CreateBazaar from '../pages/Bazaar/CreateBazaar'
+import CreateBazaarModalRoute from '../pages/Bazaar/CreateBazaarModalRoute'
 import EditBazaar from '../pages/EditBazaar/editBazaar';
 import VendorApplyPage from "../pages/Vendorapply/VendorApply";
 import LoyaltyPartners from "../pages/LoyaltyPartners/LoyaltyPartners";
@@ -107,7 +108,7 @@ const AppRoutes: React.FC = () => {
         <Route path="polls" element={<Polls />} />
         <Route path="trips" element={<TripsManagement />} />
         <Route path="my-conferences" element={<MyConferences />} />
-        <Route path="bazaars/new" element={<CreateBazaar />} />
+        <Route path="bazaars/new" element={<CreateBazaarModalRoute />} />
         <Route path="bazaars/edit/:id" element={<EditBazaar />} />
         <Route path="events" element={<Events />} />
       </Route>

@@ -22,9 +22,15 @@ import AttachMoneyRoundedIcon from '@mui/icons-material/AttachMoneyRounded';
 import PageContainer from './components/PageContainer';
 import { ManageTrips } from '../../components/ManageTrips/ManageTrips';
 import { getAllEvents, type Trip, type Event } from '../../api/events';
+import Dialog from '@mui/material/Dialog';
+import DialogTitle from '@mui/material/DialogTitle';
+import DialogContent from '@mui/material/DialogContent';
+import DialogActions from '@mui/material/DialogActions';
+import { useTheme } from '@mui/material/styles';
 
 export default function TripsManagement() {
   const navigate = useNavigate();
+  const theme = useTheme();
   const [showManageTrips, setShowManageTrips] = React.useState(false);
   const [trips, setTrips] = React.useState<Trip[]>([]);
   const [selectedTrip, setSelectedTrip] = React.useState<Trip | null>(null);
@@ -61,6 +67,8 @@ export default function TripsManagement() {
   React.useEffect(() => {
     fetchTrips();
   }, []);
+
+  const pageBg = theme.palette.mode === 'dark' ? '#05070a' : '#ffffff';
 
   return (
     <PageContainer
@@ -106,15 +114,41 @@ export default function TripsManagement() {
       }
     >
       {showManageTrips ? (
-        <ManageTrips
-          isOpen={showManageTrips}
-          selectedTrip={selectedTrip}
+        <Dialog
+          open={showManageTrips}
           onClose={() => {
             setShowManageTrips(false);
             setSelectedTrip(null);
-            fetchTrips();
           }}
-        />
+          maxWidth="lg"
+          fullWidth
+          scroll='body'
+          sx={{ '& .MuiDialog-container': { alignItems: 'center', justifyContent: 'center' } }}
+          PaperProps={{ sx: { bgcolor: pageBg, borderRadius: 2, width: '100%', maxWidth: '960px' } }}
+        >
+          <DialogTitle sx={{ pb: 1, bgcolor: pageBg }}>
+            <Stack direction="row" alignItems="center" spacing={1}>
+              <Typography variant="h5" sx={{ fontWeight: 700 }}>{selectedTrip ? 'Edit Trip' : 'Create Trip'}</Typography>
+              <Chip label="TRIP" size="small" sx={{ bgcolor: pageBg }} />
+            </Stack>
+          </DialogTitle>
+          <DialogContent dividers sx={{ p: 0, bgcolor: pageBg, overflow: 'hidden', '&::-webkit-scrollbar': { display: 'none' }, scrollbarWidth: 'none' }}>
+            <Box sx={{ p: 3 }}>
+              <ManageTrips
+                isOpen={true}
+                selectedTrip={selectedTrip}
+                onClose={() => {
+                  setShowManageTrips(false);
+                  setSelectedTrip(null);
+                  fetchTrips();
+                }}
+              />
+            </Box>
+          </DialogContent>
+          <DialogActions sx={{ bgcolor: pageBg }}>
+            <Button onClick={() => { setShowManageTrips(false); setSelectedTrip(null); }} color="inherit">Close</Button>
+          </DialogActions>
+        </Dialog>
       ) : (
         (() => {
           const now = Date.now();
