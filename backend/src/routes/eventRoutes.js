@@ -9,7 +9,8 @@ import {
   deleteRegistration,
   debugUserEventState,
   cancelRegistration,
-  getRegisteredUsersForExport
+  getRegisteredUsersForExport,
+  getWorkshopParticipants
 } from '../controllers/eventRegistrationController.js';
 import { authenticateToken, requireAdmin, requireAdminOrEventsOffice, requireEventsOffice, requireProfessorOrEventsOffice } from '../middleware/auth.js';
 import { 
@@ -73,6 +74,9 @@ router.get('/:eventId/attendees-count', authenticateToken, requireAdminOrEventsO
 
 // Export: get registered users with details for Excel export (admin or events office)
 router.get('/:eventId/registered-users', authenticateToken, requireAdminOrEventsOffice, getRegisteredUsersForExport);
+
+// Get workshop participants (Professor can view their own workshops)
+router.get('/:eventId/participants', authenticateToken, getWorkshopParticipants);
 
 // Delete event route (admin or events office)
 router.delete('/:eventId', authenticateToken, requireAdminOrEventsOffice, deleteEvent);

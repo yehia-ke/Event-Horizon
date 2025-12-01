@@ -37,12 +37,19 @@ import Rating from '@mui/material/Rating'
 import { alpha, useTheme } from '@mui/material/styles'
 import { useEffect, useState } from 'react'
 import type { Event } from '../../api/events'
-import { getAllEvents, getRegisteredUsersForExport, registerForEvent, getUserRegistrations, cancelRegistration, postEventComment, deleteEventComment } from '../../api/events'
+import { getAllEvents, getRegisteredUsersForExport, registerForEvent, getUserRegistrations, cancelRegistration, postEventComment, deleteEventComment, getWorkshopParticipants, type WorkshopParticipant } from '../../api/events'
 import { getFavorites, addFavorite, removeFavorite } from '../../api/favorites'
 import { getCurrentUser } from '../../api/user'
 import { getUserById } from '../../api/users'
 import EventCard from './EventCard'
 import DashboardLayout from '../Student/components/DashboardLayout'
+import Table from '@mui/material/Table'
+import TableBody from '@mui/material/TableBody'
+import TableCell from '@mui/material/TableCell'
+import TableContainer from '@mui/material/TableContainer'
+import TableHead from '@mui/material/TableHead'
+import TableRow from '@mui/material/TableRow'
+import Paper from '@mui/material/Paper'
 import PaymentModal from '../../components/PaymentModal/PaymentModal'
 import { getSalesReport, type SalesReportEvent } from '../../api/sales'
 import ExcelJS from 'exceljs'
@@ -157,6 +164,15 @@ export default function Events() {
   const [loadingProfessors, setLoadingProfessors] = useState(false)
   const [vendorNames, setVendorNames] = useState<string[]>([])
   const [loadingVendors, setLoadingVendors] = useState(false)
+  const [showParticipants, setShowParticipants] = useState(false)
+  const [participantsData, setParticipantsData] = useState<{
+    eventName: string;
+    capacity: number;
+    currentParticipants: number;
+    remainingSpots: number;
+    participants: WorkshopParticipant[];
+  } | null>(null)
+  const [loadingParticipants, setLoadingParticipants] = useState(false)
 
   // Get current user info from JWT
   function getCurrentUserInfo() {
@@ -538,6 +554,21 @@ export default function Events() {
       alert(error instanceof Error ? error.message : 'Failed to delete comment')
     } finally {
       setDeletingCommentId(null)
+    }
+  }
+
+  // Handle view participants
+  const handleViewParticipants = async (event: Event) => {
+    setLoadingParticipants(true)
+    try {
+      const data = await getWorkshopParticipants(event._id)
+      setParticipantsData(data)
+      setShowParticipants(true)
+    } catch (error: any) {
+      console.error('Failed to load participants:', error)
+      alert(error.message || 'Failed to load participants')
+    } finally {
+      setLoadingParticipants(false)
     }
   }
 
@@ -2184,6 +2215,16 @@ export default function Events() {
               >
                 Close
               </Button>
+              {selectedEvent.eventType === 'workshop' && currentUserType === 'professor' && selectedEvent.ownerId?._id === currentUserId && (
+                <Button
+                  variant="outlined"
+                  startIcon={<PeopleIcon />}
+                  onClick={() => handleViewParticipants(selectedEvent)}
+                  disabled={loadingParticipants}
+                >
+                  {loadingParticipants ? 'Loading...' : 'View Participants'}
+                </Button>
+              )}
               {canRateEvent(selectedEvent) && !hasUserRated(selectedEvent) && !showReviewForm && (
                 <Button
                   variant="outlined"
@@ -2195,7 +2236,8 @@ export default function Events() {
               )}
               {requiresRegistration(selectedEvent.eventType) &&
                 isAlreadyRegistered(selectedEvent.eventName) &&
-                !registrationSuccess && (
+                !registrationSuccess &&
+                !(selectedEvent.eventType === 'workshop' && selectedEvent.ownerId?._id === currentUserId) && (
                   <Button
                     variant="outlined"
                     color="error"
@@ -2209,7 +2251,8 @@ export default function Events() {
               {requiresRegistration(selectedEvent.eventType) &&
                 !isAlreadyRegistered(selectedEvent.eventName) &&
                 !isRegistrationDeadlinePassed(selectedEvent.registrationDeadline) &&
-                !registrationSuccess && (
+                !registrationSuccess &&
+                !(selectedEvent.eventType === 'workshop' && selectedEvent.ownerId?._id === currentUserId) && (
                   <Button
                     variant="contained"
                     onClick={handleRegister}
@@ -2249,6 +2292,81 @@ export default function Events() {
           }}
         />
       )}
+
+      {/* Participants Dialog */}
+      <Dialog
+        open={showParticipants}
+        onClose={() => setShowParticipants(false)}
+        maxWidth="md"
+        fullWidth
+      >
+        <DialogTitle>
+          Workshop Participants
+          {participantsData && (
+            <Typography variant="subtitle2" color="text.secondary" sx={{ mt: 0.5 }}>
+              {participantsData.eventName}
+            </Typography>
+          )}
+        </DialogTitle>
+        <DialogContent dividers>
+          {participantsData ? (
+            <Stack spacing={3}>
+              <Box display="flex" gap={2} flexWrap="wrap">
+                <Chip
+                  icon={<PeopleIcon />}
+                  label={`Capacity: ${participantsData.capacity}`}
+                  color="primary"
+                  variant="outlined"
+                />
+                <Chip
+                  label={`Registered: ${participantsData.currentParticipants}`}
+                  color="success"
+                />
+                <Chip
+                  label={`Remaining Spots: ${participantsData.remainingSpots}`}
+                  color={participantsData.remainingSpots === 0 ? 'error' : 'info'}
+                />
+              </Box>
+
+              {participantsData.participants.length > 0 ? (
+                <TableContainer component={Paper} variant="outlined">
+                  <Table>
+                    <TableHead>
+                      <TableRow>
+                        <TableCell><strong>Name</strong></TableCell>
+                        <TableCell><strong>Email</strong></TableCell>
+                        <TableCell><strong>Role</strong></TableCell>
+                        <TableCell><strong>GUC ID</strong></TableCell>
+                      </TableRow>
+                    </TableHead>
+                    <TableBody>
+                      {participantsData.participants.map((participant) => (
+                        <TableRow key={participant._id}>
+                          <TableCell>{participant.name || 'N/A'}</TableCell>
+                          <TableCell>{participant.email}</TableCell>
+                          <TableCell sx={{ textTransform: 'capitalize' }}>{participant.role}</TableCell>
+                          <TableCell>{participant.gucId || 'N/A'}</TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </TableContainer>
+              ) : (
+                <Alert severity="info">
+                  No participants have registered for this workshop yet.
+                </Alert>
+              )}
+            </Stack>
+          ) : (
+            <CircularProgress />
+          )}
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setShowParticipants(false)}>
+            Close
+          </Button>
+        </DialogActions>
+      </Dialog>
     </DashboardLayout>
   )
 }

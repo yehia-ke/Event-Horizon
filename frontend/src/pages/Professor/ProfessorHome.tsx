@@ -1043,7 +1043,8 @@ export default function ProfessorHome() {
                 >
                   Close
                 </Button>
-                {selectedEvent && canRegisterSelectedEvent && !alreadyRegisteredSelectedEvent ? (
+                {selectedEvent && canRegisterSelectedEvent && !alreadyRegisteredSelectedEvent && 
+                  !(selectedEvent.eventType === 'workshop' && currentUser && selectedEvent.ownerId._id === currentUser.id) ? (
                   <Button
                     variant="contained"
                     color="primary"

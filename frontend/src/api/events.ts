@@ -288,6 +288,31 @@ export async function getRegisteredUsersForExport(eventId: string) {
   }
 }
 
+export interface WorkshopParticipant {
+  _id: string;
+  name: string;
+  email: string;
+  role: string;
+  gucId: string;
+  registeredAt?: string;
+}
+
+export async function getWorkshopParticipants(eventId: string) {
+  try {
+    return api<{ 
+      eventId: string; 
+      eventName: string; 
+      capacity: number; 
+      currentParticipants: number; 
+      remainingSpots: number; 
+      participants: WorkshopParticipant[] 
+    }>(`/api/events/${eventId}/participants`, { method: 'GET' })
+  } catch (error) {
+    console.error('Error fetching workshop participants:', error)
+    throw error
+  }
+}
+
 export async function getBazaarQRCode(bazaarId: string): Promise<{ qrDataUrl: string; targetUrl?: string }> {
   try {
     const response = await api<{ success: boolean; qrDataUrl: string; targetUrl?: string }>(`/api/bazaars/${bazaarId}/qr`, { method: 'POST' })

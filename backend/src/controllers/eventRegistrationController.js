@@ -388,6 +388,110 @@ export async function deleteRegistration(req, res) {
   }
 }
 
+// Get workshop participants (Professor can view their own workshops)
+export async function getWorkshopParticipants(req, res) {
+  try {
+    const { eventId } = req.params;
+    const userId = req.user.id;
+
+    // Find the event
+    const event = await Event.findById(eventId)
+      .populate('participants', 'firstName lastName email role gucId')
+      .populate('professorParticipants', 'firstName lastName email')
+      .lean();
+    
+    if (!event) {
+      return res.status(404).json({ message: 'Event not found' });
+    }
+
+    // Only allow workshops
+    if (event.eventType !== 'workshop') {
+      return res.status(400).json({ message: 'This endpoint is only for workshops' });
+    }
+
+    // Check if user is the owner or a professor participant
+    // Handle different formats of ownerId (ObjectId, string, or populated object)
+    let ownerId;
+    if (typeof event.ownerId === 'string') {
+      ownerId = event.ownerId;
+    } else if (event.ownerId?._id) {
+      ownerId = event.ownerId._id.toString();
+    } else if (event.ownerId) {
+      ownerId = event.ownerId.toString();
+    }
+
+    console.log('Authorization check:', { userId, ownerId, eventId: event._id });
+    
+    const isOwner = ownerId === userId || ownerId === userId.toString();
+    
+    // Check if user is in professorParticipants array
+    const isProfessorParticipant = event.professorParticipants && 
+      event.professorParticipants.some(prof => {
+        const profId = typeof prof === 'string' ? prof : prof._id?.toString();
+        return profId === userId || profId === userId.toString();
+      });
+
+    console.log('Authorization result:', { isOwner, isProfessorParticipant });
+
+    if (!isOwner && !isProfessorParticipant) {
+      return res.status(403).json({ message: 'You do not have permission to view participants for this workshop' });
+    }
+
+    // Get registrations
+    const registrations = await EventRegistration.find({ 
+      eventName: event.eventName, 
+      eventType: event.eventType 
+    }).populate('user', 'firstName lastName email role gucId').lean();
+
+    // Collect participant details
+    const participants = [];
+    
+    if (event.participants && event.participants.length > 0) {
+      event.participants.forEach(user => {
+        if (user && user._id) {
+          // Get name from populated user data or from registration record
+          let name = `${user.firstName || ''} ${user.lastName || ''}`.trim();
+          
+          // If name is empty from user object, try to get it from registration
+          if (!name) {
+            const registration = registrations.find(r => r.user?._id?.toString() === user._id.toString());
+            if (registration) {
+              // Registration has a name field directly
+              name = registration.name || `${registration.user?.firstName || ''} ${registration.user?.lastName || ''}`.trim();
+            }
+          }
+          
+          participants.push({
+            _id: user._id,
+            name: name || 'N/A',
+            email: user.email || '',
+            role: user.role || '',
+            gucId: user.gucId || '',
+            registeredAt: registrations.find(r => r.user?._id?.toString() === user._id.toString())?.registrationDate
+          });
+        }
+      });
+    }
+
+    // Calculate remaining spots
+    const capacity = event.capacity || 0;
+    const currentParticipants = participants.length;
+    const remainingSpots = capacity - currentParticipants;
+
+    res.json({
+      eventId: event._id,
+      eventName: event.eventName,
+      capacity,
+      currentParticipants,
+      remainingSpots,
+      participants
+    });
+  } catch (error) {
+    console.error('Error fetching workshop participants:', error);
+    res.status(500).json({ message: 'Server error', error: error.message });
+  }
+}
+
 // Get registered users with details for export (Admin/Events Office only)
 export async function getRegisteredUsersForExport(req, res) {
   try {
