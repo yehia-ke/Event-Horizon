@@ -1209,13 +1209,15 @@ export default function MyFavorites() {
           amount={paymentData.amount}
           registrationData={paymentData.registrationData}
           onPaymentSuccess={() => {
+            // Modal will show success message for 2 seconds before this is called
             setShowPaymentModal(false)
             setPaymentData(null)
             setRegistrationSuccess(true)
             if (selectedEvent) {
               setRegisteredEvents(prev => new Set([...prev, selectedEvent.eventName.toLowerCase().trim()]))
             }
-            refreshFavorites()
+            // Refresh the page immediately after modal closes
+            window.location.reload()
           }}
         />
       )}
