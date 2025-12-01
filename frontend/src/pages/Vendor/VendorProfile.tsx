@@ -158,7 +158,7 @@ export default function VendorProfile() {
 
   if (loading) {
     return (
-      <PageContainer title="Profile" breadcrumbs={[{ title: 'Dashboard', path: '/vendor' }, { title: 'Profile' }]}> 
+      <PageContainer title="Profile"> 
         <Alert severity="info">Loading profile...</Alert>
       </PageContainer>
     );
@@ -166,7 +166,7 @@ export default function VendorProfile() {
 
   if (!user) {
     return (
-      <PageContainer title="Profile" breadcrumbs={[{ title: 'Dashboard', path: '/vendor' }, { title: 'Profile' }]}> 
+      <PageContainer title="Profile"> 
         <Alert severity="error">Failed to load profile.</Alert>
       </PageContainer>
     );

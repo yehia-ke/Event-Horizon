@@ -324,7 +324,6 @@ export default function MyConferences() {
   return (
     <PageContainer
       title="Conferences Management"
-      breadcrumbs={[{ title: 'Dashboard', href: '/events-office' }, { title: 'Conferences' }]}
       actions={
         showManageConferences ? (
           <Button variant="contained" onClick={() => { setShowManageConferences(false); setSelectedConference(null); loadData(); }} sx={{ background: (theme) => `linear-gradient(135deg, ${theme.palette.primary.main}, ${theme.palette.primary.dark})`, boxShadow: 'none', '&:hover': { boxShadow: (theme) => `0 4px 16px ${theme.palette.primary.main}50` } }}>

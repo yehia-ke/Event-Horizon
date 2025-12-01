@@ -114,7 +114,6 @@ export default function EventsOfficeHome() {
   return (
     <PageContainer
       title="Events Office Dashboard"
-      breadcrumbs={[{ title: 'Dashboard' }]}
     >
       <Stack spacing={3}>
         <Box>

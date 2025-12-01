@@ -257,7 +257,6 @@ export default function VendorRequests() {
   return (
     <PageContainer
       title="Vendor Participation Requests"
-      breadcrumbs={[{ title: 'Dashboard', href: '/events-office' }, { title: 'Vendor Requests' }]}
     >
       <Stack spacing={3}>
         {/* Header & Controls */}

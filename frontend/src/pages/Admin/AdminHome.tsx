@@ -308,7 +308,6 @@ export default function AdminHome() {
   return (
     <PageContainer
       title="Admin Dashboard"
-      breadcrumbs={[{ title: 'Dashboard' }]}
     >
       <Stack spacing={3}>
         {/* Quick Actions (match Student dashboard style) */}

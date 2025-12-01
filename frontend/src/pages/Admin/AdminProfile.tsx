@@ -108,10 +108,10 @@ export default function AdminProfile() {
   }
 
   if (loading) {
-    return <PageContainer title="Profile" breadcrumbs={[{ title: 'Dashboard', path: '/admin' }, { title: 'Profile' }]}><Alert severity="info">Loading profile...</Alert></PageContainer>;
+    return <PageContainer title="Profile"><Alert severity="info">Loading profile...</Alert></PageContainer>;
   }
   if (!user) {
-    return <PageContainer title="Profile" breadcrumbs={[{ title: 'Dashboard', path: '/admin' }, { title: 'Profile' }]}><Alert severity="error">Failed to load profile.</Alert></PageContainer>;
+    return <PageContainer title="Profile"><Alert severity="error">Failed to load profile.</Alert></PageContainer>;
   }
 
   return (

@@ -65,10 +65,6 @@ export default function TripsManagement() {
   return (
     <PageContainer
       title="Trips Management"
-      breadcrumbs={[
-        { title: 'Dashboard', href: '/events-office' },
-        { title: 'Trips' }
-      ]}
       actions={
         showManageTrips ? (
           <Button

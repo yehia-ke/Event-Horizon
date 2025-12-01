@@ -200,7 +200,6 @@ export default function Polls() {
   return (
     <PageContainer
       title="Polls"
-      breadcrumbs={[{ title: 'Dashboard', href: '/events-office' }, { title: 'Polls' }]}
     >
       <Box sx={{ bgcolor: tokens.pageBg, minHeight: '100vh', pb: 5 }}>
         <Stack spacing={4} sx={{ bgcolor: tokens.pageBg }}>
