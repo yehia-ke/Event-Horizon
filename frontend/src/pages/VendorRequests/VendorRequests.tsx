@@ -371,12 +371,6 @@ export default function VendorRequests() {
                           </Typography>
                           <Stack direction="row" spacing={1} flexWrap="wrap" mt={0.5}>
                             <Chip
-                              label={request.requestType === 'bazaar' ? 'Bazaar' : 'Booth'}
-                              size="small"
-                              color="primary"
-                              sx={{ textTransform: 'capitalize', fontWeight: 600 }}
-                            />
-                            <Chip
                               label={request.status.charAt(0).toUpperCase() + request.status.slice(1)}
                               size="small"
                               color={
