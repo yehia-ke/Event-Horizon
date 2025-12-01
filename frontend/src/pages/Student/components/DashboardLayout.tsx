@@ -3,22 +3,39 @@ import Box from '@mui/material/Box';
 import Toolbar from '@mui/material/Toolbar';
 import DashboardHeader from './DashboardHeader';
 import EventHorizonIcon from './EventHorizonIcon';
+import { getCurrentUser } from '../../../api/user';
 
 export interface DashboardLayoutProps {
   children?: React.ReactNode;
 }
 
 export default function DashboardLayout({ children }: DashboardLayoutProps) {
+  const [dashboardPath, setDashboardPath] = React.useState('/student');
+
+  React.useEffect(() => {
+    const fetchUserRole = async () => {
+      try {
+        const user = await getCurrentUser();
+        if (user?.role) {
+          setDashboardPath(`/${user.role}`);
+        }
+      } catch (error) {
+        console.error('Failed to fetch user role:', error);
+      }
+    };
+    fetchUserRole();
+  }, []);
+
   const navLinks = React.useMemo(
     () => [
-      { label: 'Dashboard', path: '/student' },
+      { label: 'Dashboard', path: dashboardPath },
       { label: 'Events', path: '/events' },
       { label: 'Vendor Polls', path: '/vendor-polls' },
       { label: 'Gym Schedule', path: '/gym-schedule' },
       { label: 'Courts', path: '/court-schedules' },
       { label: 'Rewards', path: '/loyalty-partners' },
     ],
-    [],
+    [dashboardPath],
   );
 
   return (

@@ -57,6 +57,7 @@ export default function DashboardHeader({
   const location = useLocation();
   const [profileAnchorEl, setProfileAnchorEl] = React.useState<null | HTMLElement>(null);
   const [currentUser, setCurrentUser] = React.useState<CurrentUser | null>(null);
+  const [dashboardPath, setDashboardPath] = React.useState('/student');
   const { mode, systemMode, setMode } = useColorScheme();
   const resolvedColorMode = React.useMemo(
     () => (systemMode || mode || 'light') as 'light' | 'dark',
@@ -85,6 +86,9 @@ export default function DashboardHeader({
         const user = await getCurrentUser();
         if (isMounted) {
           setCurrentUser(user);
+          if (user?.role) {
+            setDashboardPath(`/${user.role}`);
+          }
         }
       } catch (error) {
         console.error('Failed to load current user', error);
@@ -198,7 +202,7 @@ export default function DashboardHeader({
         }}
       >
         <Stack direction="row" alignItems="center" spacing={1} sx={{ order: 1 }}>
-          <Link to="/student" style={{ textDecoration: 'none' }}>
+          <Link to={dashboardPath} style={{ textDecoration: 'none' }}>
             <Stack direction="row" alignItems="center">
               {logo ? <LogoContainer>{logo}</LogoContainer> : null}
               {title ? (
@@ -228,7 +232,7 @@ export default function DashboardHeader({
           <NotificationCenter />
           <IconButton
             aria-label="View favorites"
-            onClick={() => navigate('/student/favorites')}
+            onClick={() => navigate(`${dashboardPath}/favorites`)}
             sx={{
               borderRadius: '50%',
               border: (theme) => `1px solid ${alpha(theme.palette.text.secondary, 0.2)}`,

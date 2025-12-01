@@ -12,8 +12,11 @@ import AdminProfile from '../pages/Admin/AdminProfile'
 import StudentDashboard from '../pages/Student/StudentDashboard'
 import StudentHome from '../pages/Student/StudentHome'
 import StudentFavorites from '../pages/Student/StudentFavorites'
+import StaffDashboard from '../pages/Staff/StaffDashboard'
 import StaffHome from '../pages/Staff/StaffHome'
+import ProfessorDashboard from '../pages/Professor/ProfessorDashboard'
 import ProfessorHome from '../pages/Professor/ProfessorHome'
+import TADashboard from '../pages/TA/TADashboard'
 import TAHome from '../pages/TA/TAHome'
 import EventOfficeDashboard from '../pages/EventsOffice/EventOfficeDashboard'
 import EventsOfficeHome from '../pages/EventsOffice/EventsOfficeHome'
@@ -90,9 +93,15 @@ const AppRoutes: React.FC = () => {
         <Route index element={<StudentHome />} />
         <Route path="favorites" element={<StudentFavorites />} />
       </Route>
-      <Route path="/staff" element={<ProtectedRoute allowedRoles={['staff']}><StaffHome /></ProtectedRoute>} />
-      <Route path="/professor" element={<ProtectedRoute allowedRoles={['professor']}><ProfessorHome /></ProtectedRoute>} />
-      <Route path="/ta" element={<ProtectedRoute allowedRoles={['ta']}><TAHome /></ProtectedRoute>} />
+      <Route path="/staff" element={<ProtectedRoute allowedRoles={['staff']}><StaffDashboard /></ProtectedRoute>}>
+        <Route index element={<StaffHome />} />
+      </Route>
+      <Route path="/professor" element={<ProtectedRoute allowedRoles={['professor']}><ProfessorDashboard /></ProtectedRoute>}>
+        <Route index element={<ProfessorHome />} />
+      </Route>
+      <Route path="/ta" element={<ProtectedRoute allowedRoles={['ta']}><TADashboard /></ProtectedRoute>}>
+        <Route index element={<TAHome />} />
+      </Route>
 
       {/* Events Office Dashboard with nested routes */}
       <Route path="/events-office" element={<ProtectedRoute allowedRoles={['events_office']}><EventOfficeDashboard /></ProtectedRoute>}>
