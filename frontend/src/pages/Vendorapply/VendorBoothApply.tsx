@@ -45,17 +45,12 @@ export default function VendorBoothApplyPage({ onSuccess }: VendorBoothApplyPage
   const [statusMessage, setStatusMessage] = useState("");
   const [loading, setLoading] = useState(false);
 
-  const handleMapClick = (e: React.MouseEvent<HTMLDivElement>) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
-    
-    // Calculate relative position (0-1 range)
-    const relativeX = (x / rect.width * 100).toFixed(2);
-    const relativeY = (y / rect.height * 100).toFixed(2);
-    
+  const [selectedBooth, setSelectedBooth] = useState<string | null>(null);
+
+  const handleBoothClick = (boothId: string, x: number, y: number) => {
+    setSelectedBooth(boothId);
     setClickPosition({ x, y });
-    setLocation(`X${relativeX}Y${relativeY}`);
+    setLocation(boothId);
   };
 
   const handleAttendeeChange = (index: number, field: "name" | "email", value: string) => {
@@ -182,28 +177,11 @@ export default function VendorBoothApplyPage({ onSuccess }: VendorBoothApplyPage
   };
 
   return (
-    <Box sx={{ minHeight: '100vh', p: 3 }}>
-      <Box sx={{ maxWidth: 900, mx: 'auto' }}>
-        <Card
-          sx={{
-            backdropFilter: 'blur(16px)',
-            background: (theme) => theme.palette.mode === 'dark'
-              ? 'rgba(30, 20, 50, 0.45)'
-              : 'rgba(255, 255, 255, 0.85)',
-            border: (theme) => `1px solid ${theme.palette.mode === 'dark'
-              ? 'rgba(167, 139, 250, 0.25)'
-              : 'rgba(124, 58, 237, 0.2)'}`,
-            borderRadius: 3,
-            boxShadow: (theme) => theme.palette.mode === 'dark'
-              ? '0 8px 32px rgba(0,0,0,0.45)'
-              : '0 8px 32px rgba(124,58,237,0.12)',
-          }}
-        >
-          <CardContent sx={{ p: 4 }}>
-            <Stack spacing={3}>
+    <Box>
+      <Stack spacing={3}>
               <Box sx={{ textAlign: 'center' }}>
-                <Typography variant="h4" sx={{ fontWeight: 700, color: 'primary.main', mb: 1 }}>
-                  🏠 Apply for Platform Booth
+                <Typography variant="h6" sx={{ fontWeight: 600, color: 'primary.main', mb: 1 }}>
+                  Platform Booth Application
                 </Typography>
               </Box>
 
@@ -269,24 +247,115 @@ export default function VendorBoothApplyPage({ onSuccess }: VendorBoothApplyPage
                       }}
                     >
               <div 
-                className="relative cursor-crosshair border-2 border-[#3b2a5e] rounded-lg overflow-hidden"
-                onClick={handleMapClick}
+                className="relative border-2 border-[#2563eb] rounded-lg overflow-hidden"
                 style={{ 
-                  backgroundImage: 'url(/map-of-platform.png)',
-                  backgroundSize: 'contain',
-                  backgroundRepeat: 'no-repeat',
-                  backgroundPosition: 'center',
-                  minHeight: '400px',
-                  maxHeight: '600px',
-                  aspectRatio: 'auto'
+                  background: `
+                    linear-gradient(0deg, rgba(37, 99, 235, 0.1) 1px, transparent 1px),
+                    linear-gradient(90deg, rgba(37, 99, 235, 0.1) 1px, transparent 1px),
+                    linear-gradient(135deg, rgba(16, 185, 129, 0.05) 25%, transparent 25%),
+                    linear-gradient(45deg, rgba(16, 185, 129, 0.05) 25%, transparent 25%),
+                    #f8fafc
+                  `,
+                  backgroundSize: '40px 40px, 40px 40px, 80px 80px, 80px 80px',
+                  backgroundPosition: '0 0, 0 0, 0 0, 40px 40px',
+                  minHeight: '500px',
+                  position: 'relative'
                 }}
               >
-                <img 
-                  src="/map-of-platform.png" 
-                  alt="Platform Map" 
-                  className="w-full h-auto opacity-0 pointer-events-none"
-                  style={{ minHeight: '400px' }}
-                />
+                {/* Architect-style platform layout */}
+                <svg 
+                  width="100%" 
+                  height="100%" 
+                  viewBox="0 0 800 500" 
+                  style={{ position: 'absolute', top: 0, left: 0 }}
+                >
+                  {/* Main platform outline */}
+                  <rect x="100" y="100" width="600" height="300" fill="none" stroke="#1e40af" strokeWidth="3" strokeDasharray="10,5"/>
+                  
+                  {/* Entrance areas */}
+                  <rect x="350" y="50" width="100" height="50" fill="rgba(59, 130, 246, 0.1)" stroke="#3b82f6" strokeWidth="2"/>
+                  <text x="400" y="80" textAnchor="middle" fill="#1e40af" fontSize="14" fontFamily="monospace">ENTRANCE</text>
+                  
+                  {/* Stage/Main area */}
+                  <rect x="150" y="150" width="200" height="100" fill="rgba(168, 85, 247, 0.1)" stroke="#a855f7" strokeWidth="2"/>
+                  <text x="250" y="205" textAnchor="middle" fill="#7c3aed" fontSize="12" fontFamily="monospace">MAIN STAGE</text>
+                  
+                  {/* Food court */}
+                  <rect x="450" y="150" width="200" height="100" fill="rgba(34, 197, 94, 0.1)" stroke="#22c55e" strokeWidth="2"/>
+                  <text x="550" y="205" textAnchor="middle" fill="#16a34a" fontSize="12" fontFamily="monospace">FOOD COURT</text>
+                  
+                  {/* Booth zones grid - now clickable */}
+                  {Array.from({length: 6}, (_, i) => Array.from({length: 4}, (_, j) => {
+                    const boothId = `${String.fromCharCode(65 + i)}${j + 1}`;
+                    const x = 200 + i * 60;
+                    const y = 280 + j * 30;
+                    const centerX = x + 25;
+                    const centerY = y + 12.5;
+                    const isSelected = selectedBooth === boothId;
+                    
+                    return (
+                      <g key={boothId}>
+                        <rect 
+                          x={x} 
+                          y={y} 
+                          width="50" 
+                          height="25" 
+                          fill={isSelected ? "rgba(34, 197, 94, 0.3)" : "rgba(249, 115, 22, 0.05)"} 
+                          stroke={isSelected ? "#22c55e" : "#f97316"} 
+                          strokeWidth={isSelected ? "3" : "1"}
+                          strokeDasharray={isSelected ? "none" : "2,2"}
+                          style={{ cursor: 'pointer' }}
+                          onClick={() => handleBoothClick(boothId, centerX, centerY)}
+                        />
+                        <rect 
+                          x={x} 
+                          y={y} 
+                          width="50" 
+                          height="25" 
+                          fill="transparent"
+                          style={{ cursor: 'pointer' }}
+                          onClick={() => handleBoothClick(boothId, centerX, centerY)}
+                        >
+                          <title>Click to select Booth {boothId}</title>
+                        </rect>
+                        <text 
+                          x={centerX} 
+                          y={centerY + 3} 
+                          textAnchor="middle" 
+                          fill={isSelected ? "#16a34a" : "#ea580c"} 
+                          fontSize="8" 
+                          fontFamily="monospace"
+                          fontWeight={isSelected ? "bold" : "normal"}
+                          style={{ pointerEvents: 'none' }}
+                        >
+                          {boothId}
+                        </text>
+                      </g>
+                    );
+                  }))}
+                  
+                  {/* Utilities */}
+                  <circle cx="120" cy="350" r="15" fill="rgba(239, 68, 68, 0.1)" stroke="#ef4444" strokeWidth="2"/>
+                  <text x="120" y="355" textAnchor="middle" fill="#dc2626" fontSize="10" fontFamily="monospace">⚡</text>
+                  
+                  <circle cx="680" cy="350" r="15" fill="rgba(59, 130, 246, 0.1)" stroke="#3b82f6" strokeWidth="2"/>
+                  <text x="680" y="355" textAnchor="middle" fill="#1d4ed8" fontSize="10" fontFamily="monospace">💧</text>
+                  
+                  {/* Walkways */}
+                  <line x1="100" y1="250" x2="700" y2="250" stroke="#6b7280" strokeWidth="2" strokeDasharray="5,5"/>
+                  <line x1="400" y1="100" x2="400" y2="400" stroke="#6b7280" strokeWidth="2" strokeDasharray="5,5"/>
+                  
+                  {/* Legend */}
+                  <g transform="translate(20, 420)">
+                    <text x="0" y="0" fill="#374151" fontSize="10" fontFamily="monospace" fontWeight="bold">LEGEND:</text>
+                    <rect x="0" y="10" width="15" height="10" fill="rgba(249, 115, 22, 0.1)" stroke="#f97316"/>
+                    <text x="20" y="18" fill="#374151" fontSize="9" fontFamily="monospace">Available Booth</text>
+                    <rect x="0" y="25" width="15" height="10" fill="rgba(34, 197, 94, 0.3)" stroke="#22c55e" strokeWidth="2"/>
+                    <text x="20" y="33" fill="#374151" fontSize="9" fontFamily="monospace">Selected Booth</text>
+                    <line x1="0" y1="40" x2="15" y2="40" stroke="#6b7280" strokeDasharray="3,3"/>
+                    <text x="20" y="43" fill="#374151" fontSize="9" fontFamily="monospace">Walkway</text>
+                  </g>
+                </svg>
                 
                 {/* Marker for selected position */}
                 {clickPosition && (
@@ -308,12 +377,13 @@ export default function VendorBoothApplyPage({ onSuccess }: VendorBoothApplyPage
                       {location && (
                         <Alert severity="success" icon={<CheckCircleIcon />} sx={{ mt: 2 }}>
                           <Typography variant="body2">
-                            Selected Location: <strong>{location}</strong>
+                            Selected Booth: <strong>{location}</strong>
                           </Typography>
                           <Button
                             size="small"
                             onClick={() => {
                               setLocation("");
+                              setSelectedBooth(null);
                               setClickPosition(null);
                             }}
                             sx={{ mt: 1, textTransform: 'none' }}
@@ -325,7 +395,7 @@ export default function VendorBoothApplyPage({ onSuccess }: VendorBoothApplyPage
                       
                       {!location && (
                         <Typography variant="body2" color="text.secondary" sx={{ mt: 2, textAlign: 'center' }}>
-                          Click anywhere on the map to select your booth location
+                          Click on any booth (A1, B2, etc.) to select your preferred location
                         </Typography>
                       )}
                     </Paper>
@@ -483,9 +553,6 @@ export default function VendorBoothApplyPage({ onSuccess }: VendorBoothApplyPage
                 </Stack>
               </Box>
             </Stack>
-          </CardContent>
-        </Card>
-      </Box>
     </Box>
   );
 }
