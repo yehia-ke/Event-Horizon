@@ -29,7 +29,7 @@ import ExpandMoreIcon from '@mui/icons-material/ExpandMore'
 import Accordion from '@mui/material/Accordion'
 import AccordionSummary from '@mui/material/AccordionSummary'
 import AccordionDetails from '@mui/material/AccordionDetails'
-import { alpha } from '@mui/material/styles'
+import { alpha, useTheme } from '@mui/material/styles'
 import { useEffect, useState } from 'react'
 import type { Event } from '../../api/events'
 import { getAllEvents, getRegisteredUsersForExport, registerForEvent, getUserRegistrations, postEventComment } from '../../api/events'
@@ -55,6 +55,7 @@ interface UserReference {
 
 export default function Events() {
   const navigate = useNavigate()
+  const theme = useTheme()
   const [events, setEvents] = useState<Event[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -661,7 +662,17 @@ export default function Events() {
           {showReports && reportView === 'sales' && (currentUserType === 'events_office' || currentUserType === 'admin') && (
             <Grid container spacing={2}>
               <Grid size={{ xs: 12, sm: 6, md: 4 }}>
-                <Card>
+                <Card sx={{
+                  borderRadius: 4,
+                  border: (theme) => `1px solid ${alpha(theme.palette.primary.main, theme.palette.mode === 'light' ? 0.08 : 0.2)}`,
+                  boxShadow: (theme) => theme.palette.mode === 'light' 
+                    ? '0 8px 32px rgba(15,23,42,0.08)' 
+                    : '0 12px 40px rgba(5,5,15,0.6)',
+                  bgcolor: (theme) => theme.palette.mode === 'light'
+                    ? alpha(theme.palette.background.paper, 0.95)
+                    : alpha(theme.palette.background.paper, 0.85),
+                  backdropFilter: 'blur(20px)',
+                }}>
                   <CardContent>
                     <Typography variant="body2" color="text.secondary">Total Revenue</Typography>
                     <Typography variant="h4" sx={{ color: 'success.main', fontWeight: 600, mt: 1 }}>
@@ -671,7 +682,17 @@ export default function Events() {
                 </Card>
               </Grid>
               <Grid size={{ xs: 12, sm: 6, md: 4 }}>
-                <Card>
+                <Card sx={{
+                  borderRadius: 4,
+                  border: (theme) => `1px solid ${alpha(theme.palette.primary.main, theme.palette.mode === 'light' ? 0.08 : 0.2)}`,
+                  boxShadow: (theme) => theme.palette.mode === 'light' 
+                    ? '0 8px 32px rgba(15,23,42,0.08)' 
+                    : '0 12px 40px rgba(5,5,15,0.6)',
+                  bgcolor: (theme) => theme.palette.mode === 'light'
+                    ? alpha(theme.palette.background.paper, 0.95)
+                    : alpha(theme.palette.background.paper, 0.85),
+                  backdropFilter: 'blur(20px)',
+                }}>
                   <CardContent>
                     <Typography variant="body2" color="text.secondary">Paid Attendees</Typography>
                     <Typography variant="h4" sx={{ color: 'info.main', fontWeight: 600, mt: 1 }}>
@@ -681,7 +702,17 @@ export default function Events() {
                 </Card>
               </Grid>
               <Grid size={{ xs: 12, sm: 6, md: 4 }}>
-                <Card>
+                <Card sx={{
+                  borderRadius: 4,
+                  border: (theme) => `1px solid ${alpha(theme.palette.primary.main, theme.palette.mode === 'light' ? 0.08 : 0.2)}`,
+                  boxShadow: (theme) => theme.palette.mode === 'light' 
+                    ? '0 8px 32px rgba(15,23,42,0.08)' 
+                    : '0 12px 40px rgba(5,5,15,0.6)',
+                  bgcolor: (theme) => theme.palette.mode === 'light'
+                    ? alpha(theme.palette.background.paper, 0.95)
+                    : alpha(theme.palette.background.paper, 0.85),
+                  backdropFilter: 'blur(20px)',
+                }}>
                   <CardContent>
                     <Typography variant="body2" color="text.secondary">Total Registered</Typography>
                     <Typography variant="h4" sx={{ color: 'primary.main', fontWeight: 600, mt: 1 }}>
@@ -918,103 +949,205 @@ export default function Events() {
             </Card>
           ) : showReports && (currentUserType === 'events_office' || currentUserType === 'admin') ? (
             // Reports View for Events Office and Admin
-            <div className="bg-[#1a1629] rounded-xl border border-[#271E37] overflow-hidden">
-              <div className="overflow-x-auto">
-                <table className="w-full">
-                  <thead className="bg-[#271E37]">
+            <Card sx={{
+              borderRadius: 4,
+              border: (theme) => `1px solid ${alpha(theme.palette.primary.main, theme.palette.mode === 'light' ? 0.08 : 0.2)}`,
+              boxShadow: (theme) => theme.palette.mode === 'light' 
+                ? '0 8px 32px rgba(15,23,42,0.08)' 
+                : '0 12px 40px rgba(5,5,15,0.6)',
+              bgcolor: (theme) => theme.palette.mode === 'light'
+                ? alpha(theme.palette.background.paper, 0.95)
+                : alpha(theme.palette.background.paper, 0.85),
+              backdropFilter: 'blur(20px)',
+              overflow: 'hidden'
+            }}>
+              <Box sx={{ overflowX: 'auto' }}>
+                <Box
+                  component="table"
+                  sx={{ 
+                    width: '100%', 
+                    borderCollapse: 'collapse',
+                    '& thead': {
+                      bgcolor: theme.palette.mode === 'light' 
+                        ? alpha(theme.palette.primary.main, 0.08)
+                        : alpha(theme.palette.primary.main, 0.15),
+                      '& th:first-of-type': {
+                        borderTopLeftRadius: '12px'
+                      },
+                      '& th:last-of-type': {
+                        borderTopRightRadius: '12px'
+                      },
+                      '& tr': {
+                        '& th': {
+                          borderBottom: `1px solid ${alpha(theme.palette.primary.main, theme.palette.mode === 'light' ? 0.12 : 0.2)}`
+                        }
+                      }
+                    },
+                    '& th': {
+                      px: 3,
+                      py: 2,
+                      textAlign: 'left',
+                      fontSize: '0.875rem',
+                      fontWeight: 600,
+                      color: theme.palette.mode === 'light' ? 'primary.dark' : 'primary.light'
+                    },
+                    '& tbody tr': {
+                      borderBottom: `1px solid ${alpha(theme.palette.primary.main, theme.palette.mode === 'light' ? 0.08 : 0.15)}`,
+                      transition: 'background-color 0.2s',
+                      '&:hover': {
+                        bgcolor: alpha(theme.palette.primary.main, 0.05)
+                      },
+                      '&:last-of-type td:first-of-type': {
+                        borderBottomLeftRadius: '12px'
+                      },
+                      '&:last-of-type td:last-of-type': {
+                        borderBottomRightRadius: '12px'
+                      }
+                    },
+                    '& td': {
+                      px: 3,
+                      py: 2
+                    }
+                  }}
+                >
+                  <thead>
                     <tr>
-                      <th className="px-6 py-4 text-left text-sm font-semibold text-[#a78bfa]">Event Name</th>
-                      <th className="px-6 py-4 text-left text-sm font-semibold text-[#a78bfa]">Type</th>
-                      <th className="px-6 py-4 text-left text-sm font-semibold text-[#a78bfa]">Date</th>
+                      <th>Event Name</th>
+                      <th style={{ textAlign: 'center' }}>Type</th>
+                      <th>Date</th>
                       {reportView === 'sales' ? (
                         <>
-                          <th className="px-6 py-4 text-right text-sm font-semibold text-[#a78bfa]">Price</th>
-                          <th className="px-6 py-4 text-right text-sm font-semibold text-[#a78bfa]">Paid</th>
-                          <th className="px-6 py-4 text-right text-sm font-semibold text-[#a78bfa]">Revenue</th>
+                          <th style={{ textAlign: 'right' }}>Price</th>
+                          <th style={{ textAlign: 'right' }}>Paid</th>
+                          <th style={{ textAlign: 'right' }}>Revenue</th>
                         </>
                       ) : (
                         <>
-                          <th className="px-6 py-4 text-right text-sm font-semibold text-[#a78bfa]">Registered</th>
-                          <th className="px-6 py-4 text-center text-sm font-semibold text-[#a78bfa]">Actions</th>
+                          <th style={{ textAlign: 'right' }}>Registered</th>
+                          <th style={{ textAlign: 'center' }}>Actions</th>
                         </>
                       )}
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#271E37]">
+                  <tbody>
                     {reportView === 'sales' ? (
                       salesData.map((sale) => (
-                        <tr key={sale.eventId} className="hover:bg-[#271E37] transition-colors">
-                          <td className="px-6 py-4">
-                            <div>
-                              <p className="text-white font-medium">{sale.eventName}</p>
-                              <p className="text-sm text-gray-400">{sale.location || 'N/A'}</p>
-                            </div>
+                        <tr key={sale.eventId}>
+                          <td>
+                            <Box>
+                              <Typography variant="body2" fontWeight={500} color="text.primary">
+                                {sale.eventName}
+                              </Typography>
+                              <Typography variant="caption" color="text.secondary">
+                                {sale.location || 'N/A'}
+                              </Typography>
+                            </Box>
                           </td>
-                          <td className="px-6 py-4">
-                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-[#7c3aed] bg-opacity-20 text-[#a78bfa] capitalize">
-                              {sale.eventType}
-                            </span>
+                          <td style={{ textAlign: 'center' }}>
+                            <Chip 
+                              label={sale.eventType}
+                              size="small"
+                              sx={{ 
+                                bgcolor: alpha(theme.palette.primary.main, 0.15),
+                                color: 'primary.light',
+                                textTransform: 'capitalize',
+                                fontSize: '0.75rem',
+                                fontWeight: 500
+                              }}
+                            />
                           </td>
-                          <td className="px-6 py-4 text-gray-300">
-                            {new Date(sale.startTime).toLocaleDateString()}
+                          <td>
+                            <Typography variant="body2" color="text.secondary">
+                              {new Date(sale.startTime).toLocaleDateString()}
+                            </Typography>
                           </td>
-                          <td className="px-6 py-4 text-right text-gray-300">
-                            ${sale.price.toFixed(2)}
+                          <td style={{ textAlign: 'right' }}>
+                            <Typography variant="body2" color="text.secondary">
+                              ${sale.price.toFixed(2)}
+                            </Typography>
                           </td>
-                          <td className="px-6 py-4 text-right text-gray-300">
-                            {sale.paidCount}
+                          <td style={{ textAlign: 'right' }}>
+                            <Typography variant="body2" color="text.secondary">
+                              {sale.paidCount}
+                            </Typography>
                           </td>
-                          <td className="px-6 py-4 text-right font-semibold text-green-400">
-                            ${sale.revenue.toFixed(2)}
+                          <td style={{ textAlign: 'right' }}>
+                            <Typography variant="body2" fontWeight={600} color="success.main">
+                              ${sale.revenue.toFixed(2)}
+                            </Typography>
                           </td>
                         </tr>
                       ))
                     ) : (
                       events.map((event) => (
-                        <tr key={event._id} className="hover:bg-[#271E37] transition-colors">
-                          <td className="px-6 py-4">
-                            <div>
-                              <p className="text-white font-medium">{event.eventName}</p>
-                              <p className="text-sm text-gray-400">{event.location || 'N/A'}</p>
-                            </div>
+                        <tr key={event._id}>
+                          <td>
+                            <Box>
+                              <Typography variant="body2" fontWeight={500} color="text.primary">
+                                {event.eventName}
+                              </Typography>
+                              <Typography variant="caption" color="text.secondary">
+                                {event.location || 'N/A'}
+                              </Typography>
+                            </Box>
                           </td>
-                          <td className="px-6 py-4">
-                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-[#7c3aed] bg-opacity-20 text-[#a78bfa] capitalize">
-                              {event.eventType}
-                            </span>
+                          <td style={{ textAlign: 'center' }}>
+                            <Chip 
+                              label={event.eventType}
+                              size="small"
+                              sx={{ 
+                                bgcolor: alpha(theme.palette.primary.main, 0.15),
+                                color: 'primary.light',
+                                textTransform: 'capitalize',
+                                fontSize: '0.75rem',
+                                fontWeight: 500
+                              }}
+                            />
                           </td>
-                          <td className="px-6 py-4 text-gray-300">
-                            {new Date(event.startTime).toLocaleDateString()}
+                          <td>
+                            <Typography variant="body2" color="text.secondary">
+                              {new Date(event.startTime).toLocaleDateString()}
+                            </Typography>
                           </td>
-                          <td className="px-6 py-4 text-right text-gray-300">
-                            {('participants' in event ? (event.participants as any[])?.length : 0) || 0}
+                          <td style={{ textAlign: 'right' }}>
+                            <Typography variant="body2" color="text.secondary">
+                              {('participants' in event ? (event.participants as any[])?.length : 0) || 0}
+                            </Typography>
                           </td>
-                          <td className="px-6 py-4 text-center">
-                            <button
+                          <td style={{ textAlign: 'center' }}>
+                            <Button
+                              variant="contained"
+                              size="small"
                               onClick={() => exportAttendees(event._id, event.eventName)}
                               disabled={exportingEventId === event._id}
-                              className="bg-[#7c3aed] hover:bg-[#6d28d9] text-white px-4 py-1 rounded text-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                              sx={{
+                                bgcolor: 'primary.main',
+                                '&:hover': {
+                                  bgcolor: 'primary.dark'
+                                },
+                                textTransform: 'none',
+                                fontSize: '0.875rem',
+                                minWidth: '100px'
+                              }}
                             >
                               {exportingEventId === event._id ? 'Exporting...' : '📥 Export'}
-                            </button>
+                            </Button>
                           </td>
                         </tr>
                       ))
                     )}
                   </tbody>
-                </table>
-              </div>
+                </Box>
+              </Box>
 
               {((reportView === 'sales' && salesData.length === 0) || (reportView === 'attendees' && events.length === 0)) && (
-                <Card>
-                  <CardContent sx={{ textAlign: 'center', py: 6 }}>
-                    <Typography variant="body1" color="text.secondary">
-                      No data available
-                    </Typography>
-                  </CardContent>
-                </Card>
+                <Box sx={{ textAlign: 'center', py: 6 }}>
+                  <Typography variant="body1" color="text.secondary">
+                    No data available
+                  </Typography>
+                </Box>
               )}
-            </div>
+            </Card>
           ) : (
             <>
               {useServerFilters ? (
