@@ -41,6 +41,8 @@ export default function VendorBazaarsList() {
   const [bazaars, setBazaars] = useState<Bazaar[]>([]);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
+  const [appliedByBazaar, setAppliedByBazaar] = useState<Record<string, { applicationId: string; status: string }>>({});
+  const [actionMessage, setActionMessage] = useState<string>("");
 
   // 🔐 Check user role on mount - Only allow vendors
   useEffect(() => {
@@ -89,9 +91,79 @@ export default function VendorBazaarsList() {
     fetchBazaars();
   }, []);
 
+  // 📄 Fetch my applications to know which bazaars are already applied
+  useEffect(() => {
+    async function fetchMyApplications() {
+      try {
+        const token = localStorage.getItem("token");
+        if (!token) return;
+        const res = await fetch("http://localhost:4000/api/vendors/applications", {
+          headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        });
+        if (!res.ok) throw new Error("Failed to fetch applications");
+        const data = await res.json();
+        // Build map: bazaar eventId -> applicationId, status (only bazaar type)
+        const map: Record<string, { applicationId: string; status: string }> = {};
+        for (const app of data) {
+          if ((app.eventType === 'bazaar') && app.eventId) {
+            map[app.eventId] = { applicationId: app._id, status: app.status };
+          }
+        }
+        setAppliedByBazaar(map);
+      } catch (err) {
+        console.error("Failed to fetch my applications", err);
+      }
+    }
+    fetchMyApplications();
+  }, []);
+
   // 📝 Navigate to vendor application page
   function handleApply(bazaarId: string) {
     navigate(`/vendor/apply/${bazaarId}`);
+  }
+
+  // 🔄 Cancel (un-apply) an existing bazaar application
+  async function handleCancel(bazaarId: string) {
+    try {
+      const token = localStorage.getItem("token");
+      if (!token) {
+        setActionMessage("You must be logged in to cancel.");
+        return;
+      }
+      const info = appliedByBazaar[bazaarId];
+      if (!info?.applicationId) {
+        setActionMessage("No application found to cancel for this bazaar.");
+        return;
+      }
+      const res = await fetch(`http://localhost:4000/api/vendors/applications/${info.applicationId}/cancel`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      });
+      if (!res.ok) {
+        const text = await res.text();
+        throw new Error(text || 'Failed to cancel application');
+      }
+      setActionMessage("✅ Application cancelled successfully.");
+      // Refresh applications map
+      const appsRes = await fetch("http://localhost:4000/api/vendors/applications", {
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      });
+      if (appsRes.ok) {
+        const data = await appsRes.json();
+        const map: Record<string, { applicationId: string; status: string }> = {};
+        for (const app of data) {
+          if ((app.eventType === 'bazaar') && app.eventId) {
+            map[app.eventId] = { applicationId: app._id, status: app.status };
+          }
+        }
+        setAppliedByBazaar(map);
+      }
+    } catch (err) {
+      console.error(err);
+      setActionMessage("❌ Failed to cancel application.");
+    } finally {
+      setTimeout(() => setActionMessage(""), 3000);
+    }
   }
 
   return (
@@ -202,6 +274,12 @@ export default function VendorBazaarsList() {
                           />
                         </Box>
                         
+                        {actionMessage && (
+                          <Alert severity={actionMessage.startsWith('✅') ? 'success' : 'error'} sx={{ mt: 1 }}>
+                            {actionMessage}
+                          </Alert>
+                        )}
+
                         {deadlinePassed ? (
                           <Button 
                             disabled 
@@ -217,26 +295,47 @@ export default function VendorBazaarsList() {
                           >
                             Deadline Passed
                           </Button>
-                        ) : (
-                          <Button
-                            fullWidth
-                            variant="contained"
-                            onClick={() => handleApply(bazaar._id)}
-                            sx={{ 
-                              mt: 2,
-                              py: 1.2,
-                              borderRadius: 2,
-                              fontWeight: 600,
-                              background: (theme) => `linear-gradient(135deg, ${theme.palette.primary.main}, ${theme.palette.primary.dark})`,
-                              boxShadow: 'none',
-                              '&:hover': {
-                                boxShadow: (theme) => `0 4px 16px ${alpha(theme.palette.primary.main, 0.4)}`,
-                              },
-                            }}
-                          >
-                            Apply Now
-                          </Button>
-                        )}
+                        ) : (() => {
+                          const applied = appliedByBazaar[bazaar._id];
+                          if (applied && ['pending','accepted'].includes(applied.status)) {
+                            return (
+                              <Button
+                                fullWidth
+                                variant="outlined"
+                                color="warning"
+                                onClick={() => handleCancel(bazaar._id)}
+                                sx={{ 
+                                  mt: 2,
+                                  py: 1.2,
+                                  borderRadius: 2,
+                                  fontWeight: 600,
+                                }}
+                              >
+                                Cancel Application
+                              </Button>
+                            );
+                          }
+                          return (
+                            <Button
+                              fullWidth
+                              variant="contained"
+                              onClick={() => handleApply(bazaar._id)}
+                              sx={{ 
+                                mt: 2,
+                                py: 1.2,
+                                borderRadius: 2,
+                                fontWeight: 600,
+                                background: (theme) => `linear-gradient(135deg, ${theme.palette.primary.main}, ${theme.palette.primary.dark})`,
+                                boxShadow: 'none',
+                                '&:hover': {
+                                  boxShadow: (theme) => `0 4px 16px ${alpha(theme.palette.primary.main, 0.4)}`,
+                                },
+                              }}
+                            >
+                              Apply Now
+                            </Button>
+                          );
+                        })()}
                       </Stack>
                     </CardContent>
                   </Card>

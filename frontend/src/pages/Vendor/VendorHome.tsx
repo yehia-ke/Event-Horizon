@@ -665,15 +665,51 @@ export default function VendorHome() {
         </Stack>
       </PageContainer>
 
-      <Dialog fullWidth maxWidth="md" open={showBoothModal} onClose={() => setShowBoothModal(false)}>
-        <DialogTitle>Apply for a Campus Booth</DialogTitle>
-        <DialogContent dividers sx={{ p: 0 }}>
-          <VendorBoothApply
-            onSuccess={() => {
-              setShowBoothModal(false);
-              loadApplications();
-            }}
-          />
+      <Dialog 
+        fullWidth 
+        maxWidth="lg" 
+        open={showBoothModal} 
+        onClose={() => setShowBoothModal(false)}
+        scroll="body"
+        sx={{
+          '& .MuiDialog-container': {
+            alignItems: 'center',
+            justifyContent: 'center',
+          },
+        }}
+        PaperProps={{
+          sx: {
+            bgcolor: (theme) => theme.palette.mode === 'dark' ? '#05070a' : '#ffffff',
+            borderRadius: 2,
+            width: '100%',
+            maxWidth: '960px',
+          },
+        }}
+      >
+        <DialogTitle sx={{ pb: 1, bgcolor: (theme) => theme.palette.mode === 'dark' ? '#05070a' : '#ffffff' }}>
+          <Typography variant="h5" sx={{ fontWeight: 600, mb: 1 }}>
+            Apply for Campus Booth
+          </Typography>
+          <Chip label="BOOTH" size="small" sx={{ bgcolor: (theme) => theme.palette.mode === 'dark' ? '#05070a' : '#ffffff' }} />
+        </DialogTitle>
+        <DialogContent 
+          dividers 
+          sx={{ 
+            p: 0, 
+            bgcolor: (theme) => theme.palette.mode === 'dark' ? '#05070a' : '#ffffff',
+            overflow: 'hidden',
+            '&::-webkit-scrollbar': { display: 'none' },
+            scrollbarWidth: 'none'
+          }}
+        >
+          <Box sx={{ p: 3 }}>
+            <VendorBoothApply
+              onSuccess={() => {
+                setShowBoothModal(false);
+                loadApplications();
+              }}
+            />
+          </Box>
         </DialogContent>
       </Dialog>
 

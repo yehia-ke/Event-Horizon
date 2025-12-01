@@ -452,6 +452,33 @@ export async function updateVendorRequestStatus(req, res, next) {
       console.error('[vendor-notify] failed to send status email:', err);
     }
 
+    // Create in-app notification for the vendor
+    try {
+      const { Notification } = await import('../models/Notification.js');
+      const noteType = status === 'accepted' ? 'vendor_request_approved' : (status === 'rejected' ? 'vendor_request_rejected' : 'vendor_request_pending');
+      const message = status === 'accepted'
+        ? `Your vendor application for '${populatedRequest.eventId?.eventName || 'the event'}' has been accepted.`
+        : status === 'rejected'
+          ? `Your vendor application for '${populatedRequest.eventId?.eventName || 'the event'}' has been rejected.`
+          : `Your vendor application for '${populatedRequest.eventId?.eventName || 'the event'}' is pending.`;
+
+      await Notification.create({
+        user: populatedRequest.vendorId?._id,
+        event: populatedRequest.eventId?._id,
+        vendorRequest: populatedRequest._id,
+        eventName: populatedRequest.eventId?.eventName,
+        eventType: populatedRequest.eventId?.eventType,
+        eventStartTime: populatedRequest.eventId?.startTime,
+        type: noteType,
+        message,
+        title: 'Vendor Application Update',
+        relatedId: populatedRequest._id,
+        relatedModel: 'VendorApplicationRequest'
+      });
+    } catch (err) {
+      console.error('[vendor-notify] failed to create in-app notification:', err);
+    }
+
     res.json({ 
       message: statusMessages[status], 
       request: populatedRequest 
