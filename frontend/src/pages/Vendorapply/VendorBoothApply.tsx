@@ -1,5 +1,26 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import Box from '@mui/material/Box';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
+import Typography from '@mui/material/Typography';
+import Button from '@mui/material/Button';
+import TextField from '@mui/material/TextField';
+import Select from '@mui/material/Select';
+import MenuItem from '@mui/material/MenuItem';
+import FormControl from '@mui/material/FormControl';
+import InputLabel from '@mui/material/InputLabel';
+import Stack from '@mui/material/Stack';
+import Alert from '@mui/material/Alert';
+import IconButton from '@mui/material/IconButton';
+import Paper from '@mui/material/Paper';
+import Grid from '@mui/material/Grid2';
+import { alpha } from '@mui/material/styles';
+import DeleteIcon from '@mui/icons-material/Delete';
+import PersonAddIcon from '@mui/icons-material/PersonAdd';
+import UploadFileIcon from '@mui/icons-material/UploadFile';
+import CheckCircleIcon from '@mui/icons-material/CheckCircle';
+import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
 
 interface Attendee {
   name: string;
@@ -161,63 +182,92 @@ export default function VendorBoothApplyPage({ onSuccess }: VendorBoothApplyPage
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-[#271E37] to-[#1a1629] p-6 text-white">
-      <div className="max-w-3xl mx-auto bg-[#1a1629] border border-[#3b2a5e] rounded-xl p-6 shadow-xl">
-        <h1 className="text-3xl font-bold text-[#a78bfa] mb-6 text-center">
-          🏠 Apply for Platform Booth
-        </h1>
-        
-        <div className="bg-[#2a2440] border border-[#3b2a5e] rounded-lg p-4 mb-6">
-          <p className="text-gray-300 text-sm">
-            <strong>Note:</strong> Your company information will be automatically included with this application. 
-            Please fill in the booth-specific details below.
-          </p>
-        </div>
+    <Box sx={{ minHeight: '100vh', p: 3 }}>
+      <Box sx={{ maxWidth: 900, mx: 'auto' }}>
+        <Card
+          sx={{
+            backdropFilter: 'blur(16px)',
+            background: (theme) => theme.palette.mode === 'dark'
+              ? 'rgba(30, 20, 50, 0.45)'
+              : 'rgba(255, 255, 255, 0.85)',
+            border: (theme) => `1px solid ${theme.palette.mode === 'dark'
+              ? 'rgba(167, 139, 250, 0.25)'
+              : 'rgba(124, 58, 237, 0.2)'}`,
+            borderRadius: 3,
+            boxShadow: (theme) => theme.palette.mode === 'dark'
+              ? '0 8px 32px rgba(0,0,0,0.45)'
+              : '0 8px 32px rgba(124,58,237,0.12)',
+          }}
+        >
+          <CardContent sx={{ p: 4 }}>
+            <Stack spacing={3}>
+              <Box sx={{ textAlign: 'center' }}>
+                <Typography variant="h4" sx={{ fontWeight: 700, color: 'primary.main', mb: 1 }}>
+                  🏠 Apply for Platform Booth
+                </Typography>
+              </Box>
 
-        {statusMessage && (
-          <div className={`text-center mb-4 font-semibold p-3 rounded-lg ${
-            statusMessage.includes("✅") 
-              ? "bg-green-500/20 text-green-400 border border-green-500/30" 
-              : "bg-red-500/20 text-red-400 border border-red-500/30"
-          }`}>
-            {statusMessage}
-          </div>
-        )}
+              <Alert severity="info" icon={<InfoOutlinedIcon />} sx={{ borderRadius: 2 }}>
+                <Typography variant="body2">
+                  <strong>Note:</strong> Your company information will be automatically included with this application. 
+                  Please fill in the booth-specific details below.
+                </Typography>
+              </Alert>
 
-        <form onSubmit={handleSubmit} className="space-y-6">
+              {statusMessage && (
+                <Alert severity={statusMessage.includes('✅') ? 'success' : 'error'} sx={{ borderRadius: 2 }}>
+                  {statusMessage}
+                </Alert>
+              )}
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label className="block mb-2 text-sm font-medium text-gray-300">Booth Size *</label>
-              <select
-                value={boothSize}
-                onChange={(e) => setBoothSize(e.target.value)}
-                required
-                className="w-full p-3 rounded-lg bg-[#2a2440] border border-[#3b2a5e] text-white focus:ring-2 focus:ring-[#a78bfa] focus:border-transparent"
-              >
-                <option value="2x2">2x2 meters</option>
-                <option value="4x4">4x4 meters</option>
-              </select>
-            </div>
+              <Box component="form" onSubmit={handleSubmit}>
+                <Stack spacing={3}>
 
-            <div>
-              <label className="block mb-2 text-sm font-medium text-gray-300">Duration *</label>
-              <select
-                value={durationWeeks}
-                onChange={(e) => setDurationWeeks(Number(e.target.value))}
-                required
-                className="w-full p-3 rounded-lg bg-[#2a2440] border border-[#3b2a5e] text-white focus:ring-2 focus:ring-[#a78bfa] focus:border-transparent"
-              >
-                {[1,2,3,4].map(w => <option key={w} value={w}>{w} week{w > 1 ? 's' : ''}</option>)}
-              </select>
-            </div>
-          </div>
+                  <Grid container spacing={2}>
+                    <Grid size={{ xs: 12, md: 6 }}>
+                      <FormControl fullWidth required>
+                        <InputLabel>Booth Size</InputLabel>
+                        <Select
+                          value={boothSize}
+                          onChange={(e) => setBoothSize(e.target.value)}
+                          label="Booth Size"
+                        >
+                          <MenuItem value="2x2">2x2 meters</MenuItem>
+                          <MenuItem value="4x4">4x4 meters</MenuItem>
+                        </Select>
+                      </FormControl>
+                    </Grid>
+
+                    <Grid size={{ xs: 12, md: 6 }}>
+                      <FormControl fullWidth required>
+                        <InputLabel>Duration</InputLabel>
+                        <Select
+                          value={durationWeeks}
+                          onChange={(e) => setDurationWeeks(Number(e.target.value))}
+                          label="Duration"
+                        >
+                          {[1,2,3,4].map(w => <MenuItem key={w} value={w}>{w} week{w > 1 ? 's' : ''}</MenuItem>)}
+                        </Select>
+                      </FormControl>
+                    </Grid>
+                  </Grid>
 
      
-          <div>
-            <label className="block mb-2 text-sm font-medium text-gray-300">Booth Location *</label>
-            <p className="text-xs text-gray-400 mb-3">Click on the map to select your preferred booth location</p>
-            <div className="bg-[#1a1629] border border-[#3b2a5e] rounded-lg p-4">
+                  <Box>
+                    <Typography variant="subtitle1" sx={{ mb: 1, fontWeight: 600 }}>
+                      Booth Location *
+                    </Typography>
+                    <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 2 }}>
+                      Click on the map to select your preferred booth location
+                    </Typography>
+                    <Paper
+                      sx={{
+                        p: 3,
+                        bgcolor: (theme) => theme.palette.mode === 'dark' ? 'rgba(20, 15, 35, 0.4)' : 'rgba(248, 248, 248, 0.8)',
+                        border: (theme) => `1px solid ${theme.palette.mode === 'dark' ? 'rgba(167, 139, 250, 0.15)' : 'rgba(124, 58, 237, 0.15)'}`,
+                        borderRadius: 2,
+                      }}
+                    >
               <div 
                 className="relative cursor-crosshair border-2 border-[#3b2a5e] rounded-lg overflow-hidden"
                 onClick={handleMapClick}
@@ -255,134 +305,187 @@ export default function VendorBoothApplyPage({ onSuccess }: VendorBoothApplyPage
                 )}
               </div>
               
-              {location && (
-                <div className="mt-3 p-3 bg-[#2a2440] rounded-lg border border-[#a78bfa]">
-                  <p className="text-center text-[#a78bfa] font-medium">
-                    ✅ Selected Location: <strong>{location}</strong>
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setLocation("");
-                      setClickPosition(null);
-                    }}
-                    className="mt-2 w-full text-sm text-gray-400 hover:text-white transition-colors"
-                  >
-                    Clear Selection
-                  </button>
-                </div>
-              )}
-              
-              {!location && (
-                <p className="mt-3 text-center text-gray-400 text-sm">
-                  Click anywhere on the map to select your booth location
-                </p>
-              )}
-            </div>
-          </div>
+                      {location && (
+                        <Alert severity="success" icon={<CheckCircleIcon />} sx={{ mt: 2 }}>
+                          <Typography variant="body2">
+                            Selected Location: <strong>{location}</strong>
+                          </Typography>
+                          <Button
+                            size="small"
+                            onClick={() => {
+                              setLocation("");
+                              setClickPosition(null);
+                            }}
+                            sx={{ mt: 1, textTransform: 'none' }}
+                          >
+                            Clear Selection
+                          </Button>
+                        </Alert>
+                      )}
+                      
+                      {!location && (
+                        <Typography variant="body2" color="text.secondary" sx={{ mt: 2, textAlign: 'center' }}>
+                          Click anywhere on the map to select your booth location
+                        </Typography>
+                      )}
+                    </Paper>
+                  </Box>
 
-          <div>
-            <label className="block mb-2 text-sm font-medium text-gray-300">Attendees * (Max 5 people)</label>
-            <p className="text-xs text-gray-400 mb-3">Provide name, email, and upload ID documents for each attendee. <span className="text-red-400 font-semibold">ID documents are REQUIRED before payment.</span></p>
-            {attendees.map((att, i) => (
-              <div key={i} className="mb-4 p-4 bg-[#2a2440] rounded-lg border border-[#3b2a5e]">
-                <div className="flex justify-between items-center mb-2">
-                  <h4 className="text-sm font-medium text-white">Attendee {i + 1}</h4>
-                  {i > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => removeAttendee(i)}
-                      className="text-red-400 hover:text-red-300 text-sm font-medium"
+                  <Box>
+                    <Typography variant="subtitle1" sx={{ mb: 1, fontWeight: 600 }}>
+                      Attendees * (Max 5 people)
+                    </Typography>
+                    <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 2 }}>
+                      Provide name, email, and upload ID documents for each attendee. <Typography component="span" color="error.main" sx={{ fontWeight: 600 }}>ID documents are REQUIRED before payment.</Typography>
+                    </Typography>
+                    <Stack spacing={2}>
+                      {attendees.map((att, i) => (
+                        <Paper
+                          key={i}
+                          sx={{
+                            p: 2.5,
+                            bgcolor: (theme) => theme.palette.mode === 'dark' ? 'rgba(20, 15, 35, 0.4)' : 'rgba(248, 248, 248, 0.8)',
+                            border: (theme) => `1px solid ${theme.palette.mode === 'dark' ? 'rgba(167, 139, 250, 0.15)' : 'rgba(124, 58, 237, 0.15)'}`,
+                            borderRadius: 2,
+                          }}
+                        >
+                          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
+                            <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>
+                              Attendee {i + 1}
+                            </Typography>
+                            {i > 0 && (
+                              <IconButton
+                                size="small"
+                                color="error"
+                                onClick={() => removeAttendee(i)}
+                              >
+                                <DeleteIcon fontSize="small" />
+                              </IconButton>
+                            )}
+                          </Box>
+                          <Stack spacing={2}>
+                            <Grid container spacing={2}>
+                              <Grid size={{ xs: 12, md: 6 }}>
+                                <TextField
+                                  fullWidth
+                                  required
+                                  label="Full Name"
+                                  value={att.name}
+                                  onChange={(e) => handleAttendeeChange(i, "name", e.target.value)}
+                                  size="small"
+                                />
+                              </Grid>
+                              <Grid size={{ xs: 12, md: 6 }}>
+                                <TextField
+                                  fullWidth
+                                  required
+                                  type="email"
+                                  label="Email Address"
+                                  value={att.email}
+                                  onChange={(e) => handleAttendeeChange(i, "email", e.target.value)}
+                                  size="small"
+                                />
+                              </Grid>
+                            </Grid>
+                            <Box>
+                              <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1 }}>
+                                ID Document <Typography component="span" color="error.main">*</Typography> (Required before payment)
+                              </Typography>
+                              <Button
+                                variant="outlined"
+                                component="label"
+                                startIcon={<UploadFileIcon />}
+                                fullWidth
+                                sx={{ textTransform: 'none', justifyContent: 'flex-start' }}
+                              >
+                                {att.idDocument ? att.idDocument.name : 'Choose file...'}
+                                <input
+                                  type="file"
+                                  hidden
+                                  accept=".jpg,.jpeg,.png,.pdf"
+                                  onChange={(e) => handleFileChange(i, e.target.files?.[0] || null)}
+                                />
+                              </Button>
+                              <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
+                                Accepted formats: JPG, PNG, PDF (Max 5MB)
+                              </Typography>
+                              {att.idDocument && (
+                                <Alert severity="success" icon={<CheckCircleIcon fontSize="small" />} sx={{ mt: 1, py: 0 }}>
+                                  <Typography variant="caption">{att.idDocument.name}</Typography>
+                                </Alert>
+                              )}
+                            </Box>
+                          </Stack>
+                        </Paper>
+                      ))}
+                      {attendees.length < 5 && (
+                        <Button
+                          variant="outlined"
+                          startIcon={<PersonAddIcon />}
+                          onClick={addAttendee}
+                          sx={{ textTransform: 'none' }}
+                        >
+                          Add Another Attendee
+                        </Button>
+                      )}
+                    </Stack>
+                  </Box>
+
+                  <TextField
+                    fullWidth
+                    multiline
+                    rows={3}
+                    label="Special Requirements (optional)"
+                    value={specialRequirements}
+                    onChange={(e) => setSpecialRequirements(e.target.value)}
+                    placeholder="Any special setup requirements, equipment needs, etc."
+                  />
+
+                  <TextField
+                    fullWidth
+                    multiline
+                    rows={3}
+                    label="Message (optional)"
+                    value={requestMessage}
+                    onChange={(e) => setRequestMessage(e.target.value)}
+                    placeholder="Additional message or information for the events office"
+                  />
+
+                  <Stack direction="row" spacing={2} sx={{ mt: 2 }}>
+                    <Button
+                      fullWidth
+                      variant="contained"
+                      type="submit"
+                      disabled={loading}
+                      sx={{
+                        py: 1.5,
+                        fontWeight: 600,
+                        background: (theme) => theme.palette.mode === 'dark'
+                          ? `linear-gradient(135deg, ${theme.palette.primary.main}, ${theme.palette.primary.dark})`
+                          : `linear-gradient(135deg, ${alpha(theme.palette.primary.main, 0.8)}, ${alpha(theme.palette.primary.dark, 0.9)})`,
+                        boxShadow: 'none',
+                        border: 'none',
+                        '&:hover': {
+                          boxShadow: (theme) => `0 4px 16px ${alpha(theme.palette.primary.main, 0.4)}`,
+                        },
+                      }}
                     >
-                      Remove
-                    </button>
-                  )}
-                </div>
-                <div className="space-y-3">
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                    <input
-                      type="text"
-                      placeholder="Full Name"
-                      value={att.name}
-                      onChange={(e) => handleAttendeeChange(i, "name", e.target.value)}
-                      required
-                      className="w-full p-3 rounded-lg bg-[#1a1629] border border-[#3b2a5e] text-white focus:ring-2 focus:ring-[#a78bfa] focus:border-transparent"
-                    />
-                    <input
-                      type="email"
-                      placeholder="Email Address"
-                      value={att.email}
-                      onChange={(e) => handleAttendeeChange(i, "email", e.target.value)}
-                      required
-                      className="w-full p-3 rounded-lg bg-[#1a1629] border border-[#3b2a5e] text-white focus:ring-2 focus:ring-[#a78bfa] focus:border-transparent"
-                    />
-                  </div>
-                  <div>
-                    <label className="block mb-1 text-xs text-gray-400">ID Document <span className="text-red-400">*</span> (Required before payment)</label>
-                    <input
-                      type="file"
-                      accept=".jpg,.jpeg,.png,.pdf"
-                      onChange={(e) => handleFileChange(i, e.target.files?.[0] || null)}
-                      className="w-full text-sm text-gray-400 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-[#a78bfa] file:text-white hover:file:bg-[#8b5cf6] file:cursor-pointer"
-                    />
-                    <p className="text-xs text-gray-500 mt-1">Accepted formats: JPG, PNG, PDF (Max 5MB)</p>
-                    {att.idDocument && (
-                      <p className="text-xs text-green-400 mt-1">✓ {att.idDocument.name}</p>
-                    )}
-                  </div>
-                </div>
-              </div>
-            ))}
-            {attendees.length < 5 && (
-              <button
-                type="button"
-                onClick={addAttendee}
-                className="bg-[#3b2a5e] hover:bg-[#4c357d] text-white px-4 py-2 rounded-lg transition font-medium"
-              >
-                + Add Another Attendee
-              </button>
-            )}
-          </div>
-
-          <div>
-            <label className="block mb-2 text-sm font-medium text-gray-300">Special Requirements (optional)</label>
-            <textarea
-              value={specialRequirements}
-              onChange={(e) => setSpecialRequirements(e.target.value)}
-              rows={3}
-              placeholder="Any special setup requirements, equipment needs, etc."
-              className="w-full p-3 rounded-lg bg-[#2a2440] border border-[#3b2a5e] text-white focus:ring-2 focus:ring-[#a78bfa] focus:border-transparent"
-            ></textarea>
-          </div>
-
-          <div>
-            <label className="block mb-2 text-sm font-medium text-gray-300">Message (optional)</label>
-            <textarea
-              value={requestMessage}
-              onChange={(e) => setRequestMessage(e.target.value)}
-              rows={3}
-              placeholder="Additional message or information for the events office"
-              className="w-full p-3 rounded-lg bg-[#2a2440] border border-[#3b2a5e] text-white focus:ring-2 focus:ring-[#a78bfa] focus:border-transparent"
-            ></textarea>
-          </div>
-
-          <button
-            type="submit"
-            disabled={loading}
-            className="bg-green-600 hover:bg-green-700 disabled:bg-gray-600 text-white px-6 py-3 rounded-lg w-full font-semibold transition"
-          >
-            {loading ? "Submitting..." : "Submit Booth Application"}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onSuccess ? onSuccess() : navigate(-1)}
-            className="w-full mt-3 text-gray-400 hover:text-gray-300 underline transition"
-          >
-            Cancel
-          </button>
-        </form>
-      </div>
-    </div>
+                      {loading ? "Submitting..." : "Submit Booth Application"}
+                    </Button>
+                    <Button
+                      variant="outlined"
+                      onClick={() => onSuccess ? onSuccess() : navigate(-1)}
+                      sx={{ py: 1.5, minWidth: 120 }}
+                    >
+                      Cancel
+                    </Button>
+                  </Stack>
+                </Stack>
+              </Box>
+            </Stack>
+          </CardContent>
+        </Card>
+      </Box>
+    </Box>
   );
 }

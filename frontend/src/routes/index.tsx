@@ -8,7 +8,6 @@ import Signup from '../pages/Signup/Signup'
 import VerifyEmail from '../pages/VerifyEmail/VerifyEmail'
 import AdminDashboard from '../pages/Admin/AdminDashboard'
 import AdminHome from '../pages/Admin/AdminHome'
-import AdminProfile from '../pages/Admin/AdminProfile'
 import StudentDashboard from '../pages/Student/StudentDashboard'
 import StudentHome from '../pages/Student/StudentHome'
 import StudentFavorites from '../pages/Student/StudentFavorites'
@@ -23,13 +22,11 @@ import EventsOfficeHome from '../pages/EventsOffice/EventsOfficeHome'
 import SessionManagement from '../pages/EventsOffice/SessionManagement'
 import Documents from '../pages/EventsOffice/Documents'
 import TripsManagement from '../pages/EventsOffice/TripsManagement'
-import EventsOfficeProfile from '../pages/EventsOffice/EventsOfficeProfile'
 import VendorBazaarsList from '../pages/Vendor/VendorBazaarsList'
 import VendorRequests from '../pages/VendorRequests/VendorRequests'
 import MyConferences from '../pages/EventsOffice/MyConferences'
 import VendorHome from '../pages/Vendor/VendorHome'
 import VendorDashboard from '../pages/Vendor/VendorDashboard'
-import VendorProfile from '../pages/Vendor/VendorProfile'
 import VendorLoyalty from '../pages/Vendor/VendorLoyalty'
 import Events from '../pages/Events/Events'
 import Unauthorized from '../pages/Unauthorized/Unauthorized'
@@ -68,7 +65,6 @@ const AppRoutes: React.FC = () => {
         <Route index element={<VendorHome />} />
         <Route path="bazaars" element={<VendorBazaarsList />} />
         <Route path="apply/:bazaarId" element={<VendorApplyPage />} />
-        <Route path="profile" element={<VendorProfile />} />
         <Route path="loyalty" element={<VendorLoyalty />} />
       </Route>
 
@@ -82,7 +78,6 @@ const AppRoutes: React.FC = () => {
         <Route path="loyalty-requests" element={<LoyaltyProgramRequests />} />
         <Route path="documents" element={<Documents />} />
         <Route path="events" element={<Events />} />
-        <Route path="profile" element={<AdminProfile />} />
       </Route>
       <Route path="/student" element={<ProtectedRoute allowedRoles={['student']}><StudentDashboard /></ProtectedRoute>}>
         <Route index element={<StudentHome />} />
@@ -112,7 +107,6 @@ const AppRoutes: React.FC = () => {
         <Route path="bazaars/new" element={<CreateBazaar />} />
         <Route path="bazaars/edit/:id" element={<EditBazaar />} />
         <Route path="events" element={<Events />} />
-        <Route path="profile" element={<EventsOfficeProfile />} />
       </Route>
 
       {/* My Conferences - wrapped in dashboard for events_office */}

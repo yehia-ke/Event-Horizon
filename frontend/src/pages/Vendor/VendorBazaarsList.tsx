@@ -11,6 +11,11 @@ import Button from '@mui/material/Button';
 import Alert from '@mui/material/Alert';
 import Chip from '@mui/material/Chip';
 import Stack from '@mui/material/Stack';
+import { alpha } from '@mui/material/styles';
+import PlaceIcon from '@mui/icons-material/Place';
+import EventIcon from '@mui/icons-material/Event';
+import AccessTimeIcon from '@mui/icons-material/AccessTime';
+import StorefrontIcon from '@mui/icons-material/Storefront';
 import PageContainer from './components/PageContainer';
 
 // 👇 Extend default JwtPayload
@@ -90,15 +95,7 @@ export default function VendorBazaarsList() {
   }
 
   return (
-    <PageContainer
-      title="Available Bazaars"
-      breadcrumbs={[{ title: 'Dashboard', path: '/vendor' }, { title: 'Bazaars' }]}
-      actions={
-        <Button variant="outlined" onClick={() => navigate('/vendor')}>
-          Back
-        </Button>
-      }
-    >
+    <PageContainer>
       {loading ? (
         <Alert severity="info">Loading bazaars...</Alert>
       ) : error ? (
@@ -111,7 +108,7 @@ export default function VendorBazaarsList() {
             Discover upcoming bazaars and apply to showcase your products.
           </Typography>
           <Grid container spacing={3}>
-            {bazaars.map((bazaar) => {
+            {bazaars.map((bazaar, index) => {
               const deadlinePassed = new Date(bazaar.registrationDeadline) < new Date();
               return (
                 <Grid key={bazaar._id} item xs={12} sm={6} md={4}>
@@ -120,57 +117,104 @@ export default function VendorBazaarsList() {
                       height: '100%',
                       display: 'flex',
                       flexDirection: 'column',
-                      cursor: 'default',
                       backdropFilter: 'blur(16px)',
                       background: (theme) => theme.palette.mode === 'dark'
-                        ? 'rgba(30, 20, 50, 0.40)'
+                        ? 'rgba(30, 20, 50, 0.45)'
                         : 'rgba(255, 255, 255, 0.85)',
                       border: (theme) => `1px solid ${theme.palette.mode === 'dark'
                         ? 'rgba(167, 139, 250, 0.25)'
-                        : 'rgba(124, 58, 237, 0.25)'}`,
+                        : 'rgba(124, 58, 237, 0.2)'}`,
                       borderRadius: 3,
                       position: 'relative',
                       overflow: 'hidden',
-                      transition: 'all 0.3s ease',
+                      transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
                       boxShadow: (theme) => theme.palette.mode === 'dark'
                         ? '0 8px 32px rgba(0,0,0,0.45)'
-                        : '0 8px 32px rgba(124,58,237,0.15)',
+                        : '0 8px 32px rgba(124,58,237,0.12)',
                       '&:hover': {
-                        transform: 'translateY(-6px)',
+                        transform: 'translateY(-8px)',
                         borderColor: 'primary.main',
+                        borderWidth: '2px',
                         boxShadow: (theme) => theme.palette.mode === 'dark'
-                          ? `0 12px 48px ${theme.palette.primary.main}50`
-                          : `0 12px 48px ${theme.palette.primary.main}30`,
+                          ? `0 16px 56px ${alpha(theme.palette.primary.main, 0.5)}`
+                          : `0 16px 56px ${alpha(theme.palette.primary.main, 0.25)}`,
                       },
                     }}
                   >
-                    <CardContent sx={{ flexGrow: 1 }}>
-                      <Stack spacing={1.2}>
-                        <Typography variant="h6" sx={{ fontWeight: 600 }}>
-                          {bazaar.eventName}
-                        </Typography>
-                        <Typography variant="body2" color="text.secondary" sx={{ minHeight: 56 }}>
+                    <Box
+                      sx={{
+                        position: 'absolute',
+                        top: 0,
+                        right: 0,
+                        width: 120,
+                        height: 120,
+                        borderRadius: '0 0 0 100%',
+                        background: (theme) => `linear-gradient(135deg, ${alpha(theme.palette.primary.main, 0.15)}, ${alpha(theme.palette.primary.dark, 0.05)})`,
+                        zIndex: 0,
+                      }}
+                    />
+                    <CardContent sx={{ flexGrow: 1, position: 'relative', zIndex: 1 }}>
+                      <Stack spacing={2}>
+                        <Box sx={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 1 }}>
+                          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                            <StorefrontIcon sx={{ color: 'primary.main', fontSize: 28 }} />
+                            <Typography variant="h6" sx={{ fontWeight: 700, lineHeight: 1.2 }}>
+                              {bazaar.eventName}
+                            </Typography>
+                          </Box>
+                        </Box>
+                        
+                        <Typography variant="body2" color="text.secondary" sx={{ minHeight: 48, lineHeight: 1.6 }}>
                           {bazaar.description}
                         </Typography>
-                        <Stack spacing={0.75} sx={{ mt: 1 }}>
-                          <Typography variant="caption" color="text.secondary">
-                            Location: <Typography component="span" variant="caption" color="text.primary">{bazaar.location}</Typography>
-                          </Typography>
-                          <Typography variant="caption" color="text.secondary">
-                            Start: <Typography component="span" variant="caption" color="text.primary">{new Date(bazaar.startTime).toLocaleDateString()}</Typography>
-                          </Typography>
-                          <Typography variant="caption" color="text.secondary">
-                            End: <Typography component="span" variant="caption" color="text.primary">{new Date(bazaar.endTime).toLocaleDateString()}</Typography>
-                          </Typography>
-                          <Typography variant="caption" color="text.secondary">
-                            Deadline: <Typography component="span" variant="caption" color={deadlinePassed ? 'error.main' : 'warning.main'}>{new Date(bazaar.registrationDeadline).toLocaleDateString()}</Typography>
-                          </Typography>
+                        
+                        <Stack spacing={1.2} sx={{ mt: 1.5 }}>
+                          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                            <PlaceIcon sx={{ fontSize: 18, color: 'text.secondary' }} />
+                            <Typography variant="body2" color="text.secondary">
+                              {bazaar.location}
+                            </Typography>
+                          </Box>
+                          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                            <EventIcon sx={{ fontSize: 18, color: 'text.secondary' }} />
+                            <Typography variant="body2" color="text.secondary">
+                              {new Date(bazaar.startTime).toLocaleDateString()} - {new Date(bazaar.endTime).toLocaleDateString()}
+                            </Typography>
+                          </Box>
+                          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                            <AccessTimeIcon sx={{ fontSize: 18, color: deadlinePassed ? 'error.main' : 'warning.main' }} />
+                            <Typography variant="body2" color={deadlinePassed ? 'error.main' : 'warning.main'} sx={{ fontWeight: 600 }}>
+                              Deadline: {new Date(bazaar.registrationDeadline).toLocaleDateString()}
+                            </Typography>
+                          </Box>
                         </Stack>
-                        <Box sx={{ mt: 1 }}>
-                          <Chip size="small" label={bazaar.eventType} color="primary" />
+                        
+                        <Box sx={{ mt: 1.5, display: 'flex', gap: 1 }}>
+                          <Chip 
+                            size="small" 
+                            label={bazaar.eventType.toUpperCase()} 
+                            sx={{
+                              bgcolor: (theme) => alpha(theme.palette.primary.main, 0.15),
+                              color: 'primary.main',
+                              fontWeight: 600,
+                              borderRadius: 2,
+                            }}
+                          />
                         </Box>
+                        
                         {deadlinePassed ? (
-                          <Button disabled fullWidth variant="outlined" color="error" sx={{ mt: 1 }}>
+                          <Button 
+                            disabled 
+                            fullWidth 
+                            variant="outlined" 
+                            color="error" 
+                            sx={{ 
+                              mt: 2,
+                              py: 1.2,
+                              borderRadius: 2,
+                              fontWeight: 600,
+                            }}
+                          >
                             Deadline Passed
                           </Button>
                         ) : (
@@ -178,7 +222,17 @@ export default function VendorBazaarsList() {
                             fullWidth
                             variant="contained"
                             onClick={() => handleApply(bazaar._id)}
-                            sx={{ mt: 1 }}
+                            sx={{ 
+                              mt: 2,
+                              py: 1.2,
+                              borderRadius: 2,
+                              fontWeight: 600,
+                              background: (theme) => `linear-gradient(135deg, ${theme.palette.primary.main}, ${theme.palette.primary.dark})`,
+                              boxShadow: 'none',
+                              '&:hover': {
+                                boxShadow: (theme) => `0 4px 16px ${alpha(theme.palette.primary.main, 0.4)}`,
+                              },
+                            }}
                           >
                             Apply Now
                           </Button>

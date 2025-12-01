@@ -58,7 +58,6 @@ export default function DashboardSidebar({
   const [isFullyExpanded, setIsFullyExpanded] = React.useState(expanded);
   const [isFullyCollapsed, setIsFullyCollapsed] = React.useState(!expanded);
   const [user, setUser] = React.useState<CurrentUser | null>(null);
-  const [profileMenuAnchor, setProfileMenuAnchor] = React.useState<null | HTMLElement>(null);
 
   const selectedSection = React.useMemo(() => {
     const params = new URLSearchParams(search);
@@ -120,21 +119,6 @@ export default function DashboardSidebar({
     logout();
     navigate('/login');
   }, [navigate]);
-
-  const handleProfileMenuOpen = React.useCallback((event: React.MouseEvent<HTMLElement>) => {
-    setProfileMenuAnchor(event.currentTarget);
-  }, []);
-
-  const handleProfileMenuClose = React.useCallback(() => {
-    setProfileMenuAnchor(null);
-  }, []);
-
-
-
-  const handleLogoutClick = React.useCallback(() => {
-    handleProfileMenuClose();
-    handleLogout();
-  }, [handleLogout, handleProfileMenuClose]);
 
   const handleSupportClick = React.useCallback((type: 'about' | 'feedback') => {
     if (typeof window === 'undefined') return;
@@ -361,128 +345,6 @@ export default function DashboardSidebar({
                 </ListItem>
               </List>
             )}
-
-            {/* Profile Card */}
-            <Box sx={{ px: 1.5, pt: mini ? 0 : 1 }}>
-              <Box
-                sx={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: mini ? 0 : 1.5,
-                  p: mini ? 1 : 1.5,
-                  borderRadius: 3,
-                  backdropFilter: 'blur(10px)',
-                  background: (theme) => theme.palette.mode === 'dark'
-                    ? 'linear-gradient(135deg, rgba(167, 139, 250, 0.1) 0%, rgba(124, 58, 237, 0.05) 100%)'
-                    : 'linear-gradient(135deg, rgba(167, 139, 250, 0.08) 0%, rgba(124, 58, 237, 0.04) 100%)',
-                  border: (theme) => `1px solid ${theme.palette.mode === 'dark'
-                    ? 'rgba(167, 139, 250, 0.2)'
-                    : 'rgba(167, 139, 250, 0.3)'}`,
-                  cursor: 'pointer',
-                  transition: 'all 0.3s ease',
-                  justifyContent: mini ? 'center' : 'flex-start',
-                  position: 'relative',
-                  overflow: 'hidden',
-                  '&::before': {
-                    content: '""',
-                    position: 'absolute',
-                    top: 0,
-                    left: 0,
-                    right: 0,
-                    bottom: 0,
-                    background: (theme) => theme.palette.mode === 'dark'
-                      ? 'radial-gradient(circle at 50% 0%, rgba(167, 139, 250, 0.15), transparent 70%)'
-                      : 'radial-gradient(circle at 50% 0%, rgba(167, 139, 250, 0.12), transparent 70%)',
-                    opacity: 0,
-                    transition: 'opacity 0.3s ease',
-                  },
-                  '&:hover': {
-                    background: (theme) => theme.palette.mode === 'dark'
-                      ? 'linear-gradient(135deg, rgba(167, 139, 250, 0.15) 0%, rgba(124, 58, 237, 0.08) 100%)'
-                      : 'linear-gradient(135deg, rgba(167, 139, 250, 0.15) 0%, rgba(124, 58, 237, 0.08) 100%)',
-                    borderColor: 'primary.main',
-                    boxShadow: 'none',
-                    transform: 'translateY(-2px)',
-                    '&::before': {
-                      opacity: 1,
-                    },
-                  },
-                }}
-              >
-                <Avatar
-                  sx={{
-                    width: mini ? 32 : 40,
-                    height: mini ? 32 : 40,
-                    background: (theme) => `linear-gradient(135deg, ${theme.palette.primary.light}, ${theme.palette.primary.main})`,
-                    fontSize: mini ? '0.875rem' : '1rem',
-                    fontWeight: 600,
-                    boxShadow: 'none',
-                    border: (theme) => `2px solid ${theme.palette.mode === 'dark'
-                      ? 'rgba(255, 255, 255, 0.1)'
-                      : 'rgba(255, 255, 255, 0.5)'}`,
-                    position: 'relative',
-                    zIndex: 1,
-                  }}
-                >
-                  {getUserInitials()}
-                </Avatar>
-                {!mini && (
-                  <Box sx={{ flexGrow: 1, minWidth: 0, position: 'relative', zIndex: 1 }}>
-                    <Typography
-                      variant="body2"
-                      sx={{
-                        fontWeight: 600,
-                        color: 'text.primary',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        whiteSpace: 'nowrap',
-                        textShadow: (theme) => theme.palette.mode === 'dark'
-                          ? '0 2px 10px rgba(167, 139, 250, 0.3)'
-                          : 'none',
-                      }}
-                    >
-                      {getDisplayName()}
-                    </Typography>
-                    <Typography
-                      variant="caption"
-                      sx={{
-                        color: 'text.secondary',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        whiteSpace: 'nowrap',
-                        display: 'block',
-                        opacity: 0.8,
-                      }}
-                    >
-                      {getDisplayEmail()}
-                    </Typography>
-                  </Box>
-                )}
-                <IconButton
-                  size="small"
-                  onClick={handleProfileMenuOpen}
-                  sx={{
-                    color: 'text.secondary',
-                    ml: mini ? 0.5 : 1,
-                    position: 'relative',
-                    zIndex: 1,
-                    backdropFilter: 'blur(10px)',
-                    bgcolor: (theme) => theme.palette.mode === 'dark'
-                      ? 'rgba(255, 255, 255, 0.05)'
-                      : 'rgba(0, 0, 0, 0.03)',
-                    transition: 'all 0.2s ease',
-                    '&:hover': {
-                      bgcolor: 'primary.main',
-                      color: (theme) => theme.palette.mode === 'dark'
-                        ? theme.palette.primary.light
-                        : theme.palette.common.white,
-                    },
-                  }}
-                >
-                  <MoreVertIcon fontSize="small" />
-                </IconButton>
-              </Box>
-            </Box>
           </Box>
         </Box>
         </React.Fragment>
@@ -497,10 +359,6 @@ export default function DashboardSidebar({
       navigate,
       handlePageItemClick,
       handleSupportClick,
-      getUserInitials,
-      getDisplayName,
-      getDisplayEmail,
-      handleProfileMenuOpen,
     ],
   );
 
@@ -573,33 +431,6 @@ export default function DashboardSidebar({
         {getDrawerContent('desktop')}
       </Drawer>
 
-      <Menu
-        anchorEl={profileMenuAnchor}
-        open={Boolean(profileMenuAnchor)}
-        onClose={handleProfileMenuClose}
-        anchorOrigin={{ vertical: 'top', horizontal: 'right' }}
-        transformOrigin={{ vertical: 'bottom', horizontal: 'right' }}
-        PaperProps={{ sx: { minWidth: 180, mt: -1 } }}
-      >
-        <MenuItem disableRipple>
-          <ListItemIcon sx={{ color: 'inherit' }}>
-            <AccountBalanceWalletIcon fontSize="small" />
-          </ListItemIcon>
-          <ListItemText 
-            primary="Wallet" 
-            secondary={`$${user?.wallet?.toFixed(2) || '0.00'}`}
-            primaryTypographyProps={{ fontWeight: 600 }}
-            secondaryTypographyProps={{ fontWeight: 700, color: 'success.main' }}
-          />
-        </MenuItem>
-        <Divider sx={{ my: 0.5 }} />
-        <MenuItem onClick={handleLogoutClick}>
-          <ListItemIcon sx={{ color: 'inherit' }}>
-            <LogoutIcon fontSize="small" />
-          </ListItemIcon>
-          <ListItemText primary="Logout" />
-        </MenuItem>
-      </Menu>
     </DashboardSidebarContext.Provider>
   );
 }

@@ -21,11 +21,9 @@ import DialogContent from '@mui/material/DialogContent'
 import DialogActions from '@mui/material/DialogActions'
 import CircularProgress from '@mui/material/CircularProgress'
 import Alert from '@mui/material/Alert'
-import Switch from '@mui/material/Switch'
 import Divider from '@mui/material/Divider'
 
 // Icons
-import RefreshIcon from '@mui/icons-material/Refresh'
 import CheckCircleIcon from '@mui/icons-material/CheckCircle'
 import CancelIcon from '@mui/icons-material/Cancel'
 import PendingIcon from '@mui/icons-material/Pending'
@@ -104,8 +102,6 @@ export default function VendorRequests() {
   const [processSuccess, setProcessSuccess] = useState<string | null>(null)
   const [statusFilter, setStatusFilter] = useState<string>('all')
   const [eventTypeFilter, setEventTypeFilter] = useState<string>('all')
-  const [autoRefresh, setAutoRefresh] = useState<boolean>(true)
-  const [lastRefresh, setLastRefresh] = useState<Date>(new Date())
 
   // Response modal state
   const [showResponseModal, setShowResponseModal] = useState<boolean>(false)
@@ -116,19 +112,14 @@ export default function VendorRequests() {
   useEffect(() => {
     loadCurrentUser()
     loadVendorRequests()
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Auto-refresh effect
-  useEffect(() => {
-    if (!autoRefresh) return
-
+    // Auto-refresh every 30 seconds (industry standard)
     const refreshInterval = setInterval(() => {
       loadVendorRequests()
-      setLastRefresh(new Date())
-    }, 30000) // Refresh every 30 seconds
+    }, 30000)
 
     return () => clearInterval(refreshInterval)
-  }, [autoRefresh])
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   async function loadCurrentUser() {
     try {
@@ -171,11 +162,6 @@ export default function VendorRequests() {
     }
   }
 
-  function handleRefresh() {
-    loadVendorRequests()
-    setLastRefresh(new Date())
-  }
-
   function openResponseModal(request: VendorRequest, action: 'pending' | 'accepted' | 'rejected') {
     setModalRequest(request)
     setModalAction(action)
@@ -206,12 +192,11 @@ export default function VendorRequests() {
 
       const successMessage = statusMessages[modalAction]
       setProcessSuccess(successMessage)
-      // refresh list and close modal after a short delay so user sees success
-      setTimeout(() => {
-        closeResponseModal()
-        loadVendorRequests()
-        setProcessSuccess(null)
-      }, 900)
+      closeResponseModal()
+      // Refresh list immediately after mutation (industry standard)
+      loadVendorRequests()
+      // Clear success message after delay
+      setTimeout(() => setProcessSuccess(null), 3000)
     } catch (err: unknown) {
       const bodyMsg = (err && typeof err === 'object' && 'message' in err) ? (err as { message?: unknown }).message : undefined
       const bodyErr = (err && typeof err === 'object' && 'body' in err) ? (err as { body?: unknown }).body : undefined
@@ -310,36 +295,13 @@ export default function VendorRequests() {
                   ))}
                 </TextField>
               </Stack>
-
-              <Stack direction="row" spacing={2} alignItems="center">
-                <Stack direction="row" spacing={1} alignItems="center">
-                  <Switch
-                    checked={autoRefresh}
-                    onChange={(e) => setAutoRefresh(e.target.checked)}
-                    size="small"
-                  />
-                  <Typography variant="body2" color="text.secondary">Auto-refresh</Typography>
-                </Stack>
-
-                <Button
-                  variant="outlined"
-                  startIcon={<RefreshIcon />}
-                  onClick={handleRefresh}
-                  disabled={requestsLoading}
-                >
-                  Refresh
-                </Button>
-              </Stack>
             </Stack>
-            <Typography variant="caption" color="text.secondary" sx={{ mt: 1, display: 'block' }}>
-              Last updated: {lastRefresh.toLocaleTimeString()}
-            </Typography>
           </CardContent>
         </Card>
 
         {/* Content */}
         {requestsError && (
-          <Alert severity="error" action={<Button color="inherit" size="small" onClick={handleRefresh}>Retry</Button>}>
+          <Alert severity="error">
             {requestsError}
           </Alert>
         )}
@@ -362,222 +324,240 @@ export default function VendorRequests() {
                 </CardContent>
               </Card>
             ) : (
-              <Stack spacing={2}>
+              <Grid container spacing={3}>
                 {filteredRequests.map((request) => (
-                  <Card
-                    key={request._id}
-                    sx={{
-                      borderRadius: 3,
-                      transition: 'all 0.3s ease',
-                      border: '1px solid ' + theme.palette.divider,
-                      '&:hover': {
-                        transform: 'translateY(-2px)',
-                        boxShadow: theme.shadows[8],
-                        borderColor: theme.palette.primary.main
-                      }
-                    }}
-                  >
-                    <CardContent sx={{ p: 3 }}>
-                      <Grid container spacing={3}>
-                        <Grid size={{ xs: 12, md: 8 }}>
-                          {/* Header */}
-                          <Stack direction="row" spacing={2} alignItems="center" mb={2}>
-                            <Typography variant="h6" fontWeight={700}>
-                              {request.companyName}
-                            </Typography>
+                  <Grid key={request._id} size={{ xs: 12, lg: filteredRequests.length === 1 ? 12 : 6 }}>
+                    <Card
+                      sx={{
+                        height: '100%',
+                        backdropFilter: 'blur(16px)',
+                        background: (theme) => theme.palette.mode === 'dark'
+                          ? 'rgba(30, 20, 50, 0.35)'
+                          : 'rgba(255, 255, 255, 0.6)',
+                        border: (theme) => `1px solid ${theme.palette.mode === 'dark' 
+                          ? 'rgba(167, 139, 250, 0.2)' 
+                          : 'rgba(167, 139, 250, 0.3)'}`,
+                        transition: 'all 0.2s ease',
+                        '&:hover': {
+                          transform: 'translateY(-4px)',
+                          boxShadow: (theme) => `0 12px 28px ${theme.palette.mode === 'dark' ? 'rgba(0,0,0,0.4)' : 'rgba(0,0,0,0.15)'}`,
+                          borderColor: 'primary.main'
+                        }
+                      }}
+                    >
+                    <CardContent>
+                      {/* Header */}
+                      <Stack direction="row" spacing={2} alignItems="center" mb={3}>
+                        <Box
+                          sx={{
+                            width: 56,
+                            height: 56,
+                            borderRadius: 2,
+                            display: 'grid',
+                            placeItems: 'center',
+                            background: (theme) => theme.palette.mode === 'dark'
+                              ? theme.palette.primary.main + '20'
+                              : theme.palette.primary.light + '40',
+                            color: 'primary.main',
+                            fontWeight: 700,
+                            fontSize: '1.5rem'
+                          }}
+                        >
+                          {request.companyName?.charAt(0).toUpperCase() || 'V'}
+                        </Box>
+                        <Box sx={{ flexGrow: 1 }}>
+                          <Typography variant="h6" fontWeight={700}>
+                            {request.companyName}
+                          </Typography>
+                          <Stack direction="row" spacing={1} flexWrap="wrap" mt={0.5}>
                             <Chip
-                              label={request.eventType}
-                              color={getEventTypeColor(request.eventType)}
+                              label={request.requestType === 'bazaar' ? 'Bazaar' : 'Booth'}
                               size="small"
-                              variant="outlined"
-                              sx={{ fontWeight: 600 }}
+                              color="primary"
+                              sx={{ textTransform: 'capitalize', fontWeight: 600 }}
                             />
                             <Chip
                               label={request.status.charAt(0).toUpperCase() + request.status.slice(1)}
-                              color={getStatusColor(request.status)}
                               size="small"
+                              color={
+                                request.status === 'pending' ? 'warning' :
+                                request.status === 'accepted' ? 'success' :
+                                'error'
+                              }
                               sx={{ fontWeight: 600 }}
                             />
                           </Stack>
+                        </Box>
+                      </Stack>
 
-                          {/* Event Details */}
-                          <Box mb={3} sx={{ bgcolor: theme.palette.action.hover, p: 2, borderRadius: 2 }}>
-                            {request.eventId ? (
-                              <>
-                                <Stack direction="row" spacing={1} alignItems="center" mb={1}>
-                                  <EventIcon fontSize="small" color="primary" />
-                                  <Typography variant="subtitle1" color="text.primary" fontWeight={600}>
-                                    {request.eventId.eventName}
-                                  </Typography>
-                                </Stack>
-                                <Stack spacing={0.5} pl={3.5}>
-                                  <Typography variant="body2" color="text.secondary">
-                                    📍 {request.eventId.location || 'Location not specified'}
-                                  </Typography>
-                                  <Typography variant="body2" color="text.secondary">
-                                    📅 {formatDate(request.eventId.startTime)} - {formatDate(request.eventId.endTime)}
-                                  </Typography>
-                                  <Typography variant="body2" color="text.secondary">
-                                    🏷️ Booth Size: {request.boothSize || request.requestedSize || 'Not specified'}
-                                  </Typography>
-                                </Stack>
-                              </>
-                            ) : (
-                              <Alert severity="warning" sx={{ py: 0 }}>Event not found (may have been deleted)</Alert>
-                            )}
-                          </Box>
+                      <Divider sx={{ mb: 2 }} />
 
-                          {/* Vendor Details */}
-                          <Grid container spacing={3}>
-                            <Grid size={{ xs: 12, sm: 6 }}>
-                              <Box sx={{
-                                p: 2,
-                                borderRadius: 2,
-                                border: '1px solid ' + theme.palette.divider,
-                                height: '100%',
-                                bgcolor: theme.palette.background.paper
-                              }}>
-                                <Stack direction="row" spacing={1.5} alignItems="center" mb={2}>
-                                  <Box sx={{
-                                    p: 1,
-                                    borderRadius: '50%',
-                                    bgcolor: theme.palette.primary.light + '20',
-                                    color: theme.palette.primary.main,
-                                    display: 'flex'
-                                  }}>
-                                    <PersonIcon fontSize="small" />
-                                  </Box>
-                                  <Typography variant="subtitle2" fontWeight={700}>Contact Information</Typography>
-                                </Stack>
-                                <Stack spacing={1.5} pl={1}>
-                                  <Box>
-                                    <Typography variant="caption" color="text.secondary" display="block">Name</Typography>
-                                    <Typography variant="body2" fontWeight={500}>{request.contactPerson}</Typography>
-                                  </Box>
-                                  <Box>
-                                    <Typography variant="caption" color="text.secondary" display="block">Email</Typography>
-                                    <Stack direction="row" spacing={1} alignItems="center">
-                                      <EmailIcon fontSize="small" color="action" sx={{ fontSize: 16 }} />
-                                      <Typography variant="body2">{request.contactEmail}</Typography>
-                                    </Stack>
-                                  </Box>
-                                  <Box>
-                                    <Typography variant="caption" color="text.secondary" display="block">Phone</Typography>
-                                    <Stack direction="row" spacing={1} alignItems="center">
-                                      <PhoneIcon fontSize="small" color="action" sx={{ fontSize: 16 }} />
-                                      <Typography variant="body2">{request.contactPhone}</Typography>
-                                    </Stack>
-                                  </Box>
-                                </Stack>
-                              </Box>
-                            </Grid>
-                            <Grid size={{ xs: 12, sm: 6 }}>
-                              <Box sx={{
-                                p: 2,
-                                borderRadius: 2,
-                                border: '1px solid ' + theme.palette.divider,
-                                height: '100%',
-                                bgcolor: theme.palette.background.paper
-                              }}>
-                                <Stack direction="row" spacing={1.5} alignItems="center" mb={2}>
-                                  <Box sx={{
-                                    p: 1,
-                                    borderRadius: '50%',
-                                    bgcolor: theme.palette.secondary.light + '20',
-                                    color: theme.palette.secondary.main,
-                                    display: 'flex'
-                                  }}>
-                                    <BusinessIcon fontSize="small" />
-                                  </Box>
-                                  <Typography variant="subtitle2" fontWeight={700}>Business Description</Typography>
-                                </Stack>
-                                <Typography variant="body2" color="text.secondary" sx={{ lineHeight: 1.6 }}>
-                                  {request.businessDescription}
-                                </Typography>
-                              </Box>
-                            </Grid>
-                          </Grid>
-
-                          {/* Messages */}
-                          {(request.requestMessage || request.responseMessage) && (
-                            <Box mt={3}>
-                              <Divider sx={{ mb: 2 }} />
-                              {request.requestMessage && (
-                                <Box mb={2}>
-                                  <Typography variant="subtitle2" gutterBottom fontWeight={600}>Vendor Message:</Typography>
-                                  <Box sx={{ bgcolor: 'background.paper', border: '1px solid ' + theme.palette.divider, p: 1.5, borderRadius: 1 }}>
-                                    <Typography variant="body2">{request.requestMessage}</Typography>
-                                  </Box>
-                                </Box>
-                              )}
-                              {request.responseMessage && (
-                                <Box>
-                                  <Typography variant="subtitle2" gutterBottom fontWeight={600}>Response:</Typography>
-                                  <Box sx={{ bgcolor: 'success.light', color: 'success.contrastText', bgOpacity: 0.1, p: 1.5, borderRadius: 1, border: '1px solid ' + theme.palette.success.main }}>
-                                    <Typography variant="body2">{request.responseMessage}</Typography>
-                                  </Box>
-                                </Box>
-                              )}
-                            </Box>
-                          )}
-                        </Grid>
-
-                        <Grid size={{ xs: 12, md: 4 }} sx={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', borderLeft: { md: `1px solid ${theme.palette.divider}` }, pl: { md: 3 } }}>
-                          <Box>
-                            <Typography variant="caption" color="text.secondary" display="block" gutterBottom>
-                              Submitted: {formatDate(request.createdAt)}
-                            </Typography>
-                            {request.reviewedBy && request.reviewedAt && (
-                              <Typography variant="caption" color="text.secondary" display="block">
-                                Reviewed by: {request.reviewedBy.email} on {formatDate(request.reviewedAt)}
+                      {/* Event Details */}
+                      <Box mb={2}>
+                        {request.eventId ? (
+                          <Stack spacing={1}>
+                            <Stack direction="row" spacing={1} alignItems="center">
+                              <EventIcon fontSize="small" color="primary" />
+                              <Typography variant="subtitle1" fontWeight={600}>
+                                {request.eventId.eventName}
                               </Typography>
-                            )}
-                          </Box>
-
-                          <Stack spacing={1} mt={3}>
-                            {request.status !== 'accepted' && (
-                              <Button
-                                variant="contained"
-                                color="success"
-                                startIcon={<CheckCircleIcon />}
-                                onClick={() => openResponseModal(request, 'accepted')}
-                                fullWidth
-                                sx={{ borderRadius: 2, py: 1 }}
-                              >
-                                Accept Request
-                              </Button>
-                            )}
-                            {request.status !== 'rejected' && (
-                              <Button
-                                variant="outlined"
-                                color="error"
-                                startIcon={<CancelIcon />}
-                                onClick={() => openResponseModal(request, 'rejected')}
-                                fullWidth
-                                sx={{ borderRadius: 2, py: 1 }}
-                              >
-                                Reject Request
-                              </Button>
-                            )}
-                            {request.status !== 'pending' && (
-                              <Button
-                                variant="outlined"
-                                color="warning"
-                                startIcon={<PendingIcon />}
-                                onClick={() => openResponseModal(request, 'pending')}
-                                fullWidth
-                                sx={{ borderRadius: 2, py: 1 }}
-                              >
-                                Set to Pending
-                              </Button>
-                            )}
+                              <Chip 
+                                label={request.eventType} 
+                                size="small" 
+                                sx={{ textTransform: 'capitalize' }}
+                              />
+                            </Stack>
+                            <Typography variant="body2" color="text.secondary">
+                              📍 {request.eventId.location || 'Location not specified'}
+                            </Typography>
+                            <Typography variant="body2" color="text.secondary">
+                              📅 {formatDate(request.eventId.startTime)} - {formatDate(request.eventId.endTime)}
+                            </Typography>
+                            <Typography variant="body2" color="text.secondary">
+                              🏷️ Booth Size: {request.boothSize || request.requestedSize || 'Not specified'}
+                            </Typography>
                           </Stack>
+                        ) : (
+                          <Alert severity="warning">Event not found (may have been deleted)</Alert>
+                        )}
+                      </Box>
+
+                      <Divider sx={{ my: 2 }} />
+
+                      {/* Contact & Business Info */}
+                      <Grid container spacing={2} mb={2}>
+                        <Grid size={{ xs: 12, sm: 6 }}>
+                          <Card variant="outlined" sx={{ height: '100%' }}>
+                            <CardContent>
+                              <Stack direction="row" spacing={1} alignItems="center" mb={2}>
+                                <PersonIcon color="primary" fontSize="small" />
+                                <Typography variant="subtitle2" fontWeight={700}>
+                                  Contact Info
+                                </Typography>
+                              </Stack>
+                              <Stack spacing={1}>
+                                <Box>
+                                  <Typography variant="caption" color="text.secondary">Name</Typography>
+                                  <Typography variant="body2" fontWeight={500}>{request.contactPerson}</Typography>
+                                </Box>
+                                <Box>
+                                  <Typography variant="caption" color="text.secondary">Email</Typography>
+                                  <Typography variant="body2">{request.contactEmail}</Typography>
+                                </Box>
+                                <Box>
+                                  <Typography variant="caption" color="text.secondary">Phone</Typography>
+                                  <Typography variant="body2">{request.contactPhone}</Typography>
+                                </Box>
+                              </Stack>
+                            </CardContent>
+                          </Card>
+                        </Grid>
+                        <Grid size={{ xs: 12, sm: 6 }}>
+                          <Card variant="outlined" sx={{ height: '100%' }}>
+                            <CardContent>
+                              <Stack direction="row" spacing={1} alignItems="center" mb={2}>
+                                <BusinessIcon color="primary" fontSize="small" />
+                                <Typography variant="subtitle2" fontWeight={700}>
+                                  Business Description
+                                </Typography>
+                              </Stack>
+                              <Typography variant="body2" color="text.secondary">
+                                {request.businessDescription}
+                              </Typography>
+                            </CardContent>
+                          </Card>
                         </Grid>
                       </Grid>
+
+                      {/* Messages */}
+                      {(request.requestMessage || request.responseMessage) && (
+                        <>
+                          <Divider sx={{ my: 2 }} />
+                          <Stack spacing={2}>
+                            {request.requestMessage && (
+                              <Box>
+                                <Typography variant="subtitle2" gutterBottom fontWeight={600}>
+                                  Vendor Message:
+                                </Typography>
+                                <Card variant="outlined">
+                                  <CardContent>
+                                    <Typography variant="body2">{request.requestMessage}</Typography>
+                                  </CardContent>
+                                </Card>
+                              </Box>
+                            )}
+                            {request.responseMessage && (
+                              <Box>
+                                <Typography variant="subtitle2" gutterBottom fontWeight={600}>
+                                  Response:
+                                </Typography>
+                                <Card variant="outlined" sx={{ borderColor: 'success.main' }}>
+                                  <CardContent>
+                                    <Typography variant="body2">{request.responseMessage}</Typography>
+                                  </CardContent>
+                                </Card>
+                              </Box>
+                            )}
+                          </Stack>
+                        </>
+                      )}
+
+                      {/* Timeline & Actions */}
+                      <Divider sx={{ my: 2 }} />
+                      
+                      <Stack spacing={2}>
+                        <Box>
+                          <Typography variant="caption" color="text.secondary">
+                            Submitted: {formatDate(request.createdAt)}
+                          </Typography>
+                          {request.reviewedBy && request.reviewedAt && (
+                            <Typography variant="caption" color="text.secondary" display="block">
+                              Reviewed by: {request.reviewedBy.email} on {formatDate(request.reviewedAt)}
+                            </Typography>
+                          )}
+                        </Box>
+
+                        <Stack direction="row" spacing={1} flexWrap="wrap">
+                          {request.status !== 'accepted' && (
+                            <Button
+                              variant="contained"
+                              color="success"
+                              size="small"
+                              startIcon={<CheckCircleIcon />}
+                              onClick={() => openResponseModal(request, 'accepted')}
+                            >
+                              Accept
+                            </Button>
+                          )}
+                          {request.status !== 'rejected' && (
+                            <Button
+                              variant="contained"
+                              color="error"
+                              size="small"
+                              startIcon={<CancelIcon />}
+                              onClick={() => openResponseModal(request, 'rejected')}
+                            >
+                              Reject
+                            </Button>
+                          )}
+                          {request.status !== 'pending' && (
+                            <Button
+                              variant="outlined"
+                              color="warning"
+                              size="small"
+                              startIcon={<PendingIcon />}
+                              onClick={() => openResponseModal(request, 'pending')}
+                            >
+                              Set Pending
+                            </Button>
+                          )}
+                        </Stack>
+                      </Stack>
                     </CardContent>
                   </Card>
-                ))}
-              </Stack>
+                </Grid>
+              ))}
+            </Grid>
             )}
           </Box>
         )}
