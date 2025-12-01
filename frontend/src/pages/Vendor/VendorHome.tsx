@@ -274,7 +274,7 @@ export default function VendorHome() {
   ];
 
   return (<>
-    <PageContainer title="Vendor Dashboard" breadcrumbs={[{ title: 'Dashboard' }]}>        
+    <PageContainer>        
         <Stack spacing={3}>
           <Box>
             <Typography 

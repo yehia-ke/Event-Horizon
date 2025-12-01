@@ -237,8 +237,6 @@ export default function VendorLoyalty() {
 
   return (
     <PageContainer
-      title="GUC Loyalty Program"
-      breadcrumbs={[{ title: 'Dashboard', path: '/vendor' }, { title: 'Loyalty Program' }]}
       actions={!hasLoyaltyProgram && !showLoyaltyForm ? (
         <Button variant="contained" color="warning" startIcon={<StarsIcon />} onClick={() => setShowLoyaltyForm(true)}>
           Apply to Join
@@ -250,7 +248,6 @@ export default function VendorLoyalty() {
           px: { xs: 2, md: 4 },
           pb: 6,
           minHeight: '100%',
-          backgroundColor: isLight ? '#ffffff' : '#05070a',
         }}
       >
         <Container maxWidth="xl" sx={{ py: { xs: 3, md: 6 } }}>
