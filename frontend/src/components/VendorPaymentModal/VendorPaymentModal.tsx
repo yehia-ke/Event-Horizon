@@ -15,6 +15,7 @@ import Radio from '@mui/material/Radio';
 import RadioGroup from '@mui/material/RadioGroup';
 import FormControlLabel from '@mui/material/FormControlLabel';
 import FormControl from '@mui/material/FormControl';
+import { useTheme } from '@mui/material/styles';
 import { getWalletBalance } from '../../api/payments';
 
 // Load Stripe publishable key from environment variable
@@ -38,6 +39,7 @@ function PaymentForm({
   onPaymentSuccess, 
   onClose 
 }: Omit<VendorPaymentModalProps, 'isOpen'>) {
+  const theme = useTheme();
   const stripe = useStripe();
   const elements = useElements();
   const [loading, setLoading] = useState(false);
@@ -198,8 +200,16 @@ function PaymentForm({
 
   return (
     <>
-      <DialogTitle sx={{ bgcolor: '#05070a', pb: 1 }}>{eventName}</DialogTitle>
-      <DialogContent dividers sx={{ bgcolor: '#05070a', pt: 3, pb: 2 }}>
+      <DialogTitle sx={{ 
+        bgcolor: theme.palette.mode === 'dark' ? '#05070a' : '#ffffff', 
+        pb: 1 
+      }}>{eventName}</DialogTitle>
+      <DialogContent dividers sx={{ 
+        bgcolor: theme.palette.mode === 'dark' ? '#05070a' : '#ffffff', 
+        pt: 3, 
+        pb: 2,
+        borderColor: theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.12)' : 'rgba(0, 0, 0, 0.12)'
+      }}>
         <Stack spacing={3}>
           <Box sx={{ textAlign: 'center' }}>
             <Typography variant="h3" gutterBottom sx={{ fontWeight: 600 }}>
@@ -255,9 +265,9 @@ function PaymentForm({
                     style: {
                       base: {
                         fontSize: '16px',
-                        color: '#424770',
+                        color: theme.palette.mode === 'dark' ? '#e9d5ff' : '#424770',
                         '::placeholder': {
-                          color: '#aab7c4',
+                          color: theme.palette.mode === 'dark' ? '#8b5cf6' : '#aab7c4',
                         },
                       },
                       invalid: {
@@ -280,7 +290,10 @@ function PaymentForm({
           {message && <Alert severity="success">{message}</Alert>}
         </Stack>
       </DialogContent>
-      <DialogActions sx={{ p: 2.5, bgcolor: '#05070a' }}>
+      <DialogActions sx={{ 
+        p: 2.5, 
+        bgcolor: theme.palette.mode === 'dark' ? '#05070a' : '#ffffff' 
+      }}>
         <Button onClick={onClose} disabled={loading} color="inherit">
           Cancel
         </Button>
@@ -305,6 +318,8 @@ function PaymentForm({
 }
 
 export default function VendorPaymentModal(props: VendorPaymentModalProps) {
+  const theme = useTheme();
+  
   return (
     <Dialog 
       open={props.isOpen} 
@@ -313,7 +328,7 @@ export default function VendorPaymentModal(props: VendorPaymentModalProps) {
       fullWidth
       PaperProps={{
         sx: {
-          bgcolor: '#05070a',
+          bgcolor: theme.palette.mode === 'dark' ? '#05070a' : '#ffffff',
         }
       }}
     >
