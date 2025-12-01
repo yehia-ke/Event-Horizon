@@ -5,14 +5,14 @@ import Typography from '@mui/material/Typography';
 import { motion } from 'framer-motion';
 
 const logos = [
-    'https://upload.wikimedia.org/wikipedia/commons/thumb/2/23/Coachella_Valley_Music_and_Arts_Festival_logo.svg/2560px-Coachella_Valley_Music_and_Arts_Festival_logo.svg.png',
-    'https://upload.wikimedia.org/wikipedia/commons/thumb/5/5a/Tomorrowland_logo.svg/2560px-Tomorrowland_logo.svg.png',
-    'https://upload.wikimedia.org/wikipedia/commons/thumb/a/aa/TED_three_letter_logo.svg/1200px-TED_three_letter_logo.svg.png',
-    'https://upload.wikimedia.org/wikipedia/en/thumb/a/a2/Glastonbury_Festival_Logo.svg/1200px-Glastonbury_Festival_Logo.svg.png',
-    'https://upload.wikimedia.org/wikipedia/commons/thumb/3/36/SXSW_logo.svg/2560px-SXSW_logo.svg.png',
-    'https://upload.wikimedia.org/wikipedia/commons/thumb/8/8d/San_Diego_Comic-Con_logo.svg/2560px-San_Diego_Comic-Con_logo.svg.png',
-    'https://upload.wikimedia.org/wikipedia/commons/thumb/7/7a/Burning_Man_logo.svg/1200px-Burning_Man_logo.svg.png',
-    'https://upload.wikimedia.org/wikipedia/en/thumb/e/e7/Festival_de_Cannes_Logo.svg/1200px-Festival_de_Cannes_Logo.svg.png',
+    'https://eventhorizonmedia.in/wp-content/uploads/2025/07/image-1685087874-removebg-preview-e1751726316628.png',
+    'https://bitsmungoa.co.in/assets/img/sponsors_25/ixigo_logo.png',
+    'https://eventhorizonmedia.in/wp-content/uploads/2025/07/1636390736396.abhibus-logo__1_-removebg-preview.png',
+    'https://eventhorizonmedia.in/wp-content/uploads/2025/07/OIP__1_-removebg-preview-e1751726602361.png',
+    'https://eventhorizonmedia.in/wp-content/uploads/2025/07/iykarxk1i8qhlbrtuwas-e1751728160149.avif',
+    'https://eventhorizonmedia.in/wp-content/uploads/2025/07/BMW-Logo-PNG-150x150.png',
+    'https://bikanervala.com/cdn/shop/files/logo_footer_630488c3-eec9-4f24-a6f9-1aa9346c0083.png?v=1686633966',
+    'https://eventhorizonmedia.in/wp-content/uploads/2025/07/The_Polaris_Store_logo_e39b1034-9d1e-4cc0-9252-75b80d81c53e-e1751727016930.webp',
 ];
 
 export default function Partners() {
@@ -51,14 +51,13 @@ export default function Partners() {
                                         alignItems: 'center',
                                         height: 100,
                                         p: 2,
-                                        backgroundColor: 'white',
-                                        borderRadius: 2,
-                                        opacity: 0.9,
+                                        filter: 'grayscale(100%)',
+                                        opacity: 0.7,
                                         transition: 'all 0.3s ease',
                                         '&:hover': {
+                                            filter: 'grayscale(0%)',
                                             opacity: 1,
-                                            transform: 'scale(1.05)',
-                                            boxShadow: 3,
+                                            transform: 'scale(1.1)',
                                         },
                                     }}
                                 >
