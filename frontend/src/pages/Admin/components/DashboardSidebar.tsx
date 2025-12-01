@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { useTheme } from '@mui/material/styles';
+import { useTheme, alpha } from '@mui/material/styles';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import Box from '@mui/material/Box';
 import Drawer from '@mui/material/Drawer';
@@ -265,25 +265,21 @@ export default function DashboardSidebar({
               <List dense sx={{ px: 1, py: 0, mb: 1 }}>
                 <ListItem disablePadding>
                   <ListItemButton 
+                    onClick={() => navigate('/about')}
                     sx={{ 
                       borderRadius: 2,
                       py: 1,
                       px: 1.5,
                       color: 'text.secondary',
-                      backdropFilter: 'blur(10px)',
                       bgcolor: (theme) => theme.palette.mode === 'dark' 
-                        ? 'rgba(255, 255, 255, 0.03)' 
-                        : 'rgba(0, 0, 0, 0.02)',
-                      border: (theme) => `1px solid ${theme.palette.mode === 'dark' 
-                        ? 'rgba(255, 255, 255, 0.05)' 
-                        : 'rgba(0, 0, 0, 0.08)'}`,
+                        ? alpha(theme.palette.primary.main, 0.08)
+                        : alpha(theme.palette.primary.main, 0.05),
+                      border: (theme) => `1px solid ${alpha(theme.palette.primary.main, theme.palette.mode === 'dark' ? 0.2 : 0.1)}`,
                       transition: 'all 0.2s ease',
                       '&:hover': {
-                        bgcolor: (theme) => theme.palette.mode === 'dark' 
-                          ? 'rgba(255, 255, 255, 0.08)' 
-                          : 'rgba(167, 139, 250, 0.15)',
+                        bgcolor: (theme) => alpha(theme.palette.primary.main, 0.15),
                         borderColor: 'primary.main',
-                        boxShadow: 'none',
+                        transform: 'translateX(4px)',
                       }
                     }}
                   >
@@ -301,25 +297,21 @@ export default function DashboardSidebar({
                 </ListItem>
                 <ListItem disablePadding sx={{ mt: 0.5 }}>
                   <ListItemButton 
+                    onClick={() => navigate('/feedback')}
                     sx={{ 
                       borderRadius: 2,
                       py: 1,
                       px: 1.5,
                       color: 'text.secondary',
-                      backdropFilter: 'blur(10px)',
                       bgcolor: (theme) => theme.palette.mode === 'dark' 
-                        ? 'rgba(255, 255, 255, 0.03)' 
-                        : 'rgba(0, 0, 0, 0.02)',
-                      border: (theme) => `1px solid ${theme.palette.mode === 'dark' 
-                        ? 'rgba(255, 255, 255, 0.05)' 
-                        : 'rgba(0, 0, 0, 0.08)'}`,
+                        ? alpha(theme.palette.primary.main, 0.08)
+                        : alpha(theme.palette.primary.main, 0.05),
+                      border: (theme) => `1px solid ${alpha(theme.palette.primary.main, theme.palette.mode === 'dark' ? 0.2 : 0.1)}`,
                       transition: 'all 0.2s ease',
                       '&:hover': {
-                        bgcolor: (theme) => theme.palette.mode === 'dark' 
-                          ? 'rgba(255, 255, 255, 0.08)' 
-                          : 'rgba(167, 139, 250, 0.15)',
+                        bgcolor: (theme) => alpha(theme.palette.primary.main, 0.15),
                         borderColor: 'primary.main',
-                        boxShadow: 'none',
+                        transform: 'translateX(4px)',
                       }
                     }}
                   >

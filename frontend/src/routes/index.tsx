@@ -42,6 +42,8 @@ import LoyaltyPartners from "../pages/LoyaltyPartners/LoyaltyPartners";
 import LoyaltyProgramRequests from "../pages/LoyaltyProgramRequests/LoyaltyProgramRequests";
 import Polls from '../pages/EventsOffice/Polls'
 import VendorPolls from '../pages/VendorPolls/VendorPolls'
+import About from '../pages/About/About'
+import Feedback from '../pages/Feedback/Feedback'
 
 // Components
 import RequireAdmin from '../components/RequireAdmin/RequireAdmin'
@@ -140,6 +142,8 @@ const AppRoutes: React.FC = () => {
       <Route path="/courts/day/:date" element={<ProtectedRoute allowedRoles={['student', 'staff', 'professor', 'ta']}><CourtDayAvailability /></ProtectedRoute>} />
       <Route path="/gym-schedule" element={<ProtectedRoute allowedRoles={['student', 'staff', 'professor', 'ta']}><GymSchedule publicView /></ProtectedRoute>} />
       <Route path="/loyalty-partners" element={<ProtectedRoute allowedRoles={['student', 'staff', 'ta', 'professor', 'events_office', 'admin']}><LoyaltyPartners /></ProtectedRoute>} />
+      <Route path="/about" element={<About />} />
+      <Route path="/feedback" element={<Feedback />} />
 
       <Route path="*" element={<NotFound />} />
     </Routes>
