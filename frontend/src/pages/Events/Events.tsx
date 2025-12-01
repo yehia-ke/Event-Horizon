@@ -143,6 +143,8 @@ export default function Events() {
   const [reviewSuccess, setReviewSuccess] = useState(false)
   const [professorNames, setProfessorNames] = useState<string[]>([])
   const [loadingProfessors, setLoadingProfessors] = useState(false)
+  const [vendorNames, setVendorNames] = useState<string[]>([])
+  const [loadingVendors, setLoadingVendors] = useState(false)
 
   // Get current user info from JWT
   function getCurrentUserInfo() {
@@ -236,6 +238,70 @@ export default function Events() {
     }
 
     loadProfessors()
+  }, [selectedEvent])
+
+  // Load vendor names when modal opens
+  useEffect(() => {
+    if (!selectedEvent) {
+      setVendorNames([])
+      return
+    }
+
+    const loadVendors = async () => {
+      let vendorIds: string[] = []
+      
+      // For Bazaar events, extract vendors from companies array
+      if (selectedEvent.eventType === 'bazaar' && 'companies' in selectedEvent && selectedEvent.companies?.length) {
+        vendorIds = selectedEvent.companies
+          .map(company => {
+            if (typeof company.vendorParticipants === 'string') {
+              return company.vendorParticipants
+            } else if (company.vendorParticipants && typeof company.vendorParticipants === 'object' && '_id' in company.vendorParticipants) {
+              return (company.vendorParticipants as any)._id
+            }
+            return null
+          })
+          .filter((id): id is string => id !== null)
+      }
+      // For Booth events, get vendors directly from vendorParticipants array
+      else if (selectedEvent.eventType === 'booth' && 'vendorParticipants' in selectedEvent && selectedEvent.vendorParticipants?.length) {
+        vendorIds = selectedEvent.vendorParticipants
+          .map(vendor => {
+            if (typeof vendor === 'string') {
+              return vendor
+            } else if (vendor && typeof vendor === 'object' && '_id' in vendor) {
+              return (vendor as any)._id
+            }
+            return null
+          })
+          .filter((id): id is string => id !== null)
+      }
+
+      if (vendorIds.length === 0) {
+        return
+      }
+
+      setLoadingVendors(true)
+      try {
+        const names = await Promise.all(
+          vendorIds.map(async (vendorId) => {
+            try {
+              const user = await getUserById(vendorId) as any
+              return user.companyName || user.name || user.email || 'Unknown'
+            } catch {
+              return 'Unknown'
+            }
+          })
+        )
+        setVendorNames(names.filter((n: string) => n !== 'Unknown'))
+      } catch (error) {
+        console.error('Failed to load vendor names:', error)
+      } finally {
+        setLoadingVendors(false)
+      }
+    }
+
+    loadVendors()
   }, [selectedEvent])
 
   // Check if user is already registered for an event
@@ -1539,6 +1605,25 @@ export default function Events() {
                       ) : (
                         <Typography variant="body2" color="text.secondary">
                           {professorNames.join(', ')}
+                        </Typography>
+                      )}
+                    </Stack>
+                  </Box>
+                )}
+
+                {/* Vendors */}
+                {vendorNames.length > 0 && (
+                  <Box sx={{ p: 2, bgcolor: 'action.hover', borderRadius: 2, border: '1px solid', borderColor: 'divider', flex: '1 1 100%' }}>
+                    <Stack spacing={1}>
+                      <Stack direction="row" spacing={1} alignItems="center">
+                        <BusinessIcon fontSize="small" color="primary" />
+                        <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>Participating Vendors</Typography>
+                      </Stack>
+                      {loadingVendors ? (
+                        <CircularProgress size={16} />
+                      ) : (
+                        <Typography variant="body2" color="text.secondary">
+                          {vendorNames.join(', ')}
                         </Typography>
                       )}
                     </Stack>
