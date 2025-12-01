@@ -5,14 +5,22 @@ import Typography from '@mui/material/Typography';
 import { motion } from 'framer-motion';
 
 const logos = [
-    'https://upload.wikimedia.org/wikipedia/commons/thumb/4/4d/Coachella_Festival_Logo.svg/2560px-Coachella_Festival_Logo.svg.png',
-    'https://upload.wikimedia.org/wikipedia/commons/thumb/5/58/Tomorrowland_Logo.svg/1200px-Tomorrowland_Logo.svg.png',
-    'https://upload.wikimedia.org/wikipedia/commons/thumb/a/aa/TED_three_letter_logo.svg/1200px-TED_three_letter_logo.svg.png',
-    'https://upload.wikimedia.org/wikipedia/en/thumb/a/a2/Glastonbury_Festival_Logo.svg/1200px-Glastonbury_Festival_Logo.svg.png',
-    'https://upload.wikimedia.org/wikipedia/commons/thumb/3/36/SXSW_Logo.svg/1200px-SXSW_Logo.svg.png',
-    'https://upload.wikimedia.org/wikipedia/commons/thumb/8/86/Comic-Con_International_logo.svg/1200px-Comic-Con_International_logo.svg.png',
-    'https://upload.wikimedia.org/wikipedia/commons/thumb/2/23/Burning_Man_logo.svg/1200px-Burning_Man_logo.svg.png',
-    'https://upload.wikimedia.org/wikipedia/en/thumb/e/e7/Festival_de_Cannes_Logo.svg/1200px-Festival_de_Cannes_Logo.svg.png',
+    // Coachella
+    'https://internationaljournalofresearch.com/wp-content/uploads/2020/06/olympics-1200x675-1.jpg?w=863&h=1&crop=1',
+    // Tomorrowland
+    'https://platform.starsandstripesfc.com/wp-content/uploads/sites/151/chorus/uploads/chorus_asset/file/24665790/FWC26_Official_Emblem_1.jpg?quality=90&strip=all&crop=0%2C16.666666666667%2C100%2C66.666666666667&w=1080',
+    // Glastonbury (Official Domain)
+    'https://cdn.brandfetch.io/glastonburyfestivals.co.uk/w/800/h/800',
+    // Burning Man
+    'https://cdn.brandfetch.io/burningman.org/w/800/h/800',
+    // SXSW
+    'https://cdn.brandfetch.io/sxsw.com/w/800/h/800',
+    // Comic-Con International
+    'https://cdn.brandfetch.io/comic-con.org/w/800/h/800',
+    // TED
+    'https://cdn.brandfetch.io/ted.com/w/800/h/800',
+    // Cannes Film Festival
+    'https://cdn.brandfetch.io/festival-cannes.com/w/800/h/800',
 ];
 
 export default function Partners() {
@@ -49,7 +57,7 @@ export default function Partners() {
                                         display: 'flex',
                                         justifyContent: 'center',
                                         alignItems: 'center',
-                                        height: 100,
+                                        height: 120,
                                         p: 2,
                                         filter: 'grayscale(100%)',
                                         opacity: 0.7,
