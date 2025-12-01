@@ -86,6 +86,21 @@ export const applyToBazaar = async (req, res) => {
       }
       const event = await Bazaar.findById(eventId);
       if (!event) return res.status(404).json({ message: "Event not found" });
+
+      // Block duplicate applications by the same vendor to the same bazaar
+      const existingBazaarApplication = await VendorApplicationRequest.findOne({
+        vendorId: req.user.id,
+        eventType: 'bazaar',
+        eventId,
+        status: { $in: ['pending', 'accepted'] }
+      });
+
+      if (existingBazaarApplication) {
+        return res.status(400).json({
+          message: 'You already have an application for this bazaar. Please cancel it before applying again.',
+          applicationId: existingBazaarApplication._id
+        });
+      }
     }
     
     // For booth applications, create a booth event first
