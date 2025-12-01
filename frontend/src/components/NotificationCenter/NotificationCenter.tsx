@@ -7,6 +7,7 @@ import Button from '@mui/material/Button'
 import Typography from '@mui/material/Typography'
 import { useTheme } from '@mui/material/styles'
 import { getMyNotifications, getUnreadCount, getVendorRequestNotifications, getUnreadVendorRequestCount, getLoyaltyProgramNotifications, getUnreadLoyaltyProgramCount, markNotificationAsRead, deleteNotification, type Notification } from '../../api/notifications'
+import { getCurrentUser } from '../../api/user'
 
 export default function NotificationCenter() {
   const navigate = useNavigate()
@@ -78,22 +79,26 @@ export default function NotificationCenter() {
   }, [unreadCount, vendorRequestCount, loyaltyProgramCount])
 
   useEffect(() => {
-    // Get user role from localStorage or context
-    const user = localStorage.getItem('user')
-    if (user) {
+    // Load role using authenticated API for reliability
+    let mounted = true
+    ;(async () => {
       try {
-        const userData = JSON.parse(user)
-        setCurrentUserRole(userData.role)
-        console.log('👤 User role loaded:', userData.role)
+        const user = await getCurrentUser()
+        if (mounted) {
+          const role = user?.role ?? null
+          setCurrentUserRole(role)
+          console.log('👤 User role fetched:', role)
+        }
       } catch (e) {
-        console.error('Error parsing user data:', e)
+        console.error('Error fetching current user role:', e)
+      } finally {
+        // Initial unread count after attempting to resolve role
+        console.log('🔄 NotificationCenter mounted - loading initial data')
+        loadUnreadCount()
       }
-    }
-    
-    // Initial load
-      console.log('🔄 NotificationCenter mounted - loading initial data')
-      loadUnreadCount()
-    }, [loadUnreadCount])
+    })()
+    return () => { mounted = false }
+  }, [loadUnreadCount])
 
   useEffect(() => {
     loadNotifications()
@@ -163,9 +168,19 @@ export default function NotificationCenter() {
       })
       
       if (isEventNotification) {
-        console.log('📍 Navigating to /events')
         setShowDropdown(false)
-        navigate('/events')
+        // Route events based on role context
+        if (currentUserRole === 'admin') {
+          console.log('📍 Navigating to admin events')
+          navigate('/admin/events')
+        } else if (currentUserRole === 'events_office') {
+          console.log('📍 Navigating to events office events (SPA)')
+          // Use SPA navigation to render within the dashboard layout frame
+          navigate('/events-office/events')
+        } else {
+          console.log('📍 Navigating to /events')
+          navigate('/events')
+        }
       } else if (isVendorNotification) {
         console.log('📍 Navigating to vendor requests')
         setShowDropdown(false)
