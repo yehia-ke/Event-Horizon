@@ -9,6 +9,9 @@ import Typography from '@mui/material/Typography';
 import { alpha } from '@mui/material/styles';
 import CalendarMonthRoundedIcon from '@mui/icons-material/CalendarMonthRounded';
 import PlaceRoundedIcon from '@mui/icons-material/PlaceRounded';
+import FavoriteIcon from '@mui/icons-material/Favorite';
+import FavoriteBorderIcon from '@mui/icons-material/FavoriteBorder';
+import IconButton from '@mui/material/IconButton';
 import type { Event } from '../../api/events';
 
 // Event type images
@@ -28,9 +31,11 @@ interface EventCardProps {
   avgRating?: number | null;
   ratingCount?: number;
   onClick?: () => void;
+  isFavorited?: boolean;
+  onToggleFavorite?: (e: React.MouseEvent) => void;
 }
 
-export default function EventCard({ event, avgRating, ratingCount = 0, onClick }: EventCardProps) {
+export default function EventCard({ event, avgRating, ratingCount = 0, onClick, isFavorited = false, onToggleFavorite }: EventCardProps) {
 
   const getEventImage = (eventType: string): string => {
     const normalizedType = eventType.toLowerCase().replace(/\s+/g, '');
@@ -138,7 +143,34 @@ export default function EventCard({ event, avgRating, ratingCount = 0, onClick }
             backgroundSize: 'cover',
             backgroundPosition: 'center',
           }}
-        />
+        >
+          {onToggleFavorite && (
+            <IconButton
+              onClick={onToggleFavorite}
+              sx={{
+                position: 'absolute',
+                top: 8,
+                right: 8,
+                padding: 0,
+                bgcolor: 'transparent',
+                '&:hover': {
+                  transform: 'scale(1.15)',
+                  bgcolor: 'transparent',
+                },
+                transition: 'transform 0.2s ease',
+              }}
+              disableRipple
+              disableFocusRipple
+              disableTouchRipple
+            >
+              {isFavorited ? (
+                <FavoriteIcon sx={{ color: '#EF4444', fontSize: 28, filter: 'drop-shadow(0 1px 2px rgba(0,0,0,0.3))' }} />
+              ) : (
+                <FavoriteBorderIcon sx={{ color: 'white', fontSize: 28, filter: 'drop-shadow(0 1px 2px rgba(0,0,0,0.5))' }} />
+              )}
+            </IconButton>
+          )}
+        </CardMedia>
         <CardContent
           sx={{
             flexGrow: 1,

@@ -37,6 +37,7 @@ import { alpha, useTheme } from '@mui/material/styles'
 import { useEffect, useState } from 'react'
 import type { Event } from '../../api/events'
 import { getAllEvents, getRegisteredUsersForExport, registerForEvent, getUserRegistrations, postEventComment, deleteEventComment } from '../../api/events'
+import { getFavorites, addFavorite, removeFavorite } from '../../api/favorites'
 import { getCurrentUser } from '../../api/user'
 import { getUserById } from '../../api/users'
 import EventCard from './EventCard'
@@ -133,6 +134,7 @@ export default function Events() {
   const [registrationError, setRegistrationError] = useState<string | null>(null)
   const [registrationSuccess, setRegistrationSuccess] = useState(false)
   const [registeredEvents, setRegisteredEvents] = useState<Set<string>>(new Set())
+  const [favoriteEvents, setFavoriteEvents] = useState<Set<string>>(new Set())
   const [showPaymentModal, setShowPaymentModal] = useState(false)
   const [paymentData, setPaymentData] = useState<{
     eventId: string
@@ -204,6 +206,21 @@ export default function Events() {
     }
     loadRegistrations()
   }, [])
+
+  // Load user favorites
+  useEffect(() => {
+    const loadFavorites = async () => {
+      if (!currentUserId) return
+      try {
+        const favorites = await getFavorites()
+        const favoriteIds = new Set<string>(favorites.map((event) => event._id))
+        setFavoriteEvents(favoriteIds)
+      } catch (error) {
+        console.error('Failed to load favorites:', error)
+      }
+    }
+    loadFavorites()
+  }, [currentUserId])
 
   // Load professor names when modal opens
   useEffect(() => {
@@ -509,6 +526,53 @@ export default function Events() {
       alert(error instanceof Error ? error.message : 'Failed to delete comment')
     } finally {
       setDeletingCommentId(null)
+    }
+  }
+
+  // Handle favorite toggle
+  const handleToggleFavorite = async (eventId: string, e?: React.MouseEvent) => {
+    // Prevent card click from firing
+    if (e) {
+      e.stopPropagation()
+    }
+
+    if (!currentUserId) {
+      alert('Please log in to favorite events')
+      return
+    }
+
+    const isFavorited = favoriteEvents.has(eventId)
+    
+    // Optimistically update UI
+    setFavoriteEvents(prev => {
+      const newSet = new Set(prev)
+      if (isFavorited) {
+        newSet.delete(eventId)
+      } else {
+        newSet.add(eventId)
+      }
+      return newSet
+    })
+
+    try {
+      if (isFavorited) {
+        await removeFavorite(eventId)
+      } else {
+        await addFavorite(eventId)
+      }
+    } catch (error) {
+      // Revert on error
+      setFavoriteEvents(prev => {
+        const newSet = new Set(prev)
+        if (isFavorited) {
+          newSet.add(eventId)
+        } else {
+          newSet.delete(eventId)
+        }
+        return newSet
+      })
+      console.error('Failed to toggle favorite:', error)
+      alert('Failed to update favorite. Please try again.')
     }
   }
 
@@ -1341,6 +1405,8 @@ export default function Events() {
                             avgRating={avgRating}
                             ratingCount={ratingCount}
                             onClick={() => setSelectedEvent(event)}
+                            isFavorited={favoriteEvents.has(event._id)}
+                            onToggleFavorite={(e) => handleToggleFavorite(event._id, e)}
                           />
                         )
                       })}
@@ -1388,6 +1454,8 @@ export default function Events() {
                                             avgRating={avgRating}
                                             ratingCount={ratingCount}
                                             onClick={() => setSelectedEvent(event)}
+                                            isFavorited={favoriteEvents.has(event._id)}
+                                            onToggleFavorite={(e) => handleToggleFavorite(event._id, e)}
                                           />
                                         </Box>
                                       )
@@ -1424,6 +1492,8 @@ export default function Events() {
                                             avgRating={avgRating}
                                             ratingCount={ratingCount}
                                             onClick={() => setSelectedEvent(event)}
+                                            isFavorited={favoriteEvents.has(event._id)}
+                                            onToggleFavorite={(e) => handleToggleFavorite(event._id, e)}
                                           />
                                         </Box>
                                       )
@@ -1477,6 +1547,8 @@ export default function Events() {
                                     avgRating={avgRating}
                                     ratingCount={ratingCount}
                                     onClick={() => setSelectedEvent(event)}
+                                    isFavorited={favoriteEvents.has(event._id)}
+                                    onToggleFavorite={(e) => handleToggleFavorite(event._id, e)}
                                   />
                                 </Box>
                               )
@@ -1526,6 +1598,8 @@ export default function Events() {
                                     avgRating={avgRating}
                                     ratingCount={ratingCount}
                                     onClick={() => setSelectedEvent(event)}
+                                    isFavorited={favoriteEvents.has(event._id)}
+                                    onToggleFavorite={(e) => handleToggleFavorite(event._id, e)}
                                   />
                                 </Box>
                               )
