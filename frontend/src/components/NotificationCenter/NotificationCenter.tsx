@@ -124,11 +124,26 @@ export default function NotificationCenter() {
       if (!notification.isRead) {
         console.log('📝 Marking notification as read...')
         await markNotificationAsRead(notification._id)
-        // Update local state immediately
-        setNotifications(prev => 
-          prev.map(n => n._id === notification._id ? { ...n, isRead: true } : n)
-        )
+        
+        // If we're on the "unread" filter, remove the notification from the list
+        if (filter === 'unread') {
+          setNotifications(prev => prev.filter(n => n._id !== notification._id))
+        } else {
+          // Otherwise just update its read status
+          setNotifications(prev => 
+            prev.map(n => n._id === notification._id ? { ...n, isRead: true } : n)
+          )
+        }
+        
         setUnreadCount(prev => Math.max(0, prev - 1))
+        
+        // Update vendor/loyalty counts if applicable
+        if (notification.type.startsWith('vendor_request_')) {
+          setVendorRequestCount(prev => Math.max(0, prev - 1))
+        } else if (notification.type.startsWith('loyalty_program_')) {
+          setLoyaltyProgramCount(prev => Math.max(0, prev - 1))
+        }
+        
         console.log('✅ Marked as read')
       } else {
         console.log('ℹ️ Notification already read')
