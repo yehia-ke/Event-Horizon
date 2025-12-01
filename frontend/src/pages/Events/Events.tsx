@@ -28,6 +28,7 @@ import LinkIcon from '@mui/icons-material/Link'
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore'
 import StarIcon from '@mui/icons-material/Star'
 import RateReviewIcon from '@mui/icons-material/RateReview'
+import DeleteIcon from '@mui/icons-material/Delete'
 import Accordion from '@mui/material/Accordion'
 import AccordionSummary from '@mui/material/AccordionSummary'
 import AccordionDetails from '@mui/material/AccordionDetails'
@@ -35,7 +36,7 @@ import Rating from '@mui/material/Rating'
 import { alpha, useTheme } from '@mui/material/styles'
 import { useEffect, useState } from 'react'
 import type { Event } from '../../api/events'
-import { getAllEvents, getRegisteredUsersForExport, registerForEvent, getUserRegistrations, postEventComment } from '../../api/events'
+import { getAllEvents, getRegisteredUsersForExport, registerForEvent, getUserRegistrations, postEventComment, deleteEventComment } from '../../api/events'
 import { getCurrentUser } from '../../api/user'
 import { getUserById } from '../../api/users'
 import EventCard from './EventCard'
@@ -145,6 +146,7 @@ export default function Events() {
   const [submittingReview, setSubmittingReview] = useState(false)
   const [reviewError, setReviewError] = useState<string | null>(null)
   const [reviewSuccess, setReviewSuccess] = useState(false)
+  const [deletingCommentId, setDeletingCommentId] = useState<string | null>(null)
   const [professorNames, setProfessorNames] = useState<string[]>([])
   const [loadingProfessors, setLoadingProfessors] = useState(false)
   const [vendorNames, setVendorNames] = useState<string[]>([])
@@ -487,6 +489,26 @@ export default function Events() {
       setReviewError(error instanceof Error ? error.message : 'Failed to submit review')
     } finally {
       setSubmittingReview(false)
+    }
+  }
+
+  // Handle comment deletion (admin only)
+  const handleDeleteComment = async (commentId: string) => {
+    if (!selectedEvent || !currentUserType || currentUserType !== 'admin') return
+    
+    if (!window.confirm('Are you sure you want to delete this comment? This will send a warning email to the user.')) {
+      return
+    }
+
+    setDeletingCommentId(commentId)
+    try {
+      await deleteEventComment(selectedEvent._id, commentId)
+      // Refresh events to show updated comments
+      refreshEvents()
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'Failed to delete comment')
+    } finally {
+      setDeletingCommentId(null)
     }
   }
 
@@ -1761,13 +1783,27 @@ export default function Events() {
                                 <Box key={comment._id || idx} sx={{ p: 1.5, bgcolor: 'background.paper', borderRadius: 1, border: '1px solid', borderColor: 'divider' }}>
                                   <Stack spacing={0.5}>
                                     <Stack direction="row" spacing={1} alignItems="center" justifyContent="space-between">
-                                      <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                                        {comment.user?.firstName && comment.user?.lastName
-                                          ? `${comment.user.firstName} ${comment.user.lastName}`
-                                          : comment.user?.name || 'Anonymous'}
-                                      </Typography>
-                                      {typeof comment.rating === 'number' && (
-                                        <Rating value={comment.rating} readOnly size="small" />
+                                      <Stack direction="row" spacing={1} alignItems="center" sx={{ flex: 1 }}>
+                                        <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                                          {comment.user?.firstName && comment.user?.lastName
+                                            ? `${comment.user.firstName} ${comment.user.lastName}`
+                                            : comment.user?.name || 'Anonymous'}
+                                        </Typography>
+                                        {typeof comment.rating === 'number' && (
+                                          <Rating value={comment.rating} readOnly size="small" />
+                                        )}
+                                      </Stack>
+                                      {currentUserType === 'admin' && comment._id && (
+                                        <Button
+                                          size="small"
+                                          color="error"
+                                          onClick={() => handleDeleteComment(comment._id)}
+                                          disabled={deletingCommentId === comment._id}
+                                          startIcon={deletingCommentId === comment._id ? <CircularProgress size={12} /> : <DeleteIcon fontSize="small" />}
+                                          sx={{ minWidth: 'auto', px: 1 }}
+                                        >
+                                          {deletingCommentId === comment._id ? '' : 'Delete'}
+                                        </Button>
                                       )}
                                     </Stack>
                                     <Typography variant="body2" color="text.secondary" sx={{ fontStyle: 'italic' }}>
