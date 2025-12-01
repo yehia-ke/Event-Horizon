@@ -140,6 +140,7 @@ export default function VendorHome() {
   const [selectedAppForPayment, setSelectedAppForPayment] = useState<VendorApplication | null>(null);
   const [uploadingID, setUploadingID] = useState(false);
   const [uploadMessage, setUploadMessage] = useState('');
+  const [pendingFiles, setPendingFiles] = useState<Map<number, File>>(new Map());
 
   const [showBrandsBrowser, setShowBrandsBrowser] = useState(false);
   const navigate = useNavigate();
@@ -199,40 +200,70 @@ export default function VendorHome() {
     setStatusFilter('all');
   };
 
-  async function handleUploadID(applicationId: string, attendeeIndex: number, file: File) {
+  function handleFileSelect(attendeeIndex: number, file: File) {
+    setPendingFiles(prev => {
+      const updated = new Map(prev);
+      updated.set(attendeeIndex, file);
+      return updated;
+    });
+  }
+
+  function handleRemovePendingFile(attendeeIndex: number) {
+    setPendingFiles(prev => {
+      const updated = new Map(prev);
+      updated.delete(attendeeIndex);
+      return updated;
+    });
+  }
+
+  async function handleSubmitAllIDs() {
+    if (!selectedAppForIDUpload || pendingFiles.size === 0) return;
+    
     setUploadingID(true);
     setUploadMessage('');
-    try {
-      const token = localStorage.getItem('token');
-      if (!token) {
-        setUploadMessage('Please log in first.');
-        return;
-      }
+    
+    const token = localStorage.getItem('token');
+    if (!token) {
+      setUploadMessage('Please log in first.');
+      setUploadingID(false);
+      return;
+    }
+
+    const uploadPromises = Array.from(pendingFiles.entries()).map(async ([attendeeIndex, file]) => {
       const formData = new FormData();
       formData.append('idDocument', file);
       formData.append('attendeeIndex', attendeeIndex.toString());
-      const response = await fetch(`http://localhost:4000/api/vendors/applications/${applicationId}/attendee-id`, {
+      
+      const response = await fetch(`http://localhost:4000/api/vendors/applications/${selectedAppForIDUpload._id}/attendee-id`, {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${token}`,
         },
         body: formData,
       });
+      
       if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.message || 'Failed to upload ID');
+        throw new Error(error.message || `Failed to upload ID for attendee ${attendeeIndex + 1}`);
       }
-      setUploadMessage('ID uploaded successfully!');
+      
+      return attendeeIndex;
+    });
+
+    try {
+      await Promise.all(uploadPromises);
+      setUploadMessage(`Successfully uploaded ${pendingFiles.size} ID document(s)!`);
+      setPendingFiles(new Map());
       await loadApplications();
       setTimeout(() => {
         setSelectedAppForIDUpload(null);
         setUploadMessage('');
-      }, 1500);
+      }, 2000);
     } catch (error) {
       if (error instanceof Error) {
         setUploadMessage(error.message);
       } else {
-        setUploadMessage('Failed to upload ID');
+        setUploadMessage('Failed to upload some IDs');
       }
     } finally {
       setUploadingID(false);
@@ -699,13 +730,22 @@ export default function VendorHome() {
                           File: {attendee.idDocument.originalName} • Uploaded {new Date(attendee.idDocument.uploadedAt).toLocaleDateString()}
                         </Typography>
                       )}
+                      {pendingFiles.has(index) && (
+                        <Alert severity="info" sx={{ mt: 1 }}>
+                          Selected: {pendingFiles.get(index)?.name}
+                          <Button size="small" onClick={() => handleRemovePendingFile(index)} sx={{ ml: 1 }}>
+                            Remove
+                          </Button>
+                        </Alert>
+                      )}
                       <Button
                         component="label"
                         variant="outlined"
                         startIcon={<UploadFileIcon />}
                         disabled={uploadingID}
+                        color={pendingFiles.has(index) ? 'success' : 'primary'}
                       >
-                        {attendee.idDocument ? 'Replace ID' : 'Upload ID'}
+                        {pendingFiles.has(index) ? 'Change File' : (attendee.idDocument ? 'Replace ID' : 'Select File')}
                         <input
                           hidden
                           type="file"
@@ -713,8 +753,9 @@ export default function VendorHome() {
                           onChange={(event) => {
                             const file = event.target.files?.[0];
                             if (file) {
-                              void handleUploadID(selectedAppForIDUpload._id, index, file);
+                              handleFileSelect(index, file);
                             }
+                            event.target.value = '';
                           }}
                         />
                       </Button>
@@ -733,10 +774,22 @@ export default function VendorHome() {
             onClick={() => {
               setSelectedAppForIDUpload(null);
               setUploadMessage('');
+              setPendingFiles(new Map());
             }}
+            disabled={uploadingID}
           >
             Close
           </Button>
+          {pendingFiles.size > 0 && (
+            <Button
+              onClick={handleSubmitAllIDs}
+              variant="contained"
+              disabled={uploadingID}
+              startIcon={uploadingID ? <CircularProgress size={20} /> : <UploadFileIcon />}
+            >
+              {uploadingID ? 'Uploading...' : `Submit ${pendingFiles.size} ID${pendingFiles.size > 1 ? 's' : ''}`}
+            </Button>
+          )}
         </DialogActions>
       </Dialog>
 
