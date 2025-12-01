@@ -42,6 +42,7 @@ import VendorApplyPage from "../pages/Vendorapply/VendorApply";
 import LoyaltyPartners from "../pages/LoyaltyPartners/LoyaltyPartners";
 import LoyaltyProgramRequests from "../pages/LoyaltyProgramRequests/LoyaltyProgramRequests";
 import AdminLoyaltyPartners from "../pages/Admin/AdminLoyaltyPartners";
+import EventsOfficeLoyaltyPartners from "../pages/EventsOffice/EventsOfficeLoyaltyPartners";
 import Polls from '../pages/EventsOffice/Polls'
 import VendorPolls from '../pages/VendorPolls/VendorPolls'
 import About from '../pages/About/About'
@@ -107,6 +108,7 @@ const AppRoutes: React.FC = () => {
         <Route index element={<EventsOfficeHome />} />
         <Route path="vendor-requests" element={<VendorRequests />} />
         <Route path="loyalty-requests" element={<LoyaltyProgramRequests />} />
+        <Route path="loyalty-partners" element={<EventsOfficeLoyaltyPartners />} />
         <Route path="sessions" element={<SessionManagement />} />
         <Route path="gym-schedule" element={<GymSchedule />} />
         <Route path="documents" element={<Documents />} />
