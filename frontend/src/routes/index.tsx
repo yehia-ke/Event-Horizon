@@ -65,10 +65,11 @@ const AppRoutes: React.FC = () => {
         <Route index element={<VendorHome />} />
         <Route path="bazaars" element={<VendorBazaarsList />} />
         <Route path="apply/:bazaarId" element={<VendorApplyPage />} />
+        <Route path="requests" element={<VendorRequests />} />
         <Route path="loyalty" element={<VendorLoyalty />} />
       </Route>
 
-      {/* Vendor Polls */}
+      {/* Vendor Polls - also accessible to other users */}
       <Route path="/vendor-polls" element={<ProtectedRoute allowedRoles={['student', 'staff', 'professor', 'ta', 'admin']}><VendorPolls /></ProtectedRoute>} />
 
       {/* Protected Role-based Routes */}

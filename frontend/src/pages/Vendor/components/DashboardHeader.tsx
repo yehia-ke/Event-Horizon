@@ -1,25 +1,24 @@
 import * as React from 'react';
-import { styled } from '@mui/material/styles';
+import { alpha, styled, useColorScheme } from '@mui/material/styles';
 import Box from '@mui/material/Box';
 import MuiAppBar from '@mui/material/AppBar';
-import IconButton from '@mui/material/IconButton';
 import Toolbar from '@mui/material/Toolbar';
-import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
-import MenuIcon from '@mui/icons-material/Menu';
-import MenuOpenIcon from '@mui/icons-material/MenuOpen';
 import Stack from '@mui/material/Stack';
-import { Link } from 'react-router-dom';
-import ColorModeIconDropdown from '../../../shared-theme/ColorModeIconDropdown';
-import NotificationCenter from '../../../components/NotificationCenter/NotificationCenter';
+import Button from '@mui/material/Button';
+import IconButton from '@mui/material/IconButton';
 import Avatar from '@mui/material/Avatar';
 import Menu from '@mui/material/Menu';
 import MenuItem from '@mui/material/MenuItem';
 import ListItemIcon from '@mui/material/ListItemIcon';
 import ListItemText from '@mui/material/ListItemText';
+import Switch from '@mui/material/Switch';
 import AccountBalanceWalletIcon from '@mui/icons-material/AccountBalanceWallet';
 import LogoutRoundedIcon from '@mui/icons-material/LogoutRounded';
-import { useNavigate } from 'react-router-dom';
+import LightModeRoundedIcon from '@mui/icons-material/LightModeRounded';
+import DarkModeRoundedIcon from '@mui/icons-material/DarkModeRounded';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import NotificationCenter from '../../../components/NotificationCenter/NotificationCenter';
 import { logout } from '../../../api/auth';
 import { getCurrentUser, type CurrentUser } from '../../../api/user';
 
@@ -45,19 +44,36 @@ const LogoContainer = styled('div')({
 export interface DashboardHeaderProps {
   logo?: React.ReactNode;
   title?: string;
-  menuOpen: boolean;
-  onToggleMenu: (open: boolean) => void;
+  navLinks?: Array<{ label: string; path: string }>;
 }
 
 export default function DashboardHeader({
   logo,
   title,
-  menuOpen,
-  onToggleMenu,
+  navLinks = [],
 }: DashboardHeaderProps) {
   const navigate = useNavigate();
+  const location = useLocation();
   const [profileAnchorEl, setProfileAnchorEl] = React.useState<null | HTMLElement>(null);
   const [currentUser, setCurrentUser] = React.useState<CurrentUser | null>(null);
+  const { mode, systemMode, setMode } = useColorScheme();
+  const resolvedColorMode = React.useMemo(
+    () => (systemMode || mode || 'light') as 'light' | 'dark',
+    [mode, systemMode],
+  );
+
+  const isActive = React.useCallback(
+    (path: string) => {
+      // Exact match only - don't highlight parent paths
+      return location.pathname === path;
+    },
+    [location.pathname],
+  );
+
+  const handleNavigate = React.useCallback(
+    (path: string) => () => navigate(path),
+    [navigate],
+  );
 
   React.useEffect(() => {
     let isMounted = true;
@@ -110,85 +126,110 @@ export default function DashboardHeader({
     navigate('/login');
   }, [handleProfileMenuClose, navigate]);
 
-  const handleMenuOpen = React.useCallback(() => {
-    onToggleMenu(!menuOpen);
-  }, [menuOpen, onToggleMenu]);
-
-  const getMenuIcon = React.useCallback(
-    (isExpanded: boolean) => {
-      const expandMenuActionText = 'Expand';
-      const collapseMenuActionText = 'Collapse';
-
-      return (
-        <Tooltip
-          title={`${isExpanded ? collapseMenuActionText : expandMenuActionText} menu`}
-          enterDelay={1000}
-        >
-          <div>
-            <IconButton
-              size="small"
-              aria-label={`${isExpanded ? collapseMenuActionText : expandMenuActionText} navigation menu`}
-              onClick={handleMenuOpen}
-            >
-              {isExpanded ? <MenuOpenIcon /> : <MenuIcon />}
-            </IconButton>
-          </div>
-        </Tooltip>
-      );
+  const handleThemeToggle = React.useCallback(
+    (event: React.ChangeEvent<HTMLInputElement>) => {
+      if (!setMode) return;
+      setMode(event.target.checked ? 'dark' : 'light');
     },
-    [handleMenuOpen],
+    [setMode],
+  );
+
+  const renderNavLinks = () => (
+    <Box
+      sx={{
+        display: 'flex',
+        gap: 1,
+        overflowX: 'auto',
+        py: 1,
+        px: { xs: 0.5, md: 0 },
+        '&::-webkit-scrollbar': { display: 'none' },
+      }}
+    >
+      {navLinks.map((link) => {
+        const active = isActive(link.path);
+        return (
+          <Button
+            key={link.path}
+            onClick={handleNavigate(link.path)}
+            size="small"
+            variant={active ? 'contained' : 'text'}
+            sx={(theme) => ({
+              textTransform: 'none',
+              borderRadius: 999,
+              fontWeight: 600,
+              px: 2,
+              color: active
+                ? theme.palette.getContrastText(theme.palette.primary.main)
+                : theme.palette.text.secondary,
+              backgroundColor: active
+                ? theme.palette.primary.main
+                : alpha(theme.palette.text.secondary, 0.08),
+              '&:hover': {
+                backgroundColor: active
+                  ? theme.palette.primary.dark
+                  : alpha(theme.palette.primary.main, 0.18),
+              },
+            })}
+          >
+            {link.label}
+          </Button>
+        );
+      })}
+    </Box>
   );
 
   return (
     <AppBar color="inherit" position="fixed" sx={{ displayPrint: 'none' }}>
-      <Toolbar sx={{ backgroundColor: 'inherit', mx: { xs: -0.75, sm: -1 } }}>
+      <Toolbar
+        sx={{
+          backgroundColor: 'inherit',
+          mx: { xs: -0.75, sm: -1 },
+          flexWrap: 'wrap',
+          rowGap: 1.5,
+          columnGap: 2,
+        }}
+      >
+        <Stack direction="row" alignItems="center" spacing={1} sx={{ order: 1 }}>
+          <Link to="/vendor" style={{ textDecoration: 'none' }}>
+            <Stack direction="row" alignItems="center">
+              {logo ? <LogoContainer>{logo}</LogoContainer> : null}
+              {title ? (
+                <Typography
+                  variant="h6"
+                  sx={(theme) => ({
+                    color: theme.palette.primary.main,
+                    fontWeight: '700',
+                    ml: 1,
+                    whiteSpace: 'nowrap',
+                    lineHeight: 1,
+                  })}
+                >
+                  {title}
+                </Typography>
+              ) : null}
+            </Stack>
+          </Link>
+        </Stack>
+
         <Stack
           direction="row"
-          justifyContent="space-between"
           alignItems="center"
-          sx={{
-            flexWrap: 'wrap',
-            width: '100%',
-          }}
+          spacing={1.5}
+          sx={{ order: { xs: 2, md: 3 }, marginLeft: { md: 'auto' } }}
         >
-          <Stack direction="row" alignItems="center">
-            <Box sx={{ mr: 1 }}>{getMenuIcon(menuOpen)}</Box>
-            <Link to="/events-office" style={{ textDecoration: 'none' }}>
-              <Stack direction="row" alignItems="center">
-                {logo ? <LogoContainer>{logo}</LogoContainer> : null}
-                {title ? (
-                  <Typography
-                    variant="h6"
-                    sx={(theme) => ({
-                      color: theme.palette.primary.main,
-                      fontWeight: '700',
-                      ml: 1,
-                      whiteSpace: 'nowrap',
-                      lineHeight: 1,
-                    })}
-                  >
-                    {title}
-                  </Typography>
-                ) : null}
-              </Stack>
-            </Link>
-          </Stack>
-          <Stack
-            direction="row"
-            alignItems="center"
-            spacing={1}
-            sx={{ marginLeft: 'auto' }}
-          >
-            <NotificationCenter />
-            <ColorModeIconDropdown />
-            <IconButton onClick={handleProfileMenuOpen} size="small" sx={{ p: 0 }}>
-              <Avatar sx={{ width: 36, height: 36, fontWeight: 600 }}>
-                {initials}
-              </Avatar>
-            </IconButton>
-          </Stack>
+          <NotificationCenter />
+          <IconButton onClick={handleProfileMenuOpen} size="small" sx={{ p: 0 }}>
+            <Avatar sx={{ width: 36, height: 36, fontWeight: 600 }}>
+              {initials}
+            </Avatar>
+          </IconButton>
         </Stack>
+
+        <Box sx={{ order: { xs: 3, md: 2 }, width: { xs: '100%', md: 'auto' } }}>
+          {renderNavLinks()}
+        </Box>
       </Toolbar>
+
       <Menu
         anchorEl={profileAnchorEl}
         open={Boolean(profileAnchorEl)}
@@ -205,6 +246,27 @@ export default function DashboardHeader({
             secondary={`$${currentUser?.wallet?.toFixed(2) || '0.00'}`}
             primaryTypographyProps={{ fontWeight: 600 }}
             secondaryTypographyProps={{ fontWeight: 700, color: 'success.main' }}
+          />
+        </MenuItem>
+        <MenuItem disableRipple sx={{ py: 1.5 }}>
+          <ListItemIcon>
+            {resolvedColorMode === 'dark' ? (
+              <DarkModeRoundedIcon fontSize="small" />
+            ) : (
+              <LightModeRoundedIcon fontSize="small" />
+            )}
+          </ListItemIcon>
+          <ListItemText
+            primary="Dark mode"
+            secondary={resolvedColorMode === 'dark' ? 'Lights off' : 'Lights on'}
+            primaryTypographyProps={{ fontWeight: 600 }}
+          />
+          <Switch
+            edge="end"
+            size="small"
+            checked={resolvedColorMode === 'dark'}
+            onChange={handleThemeToggle}
+            inputProps={{ 'aria-label': 'Toggle dark mode' }}
           />
         </MenuItem>
         <MenuItem onClick={handleLogout}>
