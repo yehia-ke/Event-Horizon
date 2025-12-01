@@ -30,6 +30,7 @@ import MoreVertIcon from '@mui/icons-material/MoreVert';
 import HelpOutlineIcon from '@mui/icons-material/HelpOutline';
 import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
 import GroupIcon from '@mui/icons-material/Group';
+import RedeemOutlinedIcon from '@mui/icons-material/RedeemOutlined';
 import { matchPath, useLocation, useNavigate } from 'react-router-dom';
 import DashboardSidebarContext from './DashboardSidebarContext';
 import { DRAWER_WIDTH, MINI_DRAWER_WIDTH } from './constants';
@@ -306,6 +307,18 @@ export default function DashboardSidebar({
                   <CardGiftcardIcon />
                 </ListItemIcon>
                 {!mini && <ListItemText primary="Loyalty Requests" primaryTypographyProps={{ color: 'inherit' }} />}
+              </ListItemButton>
+            </ListItem>
+            <ListItem disablePadding sx={{ display: 'block', py: 0, px: 1 }}>
+              <ListItemButton 
+                selected={!!matchPath('/events-office/loyalty-partners', pathname)}
+                onClick={() => navigate('/events-office/loyalty-partners')}
+                sx={{ color: 'text.secondary', transition: 'color 0.15s ease', '&.Mui-selected, &:hover': { color: 'primary.main' } }}
+              >
+                <ListItemIcon sx={{ minWidth: 36, color: 'inherit', filter: (theme) => theme.palette.mode === 'dark' ? 'drop-shadow(0 6px 16px rgba(0,0,0,0.6))' : 'drop-shadow(0 6px 12px rgba(0,0,0,0.12))' }}>
+                  <RedeemOutlinedIcon />
+                </ListItemIcon>
+                {!mini && <ListItemText primary="Loyalty Partners" primaryTypographyProps={{ color: 'inherit' }} />}
               </ListItemButton>
             </ListItem>
             <ListItem disablePadding sx={{ display: 'block', py: 0, px: 1 }}>
