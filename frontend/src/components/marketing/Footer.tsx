@@ -56,10 +56,10 @@ export default function Footer() {
           <Box sx={{ width: { xs: '100%', sm: '60%' } }}>
             <SitemarkIcon />
             <Typography variant="body2" gutterBottom sx={{ fontWeight: 600, mt: 2 }}>
-              Join the newsletter
+              Stay updated with campus news
             </Typography>
             <Typography variant="body2" sx={{ color: 'text.secondary', mb: 2 }}>
-              Subscribe for weekly updates. No spams ever!
+              Subscribe for weekly event highlights and announcements.
             </Typography>
             <InputLabel htmlFor="email-newsletter">Email</InputLabel>
             <Stack direction="row" spacing={1} useFlexGap>
@@ -98,22 +98,19 @@ export default function Footer() {
           }}
         >
           <Typography variant="body2" sx={{ fontWeight: 'medium' }}>
-            Product
+            Events
           </Typography>
           <Link color="text.secondary" variant="body2" href="#">
-            Features
+            Featured
           </Link>
           <Link color="text.secondary" variant="body2" href="#">
-            Testimonials
+            Categories
           </Link>
           <Link color="text.secondary" variant="body2" href="#">
-            Highlights
+            Calendar
           </Link>
           <Link color="text.secondary" variant="body2" href="#">
-            Pricing
-          </Link>
-          <Link color="text.secondary" variant="body2" href="#">
-            FAQs
+            Submit Event
           </Link>
         </Box>
         <Box
@@ -124,16 +121,16 @@ export default function Footer() {
           }}
         >
           <Typography variant="body2" sx={{ fontWeight: 'medium' }}>
-            Company
+            Community
           </Typography>
           <Link color="text.secondary" variant="body2" href="#">
-            About us
+            Clubs
           </Link>
           <Link color="text.secondary" variant="body2" href="#">
-            Careers
+            Student Union
           </Link>
           <Link color="text.secondary" variant="body2" href="#">
-            Press
+            Volunteering
           </Link>
         </Box>
         <Box
@@ -144,16 +141,16 @@ export default function Footer() {
           }}
         >
           <Typography variant="body2" sx={{ fontWeight: 'medium' }}>
-            Legal
+            University
           </Typography>
           <Link color="text.secondary" variant="body2" href="#">
-            Terms
-          </Link>
-          <Link color="text.secondary" variant="body2" href="#">
-            Privacy
+            About
           </Link>
           <Link color="text.secondary" variant="body2" href="#">
             Contact
+          </Link>
+          <Link color="text.secondary" variant="body2" href="#">
+            Map
           </Link>
         </Box>
       </Box>
