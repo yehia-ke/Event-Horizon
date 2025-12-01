@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useTheme } from '@mui/material/styles';
 import Box from '@mui/material/Box';
 import Container from '@mui/material/Container';
@@ -15,6 +16,7 @@ import FitnessCenterIcon from '@mui/icons-material/FitnessCenter';
 import CalendarTodayIcon from '@mui/icons-material/CalendarToday';
 import AccessTimeIcon from '@mui/icons-material/AccessTime';
 import PeopleIcon from '@mui/icons-material/People';
+import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import GymCalendar from './GymCalendar';
 import DashboardLayout from '../Student/components/DashboardLayout';
 import PageContainer from '../EventsOffice/components/PageContainer';
@@ -49,6 +51,7 @@ interface GymScheduleProps {
 }
 
 const GymSchedule: React.FC<GymScheduleProps> = ({ publicView = false }) => {
+  const navigate = useNavigate();
   const [sessions, setSessions] = useState<Session[]>([]);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -266,31 +269,50 @@ const GymSchedule: React.FC<GymScheduleProps> = ({ publicView = false }) => {
           }}
         >
           <CardContent sx={{ p: 1 }}>
-            <Stack direction="row" alignItems="center" spacing={2} sx={{ mb: 4 }}>
-              <Box
-                sx={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  width: 48,
-                  height: 48,
-                  borderRadius: 2,
-                  backgroundColor: isLight
-                    ? lightPalette.card
-                    : '#4c4a7a',
-                  boxShadow: isLight ? lightPalette.shadowSm : '0 4px 12px rgba(76, 74, 122, 0.3)'
-                }}
-              >
-                <FitnessCenterIcon sx={{ fontSize: 26, color: isLight ? lightPalette.icon : '#fff' }} />
-              </Box>
-              <Box>
-                <Typography variant="h5" sx={{ color: isLight ? lightPalette.heading : '#fff', fontWeight: 700, mb: 0.5 }}>
-                  All Session Types
-                </Typography>
-                <Typography variant="body2" sx={{ color: isLight ? lightPalette.muted : 'rgba(255,255,255,0.6)' }}>
-                  {uniqueSessionTypes.length} session type{uniqueSessionTypes.length !== 1 ? 's' : ''} available
-                </Typography>
-              </Box>
+            <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 4 }}>
+              <Stack direction="row" alignItems="center" spacing={2}>
+                <Box
+                  sx={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    width: 48,
+                    height: 48,
+                    borderRadius: 2,
+                    backgroundColor: isLight
+                      ? lightPalette.card
+                      : '#4c4a7a',
+                    boxShadow: isLight ? lightPalette.shadowSm : '0 4px 12px rgba(76, 74, 122, 0.3)'
+                  }}
+                >
+                  <FitnessCenterIcon sx={{ fontSize: 26, color: isLight ? lightPalette.icon : '#fff' }} />
+                </Box>
+                <Box>
+                  <Typography variant="h5" sx={{ color: isLight ? lightPalette.heading : '#fff', fontWeight: 700, mb: 0.5 }}>
+                    All Session Types
+                  </Typography>
+                  <Typography variant="body2" sx={{ color: isLight ? lightPalette.muted : 'rgba(255,255,255,0.6)' }}>
+                    {uniqueSessionTypes.length} session type{uniqueSessionTypes.length !== 1 ? 's' : ''} available
+                  </Typography>
+                </Box>
+              </Stack>
+              {!publicView && (
+                <Button
+                  variant="outlined"
+                  startIcon={<ArrowBackIcon />}
+                  onClick={() => navigate('/events-office/sessions')}
+                  sx={{
+                    borderColor: isLight ? lightPalette.border : 'rgba(107, 89, 170, 0.4)',
+                    color: isLight ? lightPalette.text : '#fff',
+                    '&:hover': {
+                      borderColor: isLight ? lightPalette.primary : '#7c6bb6',
+                      backgroundColor: isLight ? 'rgba(107, 89, 170, 0.04)' : 'rgba(107, 89, 170, 0.1)'
+                    }
+                  }}
+                >
+                  Back to Sessions
+                </Button>
+              )}
             </Stack>
             {uniqueSessionTypes.length === 0 ? (
               <Box
