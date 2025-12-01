@@ -12,6 +12,8 @@ import PlaceRoundedIcon from '@mui/icons-material/PlaceRounded';
 import FavoriteIcon from '@mui/icons-material/Favorite';
 import FavoriteBorderIcon from '@mui/icons-material/FavoriteBorder';
 import EditIcon from '@mui/icons-material/Edit';
+import ArchiveIcon from '@mui/icons-material/Archive';
+import DeleteIcon from '@mui/icons-material/Delete';
 import IconButton from '@mui/material/IconButton';
 import type { Event } from '../../api/events';
 
@@ -37,9 +39,13 @@ interface EventCardProps {
   canEdit?: boolean;
   onEdit?: (e: React.MouseEvent) => void;
   showStatusBadge?: boolean;
+  canArchive?: boolean;
+  onArchive?: (e: React.MouseEvent) => void;
+  canDelete?: boolean;
+  onDelete?: (e: React.MouseEvent) => void;
 }
 
-export default function EventCard({ event, avgRating, ratingCount = 0, onClick, isFavorited = false, onToggleFavorite, canEdit = false, onEdit, showStatusBadge = false }: EventCardProps) {
+export default function EventCard({ event, avgRating, ratingCount = 0, onClick, isFavorited = false, onToggleFavorite, canEdit = false, onEdit, showStatusBadge = false, canArchive = false, onArchive, canDelete = false, onDelete }: EventCardProps) {
 
   const getEventImage = (eventType: string): string => {
     const normalizedType = eventType.toLowerCase().replace(/\s+/g, '');
@@ -169,6 +175,52 @@ export default function EventCard({ event, avgRating, ratingCount = 0, onClick, 
               disableTouchRipple
             >
               <EditIcon sx={{ color: 'primary.main', fontSize: 20 }} />
+            </IconButton>
+          )}
+          {canArchive && onArchive && (
+            <IconButton
+              onClick={onArchive}
+              sx={{
+                position: 'absolute',
+                top: 8,
+                left: canEdit ? 44 : 8,
+                padding: 0,
+                bgcolor: (theme) => alpha(theme.palette.background.paper, 0.9),
+                '&:hover': {
+                  transform: 'scale(1.15)',
+                  bgcolor: (theme) => theme.palette.background.paper,
+                },
+                transition: 'transform 0.2s ease',
+              }}
+              size="small"
+              disableRipple
+              disableFocusRipple
+              disableTouchRipple
+            >
+              <ArchiveIcon sx={{ color: 'warning.main', fontSize: 20 }} />
+            </IconButton>
+          )}
+          {canDelete && onDelete && (
+            <IconButton
+              onClick={onDelete}
+              sx={{
+                position: 'absolute',
+                top: 8,
+                left: canEdit && canArchive ? 80 : canEdit || canArchive ? 44 : 8,
+                padding: 0,
+                bgcolor: (theme) => alpha(theme.palette.background.paper, 0.9),
+                '&:hover': {
+                  transform: 'scale(1.15)',
+                  bgcolor: (theme) => theme.palette.background.paper,
+                },
+                transition: 'transform 0.2s ease',
+              }}
+              size="small"
+              disableRipple
+              disableFocusRipple
+              disableTouchRipple
+            >
+              <DeleteIcon sx={{ color: 'error.main', fontSize: 20 }} />
             </IconButton>
           )}
           {onToggleFavorite && (

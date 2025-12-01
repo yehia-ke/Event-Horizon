@@ -35,6 +35,7 @@ import CheckCircleIcon from '@mui/icons-material/CheckCircle'
 import PublishIcon from '@mui/icons-material/Publish'
 import BlockIcon from '@mui/icons-material/Block'
 import EditIcon from '@mui/icons-material/Edit'
+import ArchiveIcon from '@mui/icons-material/Archive'
 import Accordion from '@mui/material/Accordion'
 import AccordionSummary from '@mui/material/AccordionSummary'
 import AccordionDetails from '@mui/material/AccordionDetails'
@@ -42,7 +43,7 @@ import Rating from '@mui/material/Rating'
 import { alpha, useTheme } from '@mui/material/styles'
 import { useEffect, useState } from 'react'
 import type { Event } from '../../api/events'
-import { getAllEvents, getRegisteredUsersForExport, registerForEvent, getUserRegistrations, cancelRegistration, postEventComment, deleteEventComment, getWorkshopParticipants, type WorkshopParticipant, createWorkshop, updateWorkshop, type CreateWorkshopData, approveWorkshop, publishWorkshop, rejectWorkshop, requestWorkshopEdit, unrequestWorkshopEdit } from '../../api/events'
+import { getAllEvents, getRegisteredUsersForExport, registerForEvent, getUserRegistrations, cancelRegistration, postEventComment, deleteEventComment, getWorkshopParticipants, type WorkshopParticipant, createWorkshop, updateWorkshop, type CreateWorkshopData, approveWorkshop, publishWorkshop, rejectWorkshop, requestWorkshopEdit, unrequestWorkshopEdit, archiveEvent, deleteEvent } from '../../api/events'
 import { getFavorites, addFavorite, removeFavorite } from '../../api/favorites'
 import { getCurrentUser } from '../../api/user'
 import { getUserById, getAllProfessors, type Professor } from '../../api/users'
@@ -674,6 +675,20 @@ export default function Events() {
     )
   }
 
+  // Check if event has registrations
+  const hasRegistrations = (event: Event) => {
+    if ('participants' in event && Array.isArray(event.participants) && event.participants.length > 0) {
+      return true
+    }
+    if ('companies' in event && Array.isArray(event.companies) && event.companies.length > 0) {
+      return true
+    }
+    if ('vendorParticipants' in event && Array.isArray(event.vendorParticipants) && event.vendorParticipants.length > 0) {
+      return true
+    }
+    return false
+  }
+
   // Check if user can see sensitive information (budget, resources)
   const canSeeSensitiveInfo = (event: Event) => {
     // Admin and events office can always see
@@ -982,6 +997,29 @@ export default function Events() {
       }, 2000)
     } catch (error) {
       setWorkshopActionError(error instanceof Error ? error.message : 'Failed to clear edit request')
+    } finally {
+      setWorkshopActionLoading(false)
+    }
+  }
+
+  // Events Office: Archive event
+  const handleArchiveEvent = async () => {
+    if (!selectedEvent) return
+    setWorkshopActionLoading(true)
+    setWorkshopActionError(null)
+    setWorkshopActionSuccess(null)
+
+    try {
+      await archiveEvent(selectedEvent._id)
+      setWorkshopActionSuccess('Event archived successfully!')
+      refreshEvents()
+      
+      setTimeout(() => {
+        setSelectedEvent(null)
+        setWorkshopActionSuccess(null)
+      }, 2000)
+    } catch (error) {
+      setWorkshopActionError(error instanceof Error ? error.message : 'Failed to archive event')
     } finally {
       setWorkshopActionLoading(false)
     }
@@ -1888,6 +1926,8 @@ export default function Events() {
                         const isAdminOrEventsOffice = currentUserType === 'admin' || currentUserType === 'events_office' || currentUserType === 'eventsoffice'
                         const isWorkshop = event.eventType === 'workshop'
                         const showBadge = isAdminOrEventsOffice && isWorkshop
+                        const canArchive = isAdminOrEventsOffice && !event.archived
+                        const canDelete = isAdminOrEventsOffice && !hasRegistrations(event)
                         return (
                           <EventCard
                             key={event._id}
@@ -1898,6 +1938,28 @@ export default function Events() {
                             isFavorited={favoriteEvents.has(event._id)}
                             onToggleFavorite={(e) => handleToggleFavorite(event._id, e)}
                             showStatusBadge={showBadge}
+                            canArchive={canArchive}
+                            onArchive={async (e) => {
+                              e.stopPropagation()
+                              try {
+                                await archiveEvent(event._id)
+                                refreshEvents()
+                              } catch (error) {
+                                console.error('Failed to archive event:', error)
+                              }
+                            }}
+                            canDelete={canDelete}
+                            onDelete={async (e) => {
+                              e.stopPropagation()
+                              if (window.confirm(`Are you sure you want to delete "${event.eventName}"? This action cannot be undone.`)) {
+                                try {
+                                  await deleteEvent(event._id)
+                                  refreshEvents()
+                                } catch (error) {
+                                  alert(error instanceof Error ? error.message : 'Failed to delete event')
+                                }
+                              }
+                            }}
                           />
                         )
                       })}
@@ -2045,6 +2107,8 @@ export default function Events() {
                               const canEdit = isOwner && isWorkshop && hasNotStarted
                               const isAdminOrEventsOffice = currentUserType === 'admin' || currentUserType === 'events_office' || currentUserType === 'eventsoffice'
                               const showBadge = isAdminOrEventsOffice && isWorkshop
+                              const canArchive = isAdminOrEventsOffice && !event.archived
+                              const canDelete = isAdminOrEventsOffice && !hasRegistrations(event)
                               return (
                                 <Box key={event._id} sx={{ flex: '1 1 280px', minWidth: 0 }}>
                                   <EventCard
@@ -2060,6 +2124,28 @@ export default function Events() {
                                       handleOpenEditWorkshop(event)
                                     }}
                                     showStatusBadge={showBadge}
+                                    canArchive={canArchive}
+                                    onArchive={async (e) => {
+                                      e.stopPropagation()
+                                      try {
+                                        await archiveEvent(event._id)
+                                        refreshEvents()
+                                      } catch (error) {
+                                        console.error('Failed to archive event:', error)
+                                      }
+                                    }}
+                                    canDelete={canDelete}
+                                    onDelete={async (e) => {
+                                      e.stopPropagation()
+                                      if (window.confirm(`Are you sure you want to delete "${event.eventName}"? This action cannot be undone.`)) {
+                                        try {
+                                          await deleteEvent(event._id)
+                                          refreshEvents()
+                                        } catch (error) {
+                                          alert(error instanceof Error ? error.message : 'Failed to delete event')
+                                        }
+                                      }
+                                    }}
                                   />
                                 </Box>
                               )
@@ -2106,6 +2192,8 @@ export default function Events() {
                               const isAdminOrEventsOffice = currentUserType === 'admin' || currentUserType === 'events_office' || currentUserType === 'eventsoffice'
                               const isWorkshop = event.eventType === 'workshop'
                               const showBadge = isAdminOrEventsOffice && isWorkshop
+                              const canArchive = isAdminOrEventsOffice && !event.archived
+                              const canDelete = isAdminOrEventsOffice && !hasRegistrations(event)
                               return (
                                 <Box key={event._id} sx={{ flex: '1 1 280px', minWidth: 0 }}>
                                   <EventCard
@@ -2116,6 +2204,28 @@ export default function Events() {
                                     isFavorited={favoriteEvents.has(event._id)}
                                     onToggleFavorite={(e) => handleToggleFavorite(event._id, e)}
                                     showStatusBadge={showBadge}
+                                    canArchive={canArchive}
+                                    onArchive={async (e) => {
+                                      e.stopPropagation()
+                                      try {
+                                        await archiveEvent(event._id)
+                                        refreshEvents()
+                                      } catch (error) {
+                                        console.error('Failed to archive event:', error)
+                                      }
+                                    }}
+                                    canDelete={canDelete}
+                                    onDelete={async (e) => {
+                                      e.stopPropagation()
+                                      if (window.confirm(`Are you sure you want to delete "${event.eventName}"? This action cannot be undone.`)) {
+                                        try {
+                                          await deleteEvent(event._id)
+                                          refreshEvents()
+                                        } catch (error) {
+                                          alert(error instanceof Error ? error.message : 'Failed to delete event')
+                                        }
+                                      }
+                                    }}
                                   />
                                 </Box>
                               )
@@ -2703,6 +2813,19 @@ export default function Events() {
                     </Button>
                   )}
                 </>
+              )}
+              {/* Events Office: Archive Events */}
+              {(currentUserType === 'events_office' || currentUserType === 'eventsoffice' || currentUserType === 'admin') && 
+                !selectedEvent.archived && (
+                <Button
+                  variant="outlined"
+                  color="warning"
+                  startIcon={workshopActionLoading ? <CircularProgress size={16} /> : <ArchiveIcon />}
+                  onClick={handleArchiveEvent}
+                  disabled={workshopActionLoading}
+                >
+                  {workshopActionLoading ? 'Archiving...' : 'Archive Event'}
+                </Button>
               )}
               {selectedEvent.eventType === 'workshop' && currentUserType === 'professor' && selectedEvent.ownerId?._id === currentUserId && (
                 <Button
