@@ -10,6 +10,8 @@ import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import Stack from '@mui/material/Stack';
 import Alert from '@mui/material/Alert';
+import IconButton from '@mui/material/IconButton';
+import HomeRoundedIcon from '@mui/icons-material/HomeRounded';
 import AutoFixHighRoundedIcon from '@mui/icons-material/AutoFixHighRounded';
 import ConstructionRoundedIcon from '@mui/icons-material/ConstructionRounded';
 import SettingsSuggestRoundedIcon from '@mui/icons-material/SettingsSuggestRounded';
@@ -232,8 +234,22 @@ function Login() {
           top: '1rem',
           right: '1rem',
           zIndex: theme.zIndex.appBar,
+          display: 'flex',
+          gap: 1,
         })}
       >
+        <IconButton
+          onClick={() => navigate('/')}
+          sx={{
+            backgroundColor: 'background.paper',
+            boxShadow: 1,
+            '&:hover': {
+              backgroundColor: 'action.hover',
+            },
+          }}
+        >
+          <HomeRoundedIcon />
+        </IconButton>
         <ColorModeIconDropdown size="small" />
       </Box>
       <Stack
