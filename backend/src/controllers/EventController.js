@@ -50,6 +50,34 @@ export async function archiveEvent(req, res, next) {
   }
 }
 
+// Update event restrictions (Events Office only)
+const updateRestrictionsSchema = Joi.object({
+  excludedUserTypes: Joi.array().items(Joi.string().valid('student','staff','professor','ta','vendor')).optional()
+});
+
+export async function updateEventRestrictions(req, res, next) {
+  try {
+    const { error, value } = updateRestrictionsSchema.validate(req.body);
+    if (error) {
+      return res.status(400).json({ message: error.details[0].message });
+    }
+
+    const event = await Event.findByIdAndUpdate(
+      req.params.id, 
+      { excludedUserTypes: value.excludedUserTypes || [] }, 
+      { new: true }
+    );
+    
+    if (!event) {
+      return res.status(404).json({ message: 'Event not found' });
+    }
+    
+    res.json({ success: true, event });
+  } catch (err) {
+    next(err);
+  }
+}
+
 // Joi schema for optional query parameters (eventType, ownerId, q, professorName)
 const getEventsSchema = Joi.object({
   eventType: Joi.string().valid('workshop', 'trip', 'bazaar', 'booth', 'conference').optional(),

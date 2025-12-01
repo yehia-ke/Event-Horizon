@@ -36,6 +36,14 @@ export async function archiveEvent(eventId: string) {
   return api(`/api/events/${eventId}/archive`, { method: 'PATCH' })
 }
 
+export async function updateEventRestrictions(eventId: string, excludedUserTypes: string[]) {
+  return api(`/api/events/${eventId}/restrictions`, { 
+    method: 'PATCH',
+    body: JSON.stringify({ excludedUserTypes }),
+    headers: { 'Content-Type': 'application/json' }
+  })
+}
+
 export interface BaseEvent {
   _id: string
   eventType: 'workshop' | 'trip' | 'bazaar' | 'booth' | 'conference'

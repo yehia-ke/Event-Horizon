@@ -43,7 +43,7 @@ import Rating from '@mui/material/Rating'
 import { alpha, useTheme } from '@mui/material/styles'
 import { useEffect, useState } from 'react'
 import type { Event } from '../../api/events'
-import { getAllEvents, getRegisteredUsersForExport, registerForEvent, getUserRegistrations, cancelRegistration, postEventComment, deleteEventComment, getWorkshopParticipants, type WorkshopParticipant, createWorkshop, updateWorkshop, type CreateWorkshopData, approveWorkshop, publishWorkshop, rejectWorkshop, requestWorkshopEdit, unrequestWorkshopEdit, archiveEvent, deleteEvent } from '../../api/events'
+import { getAllEvents, getRegisteredUsersForExport, registerForEvent, getUserRegistrations, cancelRegistration, postEventComment, deleteEventComment, getWorkshopParticipants, type WorkshopParticipant, createWorkshop, updateWorkshop, type CreateWorkshopData, approveWorkshop, publishWorkshop, rejectWorkshop, requestWorkshopEdit, unrequestWorkshopEdit, archiveEvent, deleteEvent, updateEventRestrictions } from '../../api/events'
 import { getFavorites, addFavorite, removeFavorite } from '../../api/favorites'
 import { getCurrentUser } from '../../api/user'
 import { getUserById, getAllProfessors, type Professor } from '../../api/users'
@@ -184,6 +184,11 @@ export default function Events() {
   const [workshopActionLoading, setWorkshopActionLoading] = useState(false)
   const [workshopActionError, setWorkshopActionError] = useState<string | null>(null)
   const [workshopActionSuccess, setWorkshopActionSuccess] = useState<string | null>(null)
+
+  // Event restrictions management state
+  const [showRestrictionsDialog, setShowRestrictionsDialog] = useState(false)
+  const [restrictionsLoading, setRestrictionsLoading] = useState(false)
+  const [selectedRestrictions, setSelectedRestrictions] = useState<string[]>([])
 
   // Workshop Creation/Editing State
   const [showWorkshopDialog, setShowWorkshopDialog] = useState(false)
@@ -1022,6 +1027,27 @@ export default function Events() {
       setWorkshopActionError(error instanceof Error ? error.message : 'Failed to archive event')
     } finally {
       setWorkshopActionLoading(false)
+    }
+  }
+
+  // Events Office: Update event restrictions
+  const handleUpdateRestrictions = async () => {
+    if (!selectedEvent) return
+    setRestrictionsLoading(true)
+
+    try {
+      await updateEventRestrictions(selectedEvent._id, selectedRestrictions)
+      refreshEvents()
+      setShowRestrictionsDialog(false)
+      setWorkshopActionSuccess('Event restrictions updated successfully!')
+      
+      setTimeout(() => {
+        setWorkshopActionSuccess(null)
+      }, 3000)
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'Failed to update restrictions')
+    } finally {
+      setRestrictionsLoading(false)
     }
   }
 
@@ -2814,6 +2840,22 @@ export default function Events() {
                   )}
                 </>
               )}
+              {/* Events Office: Manage Restrictions */}
+              {(currentUserType === 'events_office' || currentUserType === 'eventsoffice' || currentUserType === 'admin') && (
+                <Button
+                  variant="outlined"
+                  color="info"
+                  onClick={() => {
+                    const currentRestrictions = 'excludedUserTypes' in selectedEvent && Array.isArray(selectedEvent.excludedUserTypes) 
+                      ? selectedEvent.excludedUserTypes as string[]
+                      : []
+                    setSelectedRestrictions(currentRestrictions)
+                    setShowRestrictionsDialog(true)
+                  }}
+                >
+                  Manage Restrictions
+                </Button>
+              )}
               {/* Events Office: Archive Events */}
               {(currentUserType === 'events_office' || currentUserType === 'eventsoffice' || currentUserType === 'admin') && 
                 !selectedEvent.archived && (
@@ -3258,6 +3300,78 @@ export default function Events() {
             startIcon={submittingWorkshop ? <CircularProgress size={16} /> : null}
           >
             {submittingWorkshop ? 'Saving...' : (editingWorkshop ? 'Update Workshop' : 'Create Workshop')}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* Event Restrictions Dialog */}
+      <Dialog
+        open={showRestrictionsDialog}
+        onClose={() => setShowRestrictionsDialog(false)}
+        maxWidth="sm"
+        fullWidth
+      >
+        <DialogTitle>
+          Manage Event Restrictions
+          <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+            Select which user types should NOT be able to see or register for this event
+          </Typography>
+        </DialogTitle>
+        <DialogContent dividers>
+          <Stack spacing={2}>
+            {['student', 'staff', 'professor', 'ta', 'vendor'].map((userType) => (
+              <Box
+                key={userType}
+                sx={{
+                  p: 2,
+                  border: '1px solid',
+                  borderColor: 'divider',
+                  borderRadius: 2,
+                  cursor: 'pointer',
+                  bgcolor: selectedRestrictions.includes(userType) ? 'action.selected' : 'transparent',
+                  '&:hover': {
+                    bgcolor: 'action.hover',
+                  },
+                }}
+                onClick={() => {
+                  setSelectedRestrictions(prev =>
+                    prev.includes(userType)
+                      ? prev.filter(t => t !== userType)
+                      : [...prev, userType]
+                  )
+                }}
+              >
+                <Stack direction="row" alignItems="center" justifyContent="space-between">
+                  <Typography variant="body1" sx={{ textTransform: 'capitalize' }}>
+                    {userType === 'ta' ? 'TA' : userType}
+                  </Typography>
+                  <Checkbox
+                    checked={selectedRestrictions.includes(userType)}
+                    onChange={() => {}}
+                    onClick={(e) => e.stopPropagation()}
+                  />
+                </Stack>
+              </Box>
+            ))}
+            <Alert severity="info">
+              Admin and Events Office can always see all events regardless of restrictions.
+            </Alert>
+          </Stack>
+        </DialogContent>
+        <DialogActions>
+          <Button 
+            onClick={() => setShowRestrictionsDialog(false)}
+            disabled={restrictionsLoading}
+          >
+            Cancel
+          </Button>
+          <Button
+            onClick={handleUpdateRestrictions}
+            variant="contained"
+            disabled={restrictionsLoading}
+            startIcon={restrictionsLoading ? <CircularProgress size={16} /> : null}
+          >
+            {restrictionsLoading ? 'Saving...' : 'Save Restrictions'}
           </Button>
         </DialogActions>
       </Dialog>

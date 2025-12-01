@@ -26,7 +26,8 @@ import {
   unrequestWorkshopEdit,
   editTrip,
   updateWorkshopEvent,
-  sendWorkshopCertificates
+  sendWorkshopCertificates,
+  updateEventRestrictions
 } from '../controllers/EventController.js';
 import { getEventComments, addCommentToEvent, deleteEventComment } from '../controllers/EventController.js';
 import { isEventsOffice } from '../middleware/isEventsOffice.js';
@@ -83,5 +84,8 @@ router.delete('/:eventId', authenticateToken, requireAdminOrEventsOffice, delete
 
 // Archive event route (Events Office only)
 router.patch('/:id/archive', authenticateToken, requireEventsOffice, archiveEvent);
+
+// Update event restrictions (Events Office only)
+router.patch('/:id/restrictions', authenticateToken, requireEventsOffice, updateEventRestrictions);
 
 export default router;
