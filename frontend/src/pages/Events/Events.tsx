@@ -10,6 +10,7 @@ import Card from '@mui/material/Card'
 import CardContent from '@mui/material/CardContent'
 import Chip from '@mui/material/Chip'
 import Box from '@mui/material/Box'
+import Checkbox from '@mui/material/Checkbox'
 import Dialog from '@mui/material/Dialog'
 import DialogTitle from '@mui/material/DialogTitle'
 import DialogContent from '@mui/material/DialogContent'
@@ -37,7 +38,7 @@ import Rating from '@mui/material/Rating'
 import { alpha, useTheme } from '@mui/material/styles'
 import { useEffect, useState } from 'react'
 import type { Event } from '../../api/events'
-import { getAllEvents, getRegisteredUsersForExport, registerForEvent, getUserRegistrations, cancelRegistration, postEventComment, deleteEventComment, getWorkshopParticipants, type WorkshopParticipant, createWorkshop, updateWorkshop, type CreateWorkshopData, type UpdateWorkshopData } from '../../api/events'
+import { getAllEvents, getRegisteredUsersForExport, registerForEvent, getUserRegistrations, cancelRegistration, postEventComment, deleteEventComment, getWorkshopParticipants, type WorkshopParticipant, createWorkshop, updateWorkshop, type CreateWorkshopData } from '../../api/events'
 import { getFavorites, addFavorite, removeFavorite } from '../../api/favorites'
 import { getCurrentUser } from '../../api/user'
 import { getUserById, getAllProfessors, type Professor } from '../../api/users'
@@ -253,6 +254,14 @@ export default function Events() {
 
   // Handle workshop form field changes
   const handleWorkshopFieldChange = (field: string, value: any) => {
+    // If changing professorParticipants, ensure current user cannot be removed
+    if (field === 'professorParticipants' && currentUserId) {
+      const participants = value as string[]
+      if (!participants.includes(currentUserId)) {
+        // Always include current user
+        value = [...participants, currentUserId]
+      }
+    }
     setWorkshopFormData(prev => ({ ...prev, [field]: value }))
   }
 
@@ -362,25 +371,26 @@ export default function Events() {
       }
 
       if (editingWorkshop) {
-        // Update existing workshop
-        const updateData: UpdateWorkshopData = {
+        // Update existing workshop - use exact backend field names
+        const updatePayload = {
           eventName: workshopFormData.workshopName,
           location: workshopFormData.location,
           startTime: workshopFormData.startDate,
           endTime: workshopFormData.endDate,
           description: workshopFormData.shortDescription,
+          registrationDeadline: workshopFormData.registrationDeadline,
           fullAgenda: workshopFormData.fullAgenda,
           faculty: workshopFormData.facultyResponsible,
           professorParticipants: workshopFormData.professorParticipants,
           budget: workshopFormData.requiredBudget,
           fundingSource: workshopFormData.fundingSource,
-          extraResources: workshopFormData.extraResources,
+          extraResources: workshopFormData.extraResources || '',
           capacity: workshopFormData.capacity,
-          registrationDeadline: workshopFormData.registrationDeadline,
-          price: workshopFormData.price
+          price: workshopFormData.price || 0
         }
 
-        await updateWorkshop(editingWorkshop._id, updateData)
+        console.log('Updating workshop with data:', updatePayload)
+        await updateWorkshop(editingWorkshop._id, updatePayload as any)
         setWorkshopSuccess(true)
         
         // Refresh events and close dialog after a short delay
@@ -394,25 +404,25 @@ export default function Events() {
           throw new Error('User not authenticated')
         }
 
-        const createData: CreateWorkshopData = {
-          workshopName: workshopFormData.workshopName,
+        const createData = {
+          eventType: 'workshop',
+          eventName: workshopFormData.workshopName,
           location: workshopFormData.location,
-          startDate: workshopFormData.startDate,
-          endDate: workshopFormData.endDate,
-          shortDescription: workshopFormData.shortDescription,
+          startTime: workshopFormData.startDate,
+          endTime: workshopFormData.endDate,
+          description: workshopFormData.shortDescription,
+          registrationDeadline: workshopFormData.registrationDeadline,
           fullAgenda: workshopFormData.fullAgenda,
-          facultyResponsible: workshopFormData.facultyResponsible,
+          faculty: workshopFormData.facultyResponsible,
           professorParticipants: workshopFormData.professorParticipants,
-          requiredBudget: workshopFormData.requiredBudget,
+          budget: workshopFormData.requiredBudget,
           fundingSource: workshopFormData.fundingSource,
           extraResources: workshopFormData.extraResources,
           capacity: workshopFormData.capacity,
-          registrationDeadline: workshopFormData.registrationDeadline,
-          price: workshopFormData.price,
-          ownerId: currentUserId
+          price: workshopFormData.price || 0
         }
 
-        await createWorkshop(createData)
+        await createWorkshop(createData as any)
         setWorkshopSuccess(true)
         
         // Refresh events and close dialog after a short delay
@@ -2696,29 +2706,61 @@ export default function Events() {
               helperText="Must be before the workshop starts"
             />
 
-            <TextField
-              label="Short Description"
-              value={workshopFormData.shortDescription}
-              onChange={(e) => handleWorkshopFieldChange('shortDescription', e.target.value)}
-              fullWidth
-              required
-              multiline
-              rows={3}
-              disabled={submittingWorkshop}
-              helperText="Brief overview of the workshop"
-            />
+            <Box>
+              <Typography variant="subtitle2" sx={{ mb: 1, fontWeight: 600, color: 'text.primary' }}>
+                Short Description *
+              </Typography>
+              <Typography variant="caption" sx={{ display: 'block', mb: 1, color: 'text.secondary' }}>
+                Brief overview of the workshop
+              </Typography>
+              <TextareaAutosize
+                value={workshopFormData.shortDescription}
+                onChange={(e) => handleWorkshopFieldChange('shortDescription', e.target.value)}
+                minRows={3}
+                disabled={submittingWorkshop}
+                style={{
+                  width: '100%',
+                  padding: '12px',
+                  fontSize: '16px',
+                  fontFamily: 'inherit',
+                  borderRadius: '4px',
+                  border: '1px solid rgba(0, 0, 0, 0.23)',
+                  resize: 'vertical',
+                  outline: 'none',
+                  transition: 'border-color 0.2s',
+                }}
+                onFocus={(e) => e.target.style.borderColor = theme.palette.primary.main}
+                onBlur={(e) => e.target.style.borderColor = 'rgba(0, 0, 0, 0.23)'}
+              />
+            </Box>
 
-            <TextField
-              label="Full Agenda"
-              value={workshopFormData.fullAgenda}
-              onChange={(e) => handleWorkshopFieldChange('fullAgenda', e.target.value)}
-              fullWidth
-              required
-              multiline
-              rows={5}
-              disabled={submittingWorkshop}
-              helperText="Detailed agenda with schedule and topics"
-            />
+            <Box>
+              <Typography variant="subtitle2" sx={{ mb: 1, fontWeight: 600, color: 'text.primary' }}>
+                Full Agenda *
+              </Typography>
+              <Typography variant="caption" sx={{ display: 'block', mb: 1, color: 'text.secondary' }}>
+                Detailed agenda with schedule and topics
+              </Typography>
+              <TextareaAutosize
+                value={workshopFormData.fullAgenda}
+                onChange={(e) => handleWorkshopFieldChange('fullAgenda', e.target.value)}
+                minRows={5}
+                disabled={submittingWorkshop}
+                style={{
+                  width: '100%',
+                  padding: '12px',
+                  fontSize: '16px',
+                  fontFamily: 'inherit',
+                  borderRadius: '4px',
+                  border: '1px solid rgba(0, 0, 0, 0.23)',
+                  resize: 'vertical',
+                  outline: 'none',
+                  transition: 'border-color 0.2s',
+                }}
+                onFocus={(e) => e.target.style.borderColor = theme.palette.primary.main}
+                onBlur={(e) => e.target.style.borderColor = 'rgba(0, 0, 0, 0.23)'}
+              />
+            </Box>
 
             <TextField
               select
@@ -2765,11 +2807,25 @@ export default function Events() {
                   <CircularProgress size={20} />
                 </MenuItem>
               ) : (
-                allProfessors.map((prof) => (
-                  <MenuItem key={prof._id} value={prof._id}>
-                    {prof.firstName} {prof.lastName} ({prof.email})
-                  </MenuItem>
-                ))
+                allProfessors.map((prof) => {
+                  const isCurrentUser = prof._id === currentUserId
+                  const isChecked = workshopFormData.professorParticipants.indexOf(prof._id) > -1
+                  return (
+                    <MenuItem key={prof._id} value={prof._id} disabled={isCurrentUser && !editingWorkshop}>
+                      <Checkbox 
+                        checked={isChecked}
+                        disabled={isCurrentUser && !editingWorkshop}
+                        sx={{ mr: 1 }}
+                      />
+                      {prof.firstName} {prof.lastName} ({prof.email})
+                      {isCurrentUser && !editingWorkshop && (
+                        <Typography variant="caption" sx={{ ml: 1, color: 'primary.main', fontStyle: 'italic' }}>
+                          (You)
+                        </Typography>
+                      )}
+                    </MenuItem>
+                  )
+                })
               )}
             </TextField>
 

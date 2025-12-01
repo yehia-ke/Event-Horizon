@@ -1026,17 +1026,30 @@ export const updateWorkshopEvent = async (req, res) => {
         // Store old professorParticipants before updating
         const oldProfessorParticipants = workshop.professorParticipants || [];
 
-        // When updating, set editRequested to false
-        const updateData = {
-            ...req.body,
-            editRequested: false
-        };
+        // Update fields directly on the document to ensure discriminator fields are updated
+        // Base Event fields
+        if (req.body.eventName !== undefined) workshop.eventName = req.body.eventName;
+        if (req.body.location !== undefined) workshop.location = req.body.location;
+        if (req.body.startTime !== undefined) workshop.startTime = req.body.startTime;
+        if (req.body.endTime !== undefined) workshop.endTime = req.body.endTime;
+        if (req.body.description !== undefined) workshop.description = req.body.description;
+        if (req.body.registrationDeadline !== undefined) workshop.registrationDeadline = req.body.registrationDeadline;
+        
+        // Workshop discriminator fields
+        if (req.body.fullAgenda !== undefined) workshop.fullAgenda = req.body.fullAgenda;
+        if (req.body.faculty !== undefined) workshop.faculty = req.body.faculty;
+        if (req.body.professorParticipants !== undefined) workshop.professorParticipants = req.body.professorParticipants;
+        if (req.body.budget !== undefined) workshop.budget = req.body.budget;
+        if (req.body.fundingSource !== undefined) workshop.fundingSource = req.body.fundingSource;
+        if (req.body.extraResources !== undefined) workshop.extraResources = req.body.extraResources;
+        if (req.body.capacity !== undefined) workshop.capacity = req.body.capacity;
+        if (req.body.price !== undefined) workshop.price = req.body.price;
+        
+        // Set editRequested to false
+        workshop.editRequested = false;
 
-        const updatedWorkshop = await Event.findByIdAndUpdate(
-            workshopId,
-            updateData,
-            { new: true, runValidators: true }
-        );
+        // Save the workshop
+        const updatedWorkshop = await workshop.save();
 
         // If professorParticipants were updated, sync the professors' participatingWorkshops arrays
         if (req.body.professorParticipants !== undefined) {
