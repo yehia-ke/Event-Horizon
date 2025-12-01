@@ -10,6 +10,7 @@ import Card from '@mui/material/Card'
 import CardContent from '@mui/material/CardContent'
 import Chip from '@mui/material/Chip'
 import Box from '@mui/material/Box'
+import Checkbox from '@mui/material/Checkbox'
 import Dialog from '@mui/material/Dialog'
 import DialogTitle from '@mui/material/DialogTitle'
 import DialogContent from '@mui/material/DialogContent'
@@ -26,20 +27,41 @@ import SchoolIcon from '@mui/icons-material/School'
 import BusinessIcon from '@mui/icons-material/Business'
 import LinkIcon from '@mui/icons-material/Link'
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore'
+import StarIcon from '@mui/icons-material/Star'
+import RateReviewIcon from '@mui/icons-material/RateReview'
+import DeleteIcon from '@mui/icons-material/Delete'
+import CancelIcon from '@mui/icons-material/Cancel'
+import CheckCircleIcon from '@mui/icons-material/CheckCircle'
+import PublishIcon from '@mui/icons-material/Publish'
+import BlockIcon from '@mui/icons-material/Block'
+import EditIcon from '@mui/icons-material/Edit'
+import ArchiveIcon from '@mui/icons-material/Archive'
+import QrCodeIcon from '@mui/icons-material/QrCode'
+import DownloadIcon from '@mui/icons-material/Download'
 import Accordion from '@mui/material/Accordion'
 import AccordionSummary from '@mui/material/AccordionSummary'
 import AccordionDetails from '@mui/material/AccordionDetails'
+import Rating from '@mui/material/Rating'
 import { alpha, useTheme } from '@mui/material/styles'
 import { useEffect, useState } from 'react'
 import type { Event } from '../../api/events'
-import { getAllEvents, getRegisteredUsersForExport, registerForEvent, getUserRegistrations, postEventComment } from '../../api/events'
+import { getAllEvents, getRegisteredUsersForExport, registerForEvent, getUserRegistrations, cancelRegistration, postEventComment, deleteEventComment, getWorkshopParticipants, type WorkshopParticipant, createWorkshop, updateWorkshop, type CreateWorkshopData, approveWorkshop, publishWorkshop, rejectWorkshop, requestWorkshopEdit, unrequestWorkshopEdit, archiveEvent, deleteEvent, updateEventRestrictions, generateEventQRCode } from '../../api/events'
+import { getFavorites, addFavorite, removeFavorite } from '../../api/favorites'
 import { getCurrentUser } from '../../api/user'
-import { getUserById } from '../../api/users'
+import { getUserById, getAllProfessors, type Professor } from '../../api/users'
 import EventCard from './EventCard'
 import DashboardLayout from '../Student/components/DashboardLayout'
+import Table from '@mui/material/Table'
+import TableBody from '@mui/material/TableBody'
+import TableCell from '@mui/material/TableCell'
+import TableContainer from '@mui/material/TableContainer'
+import TableHead from '@mui/material/TableHead'
+import TableRow from '@mui/material/TableRow'
+import Paper from '@mui/material/Paper'
 import PaymentModal from '../../components/PaymentModal/PaymentModal'
 import { getSalesReport, type SalesReportEvent } from '../../api/sales'
 import ExcelJS from 'exceljs'
+import TextareaAutosize from '@mui/material/TextareaAutosize'
 
 // Type for user objects that might be in ownerId
 interface UserReference {
@@ -128,6 +150,10 @@ export default function Events() {
   const [registrationError, setRegistrationError] = useState<string | null>(null)
   const [registrationSuccess, setRegistrationSuccess] = useState(false)
   const [registeredEvents, setRegisteredEvents] = useState<Set<string>>(new Set())
+  const [registrationMap, setRegistrationMap] = useState<Map<string, string>>(new Map())
+  const [favoriteEvents, setFavoriteEvents] = useState<Set<string>>(new Set())
+  const [isUnregistering, setIsUnregistering] = useState(false)
+  const [unregisterError, setUnregisterError] = useState<string | null>(null)
   const [showPaymentModal, setShowPaymentModal] = useState(false)
   const [paymentData, setPaymentData] = useState<{
     eventId: string
@@ -141,8 +167,60 @@ export default function Events() {
   const [submittingReview, setSubmittingReview] = useState(false)
   const [reviewError, setReviewError] = useState<string | null>(null)
   const [reviewSuccess, setReviewSuccess] = useState(false)
+  const [deletingCommentId, setDeletingCommentId] = useState<string | null>(null)
   const [professorNames, setProfessorNames] = useState<string[]>([])
   const [loadingProfessors, setLoadingProfessors] = useState(false)
+  const [vendorNames, setVendorNames] = useState<string[]>([])
+  const [loadingVendors, setLoadingVendors] = useState(false)
+  const [showParticipants, setShowParticipants] = useState(false)
+  const [participantsData, setParticipantsData] = useState<{
+    eventName: string;
+    capacity: number;
+    currentParticipants: number;
+    remainingSpots: number;
+    participants: WorkshopParticipant[];
+  } | null>(null)
+  const [loadingParticipants, setLoadingParticipants] = useState(false)
+
+  // Events Office workshop management state
+  const [workshopActionLoading, setWorkshopActionLoading] = useState(false)
+  const [workshopActionError, setWorkshopActionError] = useState<string | null>(null)
+  const [workshopActionSuccess, setWorkshopActionSuccess] = useState<string | null>(null)
+
+  // Event restrictions management state
+  const [showRestrictionsDialog, setShowRestrictionsDialog] = useState(false)
+  const [restrictionsLoading, setRestrictionsLoading] = useState(false)
+  const [selectedRestrictions, setSelectedRestrictions] = useState<string[]>([])
+
+  // QR Code state
+  const [showQRDialog, setShowQRDialog] = useState(false)
+  const [qrCodeData, setQRCodeData] = useState<string | null>(null)
+  const [qrLoading, setQRLoading] = useState(false)
+
+  // Workshop Creation/Editing State
+  const [showWorkshopDialog, setShowWorkshopDialog] = useState(false)
+  const [editingWorkshop, setEditingWorkshop] = useState<Event | null>(null)
+  const [workshopFormData, setWorkshopFormData] = useState({
+    workshopName: '',
+    location: 'GUC Cairo',
+    startDate: '',
+    endDate: '',
+    shortDescription: '',
+    fullAgenda: '',
+    facultyResponsible: '',
+    professorParticipants: [] as string[],
+    requiredBudget: 0,
+    fundingSource: 'GUC',
+    extraResources: '',
+    capacity: 30,
+    registrationDeadline: '',
+    price: 0
+  })
+  const [allProfessors, setAllProfessors] = useState<Professor[]>([])
+  const [loadingAllProfessors, setLoadingAllProfessors] = useState(false)
+  const [submittingWorkshop, setSubmittingWorkshop] = useState(false)
+  const [workshopError, setWorkshopError] = useState<string | null>(null)
+  const [workshopSuccess, setWorkshopSuccess] = useState(false)
 
   // Get current user info from JWT
   function getCurrentUserInfo() {
@@ -179,6 +257,211 @@ export default function Events() {
     setRefreshTrigger(prev => prev + 1)
   }
 
+  // Load all professors for workshop form
+  useEffect(() => {
+    const loadProfessors = async () => {
+      if (currentUserType !== 'professor') return
+      setLoadingAllProfessors(true)
+      try {
+        const response = await getAllProfessors()
+        setAllProfessors(response.professors || [])
+      } catch (error) {
+        console.error('Failed to load professors:', error)
+      } finally {
+        setLoadingAllProfessors(false)
+      }
+    }
+    loadProfessors()
+  }, [currentUserType])
+
+  // Handle workshop form field changes
+  const handleWorkshopFieldChange = (field: string, value: any) => {
+    // If changing professorParticipants, ensure current user cannot be removed
+    if (field === 'professorParticipants' && currentUserId) {
+      const participants = value as string[]
+      if (!participants.includes(currentUserId)) {
+        // Always include current user
+        value = [...participants, currentUserId]
+      }
+    }
+    setWorkshopFormData(prev => ({ ...prev, [field]: value }))
+  }
+
+  // Open create workshop dialog
+  const handleOpenCreateWorkshop = () => {
+    setEditingWorkshop(null)
+    setWorkshopFormData({
+      workshopName: '',
+      location: 'GUC Cairo',
+      startDate: '',
+      endDate: '',
+      shortDescription: '',
+      fullAgenda: '',
+      facultyResponsible: '',
+      professorParticipants: currentUserId ? [currentUserId] : [],
+      requiredBudget: 0,
+      fundingSource: 'GUC',
+      extraResources: '',
+      capacity: 30,
+      registrationDeadline: '',
+      price: 0
+    })
+    setWorkshopError(null)
+    setWorkshopSuccess(false)
+    setShowWorkshopDialog(true)
+  }
+
+  // Open edit workshop dialog
+  const handleOpenEditWorkshop = (workshop: Event) => {
+    setEditingWorkshop(workshop)
+    
+    // Pre-populate form with workshop data
+    const professorIds = 'professorParticipants' in workshop && Array.isArray(workshop.professorParticipants)
+      ? workshop.professorParticipants.map(p => typeof p === 'string' ? p : (p as any)._id)
+      : []
+
+    setWorkshopFormData({
+      workshopName: workshop.eventName || '',
+      location: workshop.location || 'GUC Cairo',
+      startDate: workshop.startTime ? new Date(workshop.startTime).toISOString().slice(0, 16) : '',
+      endDate: workshop.endTime ? new Date(workshop.endTime).toISOString().slice(0, 16) : '',
+      shortDescription: workshop.description || '',
+      fullAgenda: 'fullAgenda' in workshop ? (workshop as any).fullAgenda : '',
+      facultyResponsible: 'faculty' in workshop ? (workshop as any).faculty : '',
+      professorParticipants: professorIds,
+      requiredBudget: 'budget' in workshop ? (workshop as any).budget : 0,
+      fundingSource: 'fundingSource' in workshop ? (workshop as any).fundingSource : 'GUC',
+      extraResources: 'extraResources' in workshop ? (workshop as any).extraResources : '',
+      capacity: 'capacity' in workshop ? (workshop as any).capacity : 30,
+      registrationDeadline: workshop.registrationDeadline ? new Date(workshop.registrationDeadline).toISOString().slice(0, 16) : '',
+      price: 'price' in workshop ? (workshop as any).price || 0 : 0
+    })
+    setWorkshopError(null)
+    setWorkshopSuccess(false)
+    setShowWorkshopDialog(true)
+  }
+
+  // Submit workshop (create or update)
+  const handleSubmitWorkshop = async () => {
+    setSubmittingWorkshop(true)
+    setWorkshopError(null)
+    setWorkshopSuccess(false)
+
+    try {
+      // Validate required fields
+      if (!workshopFormData.workshopName.trim()) {
+        throw new Error('Workshop name is required')
+      }
+      if (!workshopFormData.location.trim()) {
+        throw new Error('Location is required')
+      }
+      if (!workshopFormData.startDate) {
+        throw new Error('Start date and time are required')
+      }
+      if (!workshopFormData.endDate) {
+        throw new Error('End date and time are required')
+      }
+      if (!workshopFormData.shortDescription.trim()) {
+        throw new Error('Short description is required')
+      }
+      if (!workshopFormData.fullAgenda.trim()) {
+        throw new Error('Full agenda is required')
+      }
+      if (!workshopFormData.facultyResponsible.trim()) {
+        throw new Error('Faculty responsible is required')
+      }
+      if (workshopFormData.professorParticipants.length === 0) {
+        throw new Error('At least one professor must be participating')
+      }
+      if (!workshopFormData.fundingSource.trim()) {
+        throw new Error('Funding source is required')
+      }
+      if (!workshopFormData.registrationDeadline) {
+        throw new Error('Registration deadline is required')
+      }
+
+      // Validate dates
+      const startDate = new Date(workshopFormData.startDate)
+      const endDate = new Date(workshopFormData.endDate)
+      const regDeadline = new Date(workshopFormData.registrationDeadline)
+
+      if (endDate < startDate) {
+        throw new Error('End date must be after start date')
+      }
+      if (regDeadline >= startDate) {
+        throw new Error('Registration deadline must be before start date')
+      }
+
+      if (editingWorkshop) {
+        // Update existing workshop - use exact backend field names
+        const updatePayload = {
+          eventName: workshopFormData.workshopName,
+          location: workshopFormData.location,
+          startTime: workshopFormData.startDate,
+          endTime: workshopFormData.endDate,
+          description: workshopFormData.shortDescription,
+          registrationDeadline: workshopFormData.registrationDeadline,
+          fullAgenda: workshopFormData.fullAgenda,
+          faculty: workshopFormData.facultyResponsible,
+          professorParticipants: workshopFormData.professorParticipants,
+          budget: workshopFormData.requiredBudget,
+          fundingSource: workshopFormData.fundingSource,
+          extraResources: workshopFormData.extraResources || '',
+          capacity: workshopFormData.capacity,
+          price: workshopFormData.price || 0
+        }
+
+        console.log('Updating workshop with data:', updatePayload)
+        await updateWorkshop(editingWorkshop._id, updatePayload as any)
+        setWorkshopSuccess(true)
+        
+        // Refresh events and close dialog after a short delay
+        setTimeout(() => {
+          refreshEvents()
+          setShowWorkshopDialog(false)
+        }, 1500)
+      } else {
+        // Create new workshop
+        if (!currentUserId) {
+          throw new Error('User not authenticated')
+        }
+
+        const createData = {
+          eventType: 'workshop',
+          eventName: workshopFormData.workshopName,
+          location: workshopFormData.location,
+          startTime: workshopFormData.startDate,
+          endTime: workshopFormData.endDate,
+          description: workshopFormData.shortDescription,
+          registrationDeadline: workshopFormData.registrationDeadline,
+          fullAgenda: workshopFormData.fullAgenda,
+          faculty: workshopFormData.facultyResponsible,
+          professorParticipants: workshopFormData.professorParticipants,
+          budget: workshopFormData.requiredBudget,
+          fundingSource: workshopFormData.fundingSource,
+          extraResources: workshopFormData.extraResources,
+          capacity: workshopFormData.capacity,
+          price: workshopFormData.price || 0
+        }
+
+        const newWorkshop = await createWorkshop(createData as any)
+        console.log('Workshop created:', newWorkshop)
+        setWorkshopSuccess(true)
+        
+        // Refresh events and close dialog after a short delay
+        setTimeout(() => {
+          console.log('Refreshing events after workshop creation...')
+          refreshEvents()
+          setShowWorkshopDialog(false)
+        }, 1500)
+      }
+    } catch (error) {
+      setWorkshopError(error instanceof Error ? error.message : 'Failed to save workshop')
+    } finally {
+      setSubmittingWorkshop(false)
+    }
+  }
+
   // Load user registrations
   useEffect(() => {
     const loadRegistrations = async () => {
@@ -189,13 +472,36 @@ export default function Events() {
             .map((reg) => reg.eventName?.toLowerCase().trim())
             .filter((name): name is string => Boolean(name))
         )
+        // Create a map of event names to registration IDs for cancellation
+        const regMap = new Map<string, string>()
+        ;(registrations as Array<{ _id?: string; eventName?: string }>).forEach((reg) => {
+          if (reg._id && reg.eventName) {
+            regMap.set(reg.eventName.toLowerCase().trim(), reg._id)
+          }
+        })
         setRegisteredEvents(eventNames)
+        setRegistrationMap(regMap)
       } catch (error) {
         console.error('Failed to load registrations:', error)
       }
     }
     loadRegistrations()
   }, [])
+
+  // Load user favorites
+  useEffect(() => {
+    const loadFavorites = async () => {
+      if (!currentUserId) return
+      try {
+        const favorites = await getFavorites()
+        const favoriteIds = new Set<string>(favorites.map((event) => event._id))
+        setFavoriteEvents(favoriteIds)
+      } catch (error) {
+        console.error('Failed to load favorites:', error)
+      }
+    }
+    loadFavorites()
+  }, [currentUserId])
 
   // Load professor names when modal opens
   useEffect(() => {
@@ -238,6 +544,70 @@ export default function Events() {
     loadProfessors()
   }, [selectedEvent])
 
+  // Load vendor names when modal opens
+  useEffect(() => {
+    if (!selectedEvent) {
+      setVendorNames([])
+      return
+    }
+
+    const loadVendors = async () => {
+      let vendorIds: string[] = []
+      
+      // For Bazaar events, extract vendors from companies array
+      if (selectedEvent.eventType === 'bazaar' && 'companies' in selectedEvent && selectedEvent.companies?.length) {
+        vendorIds = selectedEvent.companies
+          .map(company => {
+            if (typeof company.vendorParticipants === 'string') {
+              return company.vendorParticipants
+            } else if (company.vendorParticipants && typeof company.vendorParticipants === 'object' && '_id' in company.vendorParticipants) {
+              return (company.vendorParticipants as any)._id
+            }
+            return null
+          })
+          .filter((id): id is string => id !== null)
+      }
+      // For Booth events, get vendors directly from vendorParticipants array
+      else if (selectedEvent.eventType === 'booth' && 'vendorParticipants' in selectedEvent && selectedEvent.vendorParticipants?.length) {
+        vendorIds = selectedEvent.vendorParticipants
+          .map(vendor => {
+            if (typeof vendor === 'string') {
+              return vendor
+            } else if (vendor && typeof vendor === 'object' && '_id' in vendor) {
+              return (vendor as any)._id
+            }
+            return null
+          })
+          .filter((id): id is string => id !== null)
+      }
+
+      if (vendorIds.length === 0) {
+        return
+      }
+
+      setLoadingVendors(true)
+      try {
+        const names = await Promise.all(
+          vendorIds.map(async (vendorId) => {
+            try {
+              const user = await getUserById(vendorId) as any
+              return user.companyName || user.name || user.email || 'Unknown'
+            } catch {
+              return 'Unknown'
+            }
+          })
+        )
+        setVendorNames(names.filter((n: string) => n !== 'Unknown'))
+      } catch (error) {
+        console.error('Failed to load vendor names:', error)
+      } finally {
+        setLoadingVendors(false)
+      }
+    }
+
+    loadVendors()
+  }, [selectedEvent])
+
   // Check if user is already registered for an event
   const isAlreadyRegistered = (eventName: string) => {
     return registeredEvents.has(eventName.toLowerCase().trim())
@@ -258,6 +628,77 @@ export default function Events() {
   const hasEventEnded = (endTime?: string) => {
     if (!endTime) return false
     return new Date(endTime).getTime() < Date.now()
+  }
+
+  // Check if user has attended the event (is registered/participated)
+  const hasUserAttended = (event: Event) => {
+    if (!currentUserId) return false
+    
+    // Check if user is in participants list
+    const participants = 'participants' in event && Array.isArray(event.participants)
+      ? event.participants
+      : []
+    const isParticipant = participants.some(
+      (id) => typeof id === 'string' ? id === currentUserId : (id as { _id?: string })?._id === currentUserId
+    )
+    
+    // Check if professor participated in workshop
+    if (currentUserType === 'professor' && event.eventType === 'workshop') {
+      const professorParticipants = 'professorParticipants' in event && Array.isArray(event.professorParticipants)
+        ? event.professorParticipants
+        : []
+      const isProfessorParticipant = professorParticipants.some(
+        (id) => typeof id === 'string' ? id === currentUserId : (id as { _id?: string })?._id === currentUserId
+      )
+      return isParticipant || isProfessorParticipant
+    }
+    
+    return isParticipant
+  }
+
+  // Check if user can rate the event (attended and event has concluded)
+  const canRateEvent = (event: Event) => {
+    return hasUserAttended(event) && hasEventEnded(event.endTime)
+  }
+
+  // Check if user has already rated the event
+  const hasUserRated = (event: Event) => {
+    if (!currentUserId || !event.comments) return false
+    return event.comments.some(
+      (comment) => {
+        // Check both user._id and userId fields (backend uses userId)
+        const userId = comment.user?._id || (typeof comment.user === 'string' ? comment.user : null) || (comment as any).userId
+        const userIdString = typeof userId === 'string' ? userId : userId?._id || userId?.toString()
+        return userIdString === currentUserId && typeof comment.rating === 'number'
+      }
+    )
+  }
+
+  // Get user's existing review
+  const getUserReview = (event: Event) => {
+    if (!currentUserId || !event.comments) return null
+    return event.comments.find(
+      (comment) => {
+        // Check both user._id and userId fields (backend uses userId)
+        const userId = comment.user?._id || (typeof comment.user === 'string' ? comment.user : null) || (comment as any).userId
+        const userIdString = typeof userId === 'string' ? userId : userId?._id || userId?.toString()
+        return userIdString === currentUserId && typeof comment.rating === 'number'
+      }
+    )
+  }
+
+  // Check if event has registrations
+  const hasRegistrations = (event: Event) => {
+    if ('participants' in event && Array.isArray(event.participants) && event.participants.length > 0) {
+      return true
+    }
+    if ('companies' in event && Array.isArray(event.companies) && event.companies.length > 0) {
+      return true
+    }
+    if ('vendorParticipants' in event && Array.isArray(event.vendorParticipants) && event.vendorParticipants.length > 0) {
+      return true
+    }
+    return false
   }
 
   // Check if user can see sensitive information (budget, resources)
@@ -363,6 +804,333 @@ export default function Events() {
     }
   }
 
+  // Handle comment deletion (admin only)
+  const handleDeleteComment = async (commentId: string) => {
+    if (!selectedEvent || !currentUserType || currentUserType !== 'admin') return
+    
+    if (!window.confirm('Are you sure you want to delete this comment? This will send a warning email to the user.')) {
+      return
+    }
+
+    setDeletingCommentId(commentId)
+    try {
+      await deleteEventComment(selectedEvent._id, commentId)
+      // Refresh events to show updated comments
+      refreshEvents()
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'Failed to delete comment')
+    } finally {
+      setDeletingCommentId(null)
+    }
+  }
+
+  // Handle view participants
+  const handleViewParticipants = async (event: Event) => {
+    setLoadingParticipants(true)
+    try {
+      const data = await getWorkshopParticipants(event._id)
+      setParticipantsData(data)
+      setShowParticipants(true)
+    } catch (error: any) {
+      console.error('Failed to load participants:', error)
+      alert(error.message || 'Failed to load participants')
+    } finally {
+      setLoadingParticipants(false)
+    }
+  }
+
+  // Handle unregister
+  const handleUnregister = async () => {
+    if (!selectedEvent) return
+
+    const eventKey = selectedEvent.eventName.toLowerCase().trim()
+    const registrationId = registrationMap.get(eventKey)
+
+    if (!registrationId) {
+      setUnregisterError('Registration ID not found')
+      return
+    }
+
+    if (!window.confirm(`Are you sure you want to cancel your registration for "${selectedEvent.eventName}"? This action cannot be undone.`)) {
+      return
+    }
+
+    setIsUnregistering(true)
+    setUnregisterError(null)
+
+    try {
+      const result = await cancelRegistration(registrationId)
+      
+      // Update local state
+      setRegisteredEvents(prev => {
+        const newSet = new Set(prev)
+        newSet.delete(eventKey)
+        return newSet
+      })
+      setRegistrationMap(prev => {
+        const newMap = new Map(prev)
+        newMap.delete(eventKey)
+        return newMap
+      })
+
+      // Show success message
+      setRegistrationSuccess(true)
+      setRegistrationError((result as any)?.message || 'Registration cancelled successfully')
+
+      // Refresh events list
+      refreshEvents()
+
+      // Clear success message after 3 seconds
+      setTimeout(() => {
+        setRegistrationSuccess(false)
+        setRegistrationError(null)
+      }, 3000)
+    } catch (error) {
+      setUnregisterError(error instanceof Error ? error.message : 'Failed to cancel registration')
+    } finally {
+      setIsUnregistering(false)
+    }
+  }
+
+  // Events Office: Approve workshop
+  const handleApproveWorkshop = async () => {
+    if (!selectedEvent) return
+    setWorkshopActionLoading(true)
+    setWorkshopActionError(null)
+    setWorkshopActionSuccess(null)
+
+    try {
+      await approveWorkshop(selectedEvent._id)
+      setWorkshopActionSuccess('Workshop approved successfully!')
+      refreshEvents()
+      
+      // Update selected event status
+      setTimeout(() => {
+        setSelectedEvent(null)
+        setWorkshopActionSuccess(null)
+      }, 2000)
+    } catch (error) {
+      setWorkshopActionError(error instanceof Error ? error.message : 'Failed to approve workshop')
+    } finally {
+      setWorkshopActionLoading(false)
+    }
+  }
+
+  // Events Office: Publish workshop
+  const handlePublishWorkshop = async () => {
+    if (!selectedEvent) return
+    setWorkshopActionLoading(true)
+    setWorkshopActionError(null)
+    setWorkshopActionSuccess(null)
+
+    try {
+      await publishWorkshop(selectedEvent._id)
+      setWorkshopActionSuccess('Workshop published successfully!')
+      refreshEvents()
+      
+      // Update selected event status
+      setTimeout(() => {
+        setSelectedEvent(null)
+        setWorkshopActionSuccess(null)
+      }, 2000)
+    } catch (error) {
+      setWorkshopActionError(error instanceof Error ? error.message : 'Failed to publish workshop')
+    } finally {
+      setWorkshopActionLoading(false)
+    }
+  }
+
+  // Events Office: Reject workshop
+  const handleRejectWorkshop = async () => {
+    if (!selectedEvent) return
+    
+    if (!window.confirm(`Are you sure you want to reject "${selectedEvent.eventName}"? This action will notify the professor.`)) {
+      return
+    }
+
+    setWorkshopActionLoading(true)
+    setWorkshopActionError(null)
+    setWorkshopActionSuccess(null)
+
+    try {
+      await rejectWorkshop(selectedEvent._id)
+      setWorkshopActionSuccess('Workshop rejected.')
+      refreshEvents()
+      
+      setTimeout(() => {
+        setSelectedEvent(null)
+        setWorkshopActionSuccess(null)
+      }, 2000)
+    } catch (error) {
+      setWorkshopActionError(error instanceof Error ? error.message : 'Failed to reject workshop')
+    } finally {
+      setWorkshopActionLoading(false)
+    }
+  }
+
+  // Events Office: Request edits
+  const handleRequestEdits = async () => {
+    if (!selectedEvent) return
+    setWorkshopActionLoading(true)
+    setWorkshopActionError(null)
+    setWorkshopActionSuccess(null)
+
+    try {
+      await requestWorkshopEdit(selectedEvent._id)
+      setWorkshopActionSuccess('Edit request sent to professor.')
+      refreshEvents()
+      
+      setTimeout(() => {
+        setSelectedEvent(null)
+        setWorkshopActionSuccess(null)
+      }, 2000)
+    } catch (error) {
+      setWorkshopActionError(error instanceof Error ? error.message : 'Failed to request edits')
+    } finally {
+      setWorkshopActionLoading(false)
+    }
+  }
+
+  // Events Office: Clear edit request
+  const handleClearEditRequest = async () => {
+    if (!selectedEvent) return
+    setWorkshopActionLoading(true)
+    setWorkshopActionError(null)
+    setWorkshopActionSuccess(null)
+
+    try {
+      await unrequestWorkshopEdit(selectedEvent._id)
+      setWorkshopActionSuccess('Edit request cleared.')
+      refreshEvents()
+      
+      setTimeout(() => {
+        setSelectedEvent(null)
+        setWorkshopActionSuccess(null)
+      }, 2000)
+    } catch (error) {
+      setWorkshopActionError(error instanceof Error ? error.message : 'Failed to clear edit request')
+    } finally {
+      setWorkshopActionLoading(false)
+    }
+  }
+
+  // Events Office: Archive event
+  const handleArchiveEvent = async () => {
+    if (!selectedEvent) return
+    setWorkshopActionLoading(true)
+    setWorkshopActionError(null)
+    setWorkshopActionSuccess(null)
+
+    try {
+      await archiveEvent(selectedEvent._id)
+      setWorkshopActionSuccess('Event archived successfully!')
+      refreshEvents()
+      
+      setTimeout(() => {
+        setSelectedEvent(null)
+        setWorkshopActionSuccess(null)
+      }, 2000)
+    } catch (error) {
+      setWorkshopActionError(error instanceof Error ? error.message : 'Failed to archive event')
+    } finally {
+      setWorkshopActionLoading(false)
+    }
+  }
+
+  // Events Office: Update event restrictions
+  const handleUpdateRestrictions = async () => {
+    if (!selectedEvent) return
+    setRestrictionsLoading(true)
+
+    try {
+      await updateEventRestrictions(selectedEvent._id, selectedRestrictions)
+      refreshEvents()
+      setShowRestrictionsDialog(false)
+      setWorkshopActionSuccess('Event restrictions updated successfully!')
+      
+      setTimeout(() => {
+        setWorkshopActionSuccess(null)
+      }, 3000)
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'Failed to update restrictions')
+    } finally {
+      setRestrictionsLoading(false)
+    }
+  }
+
+  // Events Office: Generate QR Code
+  const handleGenerateQRCode = async () => {
+    if (!selectedEvent) return
+    setQRLoading(true)
+
+    try {
+      const response = await generateEventQRCode(selectedEvent._id) as { qrCode: string }
+      setQRCodeData(response.qrCode)
+      setShowQRDialog(true)
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'Failed to generate QR code')
+    } finally {
+      setQRLoading(false)
+    }
+  }
+
+  // Download QR Code
+  const handleDownloadQRCode = () => {
+    if (!qrCodeData || !selectedEvent) return
+    
+    const link = document.createElement('a')
+    link.href = qrCodeData
+    link.download = `${selectedEvent.eventName}-QRCode.png`
+    link.click()
+  }
+
+  // Handle favorite toggle
+  const handleToggleFavorite = async (eventId: string, e?: React.MouseEvent) => {
+    // Prevent card click from firing
+    if (e) {
+      e.stopPropagation()
+    }
+
+    if (!currentUserId) {
+      alert('Please log in to favorite events')
+      return
+    }
+
+    const isFavorited = favoriteEvents.has(eventId)
+    
+    // Optimistically update UI
+    setFavoriteEvents(prev => {
+      const newSet = new Set(prev)
+      if (isFavorited) {
+        newSet.delete(eventId)
+      } else {
+        newSet.add(eventId)
+      }
+      return newSet
+    })
+
+    try {
+      if (isFavorited) {
+        await removeFavorite(eventId)
+      } else {
+        await addFavorite(eventId)
+      }
+    } catch (error) {
+      // Revert on error
+      setFavoriteEvents(prev => {
+        const newSet = new Set(prev)
+        if (isFavorited) {
+          newSet.add(eventId)
+        } else {
+          newSet.delete(eventId)
+        }
+        return newSet
+      })
+      console.error('Failed to toggle favorite:', error)
+      alert('Failed to update favorite. Please try again.')
+    }
+  }
+
   // Get dashboard path based on user type
 
 
@@ -379,8 +1147,15 @@ export default function Events() {
         delete apiParams.archived;
       }
       const fetchedEvents = await getAllEvents(apiParams);
-      // Sort events by start time, upcoming first
-      fetchedEvents.sort((a, b) => new Date(a.startTime).getTime() - new Date(b.startTime).getTime())
+      console.log('[fetchEventsFromDB] Fetched events count:', fetchedEvents.length)
+      console.log('[fetchEventsFromDB] Current user type:', currentUserType)
+      console.log('[fetchEventsFromDB] All workshops:', fetchedEvents.filter((e: any) => e.eventType === 'workshop').map((e: any) => ({ name: e.eventName, status: e.status })))
+      // Only sort client-side if no server-side sorting was requested
+      if (!opts?.sortBy) {
+        // Default sort: events by start time, upcoming first
+        fetchedEvents.sort((a, b) => new Date(a.startTime).getTime() - new Date(b.startTime).getTime())
+      }
+      // If server-side sorting was used, don't re-sort on client to preserve backend order
       setEvents(fetchedEvents)
       setError(null)
     } catch (err) {
@@ -563,6 +1338,19 @@ export default function Events() {
     const isAdminOrEventsOffice = currentUserType === 'admin' || currentUserType === 'events_office' || currentUserType === 'eventsoffice'
     const isProfessorOwnerOrParticipant = currentUserType === 'professor' && (isOwner || isProfessorParticipant)
 
+    // Debug logging for first event
+    if (event._id === events[0]?._id) {
+      console.log('[Frontend Filter] First event check:', {
+        eventName: event.eventName,
+        eventType: event.eventType,
+        status: 'status' in event ? (event as any).status : 'no status',
+        currentUserType,
+        isAdminOrEventsOffice,
+        isProfessorOwnerOrParticipant,
+        willApplyStatusFilter: !isAdminOrEventsOffice && !isProfessorOwnerOrParticipant
+      })
+    }
+
     if (!isAdminOrEventsOffice && !isProfessorOwnerOrParticipant) {
       // Regular users (students, staff, TAs, vendors) can only see published events
       // For workshops, also allow 'approved' status (but typically should be published)
@@ -622,6 +1410,7 @@ export default function Events() {
 
   const upcomingCreatedWorkshops = myCreatedWorkshops.filter(event => new Date(event.startTime) > new Date())
   const pastCreatedWorkshops = myCreatedWorkshops.filter(event => new Date(event.startTime) <= new Date())
+
   return (
     <DashboardLayout>
       <Container maxWidth="xl" sx={{ py: { xs: 2, sm: 3 }, px: { xs: 2, sm: 3, md: 4 } }}>
@@ -860,6 +1649,18 @@ export default function Events() {
 
                 {/* Action Buttons Row */}
                 <Stack direction="row" spacing={1} flexWrap="wrap">
+                  {currentUserType === 'professor' && (
+                    <Button
+                      onClick={handleOpenCreateWorkshop}
+                      variant="contained"
+                      size="small"
+                      startIcon={<span>➕</span>}
+                      sx={{ fontWeight: 600 }}
+                    >
+                      Create Workshop
+                    </Button>
+                  )}
+
                   {useServerFilters && (
                     <Button
                       onClick={() => setShowUpcomingOnly(v => !v)}
@@ -1181,6 +1982,11 @@ export default function Events() {
                     <div className={view === 'grid' ? 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6' : 'space-y-6'}>
                       {filteredEvents.map(event => {
                         const { avgRating, ratingCount } = calculateRating(event)
+                        const isAdminOrEventsOffice = currentUserType === 'admin' || currentUserType === 'events_office' || currentUserType === 'eventsoffice'
+                        const isWorkshop = event.eventType === 'workshop'
+                        const showBadge = isAdminOrEventsOffice && isWorkshop
+                        const canArchive = isAdminOrEventsOffice && !event.archived
+                        const canDelete = isAdminOrEventsOffice && !hasRegistrations(event)
                         return (
                           <EventCard
                             key={event._id}
@@ -1188,6 +1994,31 @@ export default function Events() {
                             avgRating={avgRating}
                             ratingCount={ratingCount}
                             onClick={() => setSelectedEvent(event)}
+                            isFavorited={favoriteEvents.has(event._id)}
+                            onToggleFavorite={(e) => handleToggleFavorite(event._id, e)}
+                            showStatusBadge={showBadge}
+                            canArchive={canArchive}
+                            onArchive={async (e) => {
+                              e.stopPropagation()
+                              try {
+                                await archiveEvent(event._id)
+                                refreshEvents()
+                              } catch (error) {
+                                console.error('Failed to archive event:', error)
+                              }
+                            }}
+                            canDelete={canDelete}
+                            onDelete={async (e) => {
+                              e.stopPropagation()
+                              if (window.confirm(`Are you sure you want to delete "${event.eventName}"? This action cannot be undone.`)) {
+                                try {
+                                  await deleteEvent(event._id)
+                                  refreshEvents()
+                                } catch (error) {
+                                  alert(error instanceof Error ? error.message : 'Failed to delete event')
+                                }
+                              }
+                            }}
                           />
                         )
                       })}
@@ -1235,6 +2066,14 @@ export default function Events() {
                                             avgRating={avgRating}
                                             ratingCount={ratingCount}
                                             onClick={() => setSelectedEvent(event)}
+                                            isFavorited={favoriteEvents.has(event._id)}
+                                            onToggleFavorite={(e) => handleToggleFavorite(event._id, e)}
+                                            canEdit={true}
+                                            onEdit={(e) => {
+                                              e.stopPropagation()
+                                              handleOpenEditWorkshop(event)
+                                            }}
+                                            showStatusBadge={true}
                                           />
                                         </Box>
                                       )
@@ -1271,6 +2110,9 @@ export default function Events() {
                                             avgRating={avgRating}
                                             ratingCount={ratingCount}
                                             onClick={() => setSelectedEvent(event)}
+                                            isFavorited={favoriteEvents.has(event._id)}
+                                            onToggleFavorite={(e) => handleToggleFavorite(event._id, e)}
+                                            showStatusBadge={true}
                                           />
                                         </Box>
                                       )
@@ -1317,6 +2159,15 @@ export default function Events() {
                           >
                             {upcomingEvents.map(event => {
                               const { avgRating, ratingCount } = calculateRating(event)
+                              const ownerIdString = typeof event.ownerId === 'string' ? event.ownerId : event.ownerId?._id
+                              const isOwner = currentUserId && ownerIdString === currentUserId
+                              const isWorkshop = event.eventType === 'workshop'
+                              const hasNotStarted = new Date(event.startTime) > new Date()
+                              const canEdit = isOwner && isWorkshop && hasNotStarted
+                              const isAdminOrEventsOffice = currentUserType === 'admin' || currentUserType === 'events_office' || currentUserType === 'eventsoffice'
+                              const showBadge = isAdminOrEventsOffice && isWorkshop
+                              const canArchive = isAdminOrEventsOffice && !event.archived
+                              const canDelete = isAdminOrEventsOffice && !hasRegistrations(event)
                               return (
                                 <Box key={event._id} sx={{ flex: '1 1 280px', minWidth: 0 }}>
                                   <EventCard
@@ -1324,6 +2175,36 @@ export default function Events() {
                                     avgRating={avgRating}
                                     ratingCount={ratingCount}
                                     onClick={() => setSelectedEvent(event)}
+                                    isFavorited={favoriteEvents.has(event._id)}
+                                    onToggleFavorite={(e) => handleToggleFavorite(event._id, e)}
+                                    canEdit={canEdit}
+                                    onEdit={(e) => {
+                                      e.stopPropagation()
+                                      handleOpenEditWorkshop(event)
+                                    }}
+                                    showStatusBadge={showBadge}
+                                    canArchive={canArchive}
+                                    onArchive={async (e) => {
+                                      e.stopPropagation()
+                                      try {
+                                        await archiveEvent(event._id)
+                                        refreshEvents()
+                                      } catch (error) {
+                                        console.error('Failed to archive event:', error)
+                                      }
+                                    }}
+                                    canDelete={canDelete}
+                                    onDelete={async (e) => {
+                                      e.stopPropagation()
+                                      if (window.confirm(`Are you sure you want to delete "${event.eventName}"? This action cannot be undone.`)) {
+                                        try {
+                                          await deleteEvent(event._id)
+                                          refreshEvents()
+                                        } catch (error) {
+                                          alert(error instanceof Error ? error.message : 'Failed to delete event')
+                                        }
+                                      }
+                                    }}
                                   />
                                 </Box>
                               )
@@ -1366,6 +2247,12 @@ export default function Events() {
                           >
                             {pastEvents.map(event => {
                               const { avgRating, ratingCount } = calculateRating(event)
+                              // Past events cannot be edited
+                              const isAdminOrEventsOffice = currentUserType === 'admin' || currentUserType === 'events_office' || currentUserType === 'eventsoffice'
+                              const isWorkshop = event.eventType === 'workshop'
+                              const showBadge = isAdminOrEventsOffice && isWorkshop
+                              const canArchive = isAdminOrEventsOffice && !event.archived
+                              const canDelete = isAdminOrEventsOffice && !hasRegistrations(event)
                               return (
                                 <Box key={event._id} sx={{ flex: '1 1 280px', minWidth: 0 }}>
                                   <EventCard
@@ -1373,6 +2260,31 @@ export default function Events() {
                                     avgRating={avgRating}
                                     ratingCount={ratingCount}
                                     onClick={() => setSelectedEvent(event)}
+                                    isFavorited={favoriteEvents.has(event._id)}
+                                    onToggleFavorite={(e) => handleToggleFavorite(event._id, e)}
+                                    showStatusBadge={showBadge}
+                                    canArchive={canArchive}
+                                    onArchive={async (e) => {
+                                      e.stopPropagation()
+                                      try {
+                                        await archiveEvent(event._id)
+                                        refreshEvents()
+                                      } catch (error) {
+                                        console.error('Failed to archive event:', error)
+                                      }
+                                    }}
+                                    canDelete={canDelete}
+                                    onDelete={async (e) => {
+                                      e.stopPropagation()
+                                      if (window.confirm(`Are you sure you want to delete "${event.eventName}"? This action cannot be undone.`)) {
+                                        try {
+                                          await deleteEvent(event._id)
+                                          refreshEvents()
+                                        } catch (error) {
+                                          alert(error instanceof Error ? error.message : 'Failed to delete event')
+                                        }
+                                      }
+                                    }}
                                   />
                                 </Box>
                               )
@@ -1497,7 +2409,7 @@ export default function Events() {
                 )}
 
                 {/* Price */}
-                {'price' in selectedEvent && selectedEvent.price !== undefined && (
+                {(selectedEvent.eventType === 'trip' || selectedEvent.eventType === 'workshop') && 'price' in selectedEvent && selectedEvent.price !== undefined && (
                   <Box sx={{ p: 2, bgcolor: 'action.hover', borderRadius: 2, border: '1px solid', borderColor: 'divider', flex: '1 1 200px' }}>
                     <Stack spacing={1}>
                       <Stack direction="row" spacing={1} alignItems="center">
@@ -1505,7 +2417,7 @@ export default function Events() {
                         <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>Price</Typography>
                       </Stack>
                       <Typography variant="body2" color="text.secondary">
-                        {selectedEvent.price === 0 ? 'Free' : `$${selectedEvent.price}`}
+                        {selectedEvent.price === 0 ? 'Free' : `${selectedEvent.price} EGP`}
                       </Typography>
                     </Stack>
                   </Box>
@@ -1539,6 +2451,25 @@ export default function Events() {
                       ) : (
                         <Typography variant="body2" color="text.secondary">
                           {professorNames.join(', ')}
+                        </Typography>
+                      )}
+                    </Stack>
+                  </Box>
+                )}
+
+                {/* Vendors */}
+                {vendorNames.length > 0 && (
+                  <Box sx={{ p: 2, bgcolor: 'action.hover', borderRadius: 2, border: '1px solid', borderColor: 'divider', flex: '1 1 100%' }}>
+                    <Stack spacing={1}>
+                      <Stack direction="row" spacing={1} alignItems="center">
+                        <BusinessIcon fontSize="small" color="primary" />
+                        <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>Participating Vendors</Typography>
+                      </Stack>
+                      {loadingVendors ? (
+                        <CircularProgress size={16} />
+                      ) : (
+                        <Typography variant="body2" color="text.secondary">
+                          {vendorNames.join(', ')}
                         </Typography>
                       )}
                     </Stack>
@@ -1579,6 +2510,91 @@ export default function Events() {
                   </Box>
                 )}
 
+                {/* Ratings and Comments */}
+                {selectedEvent.comments && selectedEvent.comments.length > 0 && (() => {
+                  const { avgRating, ratingCount } = calculateRating(selectedEvent)
+                  const commentsWithText = selectedEvent.comments.filter(c => c.text && c.text.trim())
+                  return (
+                    <Box sx={{ p: 2, bgcolor: 'action.hover', borderRadius: 2, border: '1px solid', borderColor: 'divider', flex: '1 1 100%' }}>
+                      <Stack spacing={2}>
+                        {/* Average Rating */}
+                        {avgRating !== null && (
+                          <Box>
+                            <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 1 }}>
+                              <StarIcon fontSize="small" color="primary" />
+                              <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>Average Rating</Typography>
+                            </Stack>
+                            <Stack direction="row" spacing={1} alignItems="center">
+                              <Rating value={avgRating} precision={0.1} readOnly size="small" />
+                              <Typography variant="body2" color="text.secondary">
+                                {avgRating.toFixed(1)} ({ratingCount} {ratingCount === 1 ? 'review' : 'reviews'})
+                              </Typography>
+                            </Stack>
+                          </Box>
+                        )}
+                        
+                        {/* Comments */}
+                        {commentsWithText.length > 0 && (
+                          <Box>
+                            <Typography variant="subtitle2" sx={{ fontWeight: 600, mb: 1 }}>Reviews</Typography>
+                            <Stack spacing={1.5}>
+                              {commentsWithText.map((comment, idx) => (
+                                <Box key={comment._id || idx} sx={{ p: 1.5, bgcolor: 'background.paper', borderRadius: 1, border: '1px solid', borderColor: 'divider' }}>
+                                  <Stack spacing={0.5}>
+                                    <Stack direction="row" spacing={1} alignItems="center" justifyContent="space-between">
+                                      <Stack direction="row" spacing={1} alignItems="center" sx={{ flex: 1 }}>
+                                        <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                                          {comment.user?.firstName && comment.user?.lastName
+                                            ? `${comment.user.firstName} ${comment.user.lastName}`
+                                            : comment.user?.name || 'Anonymous'}
+                                        </Typography>
+                                        {typeof comment.rating === 'number' && (
+                                          <Rating value={comment.rating} readOnly size="small" />
+                                        )}
+                                      </Stack>
+                                      {currentUserType === 'admin' && comment._id && (
+                                        <Button
+                                          size="small"
+                                          color="error"
+                                          onClick={() => handleDeleteComment(comment._id)}
+                                          disabled={deletingCommentId === comment._id}
+                                          startIcon={deletingCommentId === comment._id ? <CircularProgress size={12} /> : <DeleteIcon fontSize="small" />}
+                                          sx={{ minWidth: 'auto', px: 1 }}
+                                        >
+                                          {deletingCommentId === comment._id ? '' : 'Delete'}
+                                        </Button>
+                                      )}
+                                    </Stack>
+                                    <Typography variant="body2" color="text.secondary" sx={{ fontStyle: 'italic' }}>
+                                      {comment.text}
+                                    </Typography>
+                                    <Stack direction="row" spacing={1} alignItems="center">
+                                      {comment.createdAt && (
+                                        <Typography variant="caption" color="text.disabled">
+                                          {new Date(comment.createdAt).toLocaleDateString('en-US', {
+                                            year: 'numeric',
+                                            month: 'short',
+                                            day: 'numeric'
+                                          })}
+                                        </Typography>
+                                      )}
+                                      {comment.updatedAt && comment.updatedAt !== comment.createdAt && (
+                                        <Typography variant="caption" color="text.disabled" sx={{ fontStyle: 'italic' }}>
+                                          (edited)
+                                        </Typography>
+                                      )}
+                                    </Stack>
+                                  </Stack>
+                                </Box>
+                              ))}
+                            </Stack>
+                          </Box>
+                        )}
+                      </Stack>
+                    </Box>
+                  )
+                })()}
+
                 {/* Budget */}
                 {canSeeSensitiveInfo(selectedEvent) && 'budget' in selectedEvent && selectedEvent.budget && (
                   <Box sx={{ p: 2, bgcolor: 'action.hover', borderRadius: 2, border: '1px solid', borderColor: 'divider', flex: '1 1 200px' }}>
@@ -1599,22 +2615,196 @@ export default function Events() {
                   </Box>
                 )}
               </Box>
+
+              {/* User's Existing Review Display */}
+              {canRateEvent(selectedEvent) && hasUserRated(selectedEvent) && !showReviewForm && (() => {
+                const userReview = getUserReview(selectedEvent)
+                if (!userReview) return null
+                return (
+                  <Box sx={{ p: 3, bgcolor: alpha(theme.palette.primary.main, 0.05), borderTop: '1px solid', borderColor: 'divider' }}>
+                    <Stack spacing={2}>
+                      <Stack direction="row" justifyContent="space-between" alignItems="center">
+                        <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>Your Review</Typography>
+                        <Button
+                          size="small"
+                          variant="outlined"
+                          onClick={() => {
+                            setReviewRating(userReview.rating || null)
+                            setReviewText(userReview.text || '')
+                            setShowReviewForm(true)
+                          }}
+                          startIcon={<RateReviewIcon />}
+                        >
+                          Edit Review
+                        </Button>
+                      </Stack>
+                      <Box>
+                        <Typography variant="body2" sx={{ mb: 1, color: 'text.secondary' }}>Rating</Typography>
+                        <Rating value={userReview.rating || 0} readOnly size="large" />
+                      </Box>
+                      {userReview.text && (
+                        <Box>
+                          <Typography variant="body2" sx={{ mb: 1, color: 'text.secondary' }}>Review</Typography>
+                          <Typography variant="body1" color="text.primary">
+                            {userReview.text}
+                          </Typography>
+                        </Box>
+                      )}
+                      {userReview.updatedAt && userReview.updatedAt !== userReview.createdAt && (
+                        <Typography variant="caption" color="text.disabled" sx={{ fontStyle: 'italic' }}>
+                          Last edited: {new Date(userReview.updatedAt).toLocaleDateString('en-US', {
+                            year: 'numeric',
+                            month: 'short',
+                            day: 'numeric'
+                          })}
+                        </Typography>
+                      )}
+                    </Stack>
+                  </Box>
+                )
+              })()}
+
+              {/* Review Form */}
+              {showReviewForm && (
+                <Box 
+                  sx={{ p: 3, bgcolor: alpha(theme.palette.primary.main, 0.05), borderTop: '1px solid', borderColor: 'divider' }}
+                >
+                  <Stack spacing={2}>
+                    <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>{hasUserRated(selectedEvent) ? 'Edit Review' : 'Leave a Review'}</Typography>
+                    
+                    {reviewError && (
+                      <Alert severity="error" onClose={() => setReviewError(null)}>
+                        {reviewError}
+                      </Alert>
+                    )}
+                    
+                    {reviewSuccess && (
+                      <Alert severity="success">
+                        Review submitted successfully!
+                      </Alert>
+                    )}
+
+                    <Box>
+                      <Typography variant="body2" sx={{ mb: 1 }}>Rating *</Typography>
+                      <Rating
+                        value={reviewRating}
+                        onChange={(_, newValue) => setReviewRating(newValue)}
+                        size="large"
+                      />
+                    </Box>
+
+                    <Box>
+                      <Typography variant="body2" sx={{ mb: 1 }}>Your Review (optional)</Typography>
+                      <TextareaAutosize
+                        minRows={3}
+                        maxRows={8}
+                        value={reviewText}
+                        onChange={(e) => {
+                          const words = e.target.value.trim().split(/\s+/).filter(w => w.length > 0)
+                          const limited = words.slice(0, 100).join(' ')
+                          // Preserve trailing space if under limit to keep typing natural
+                          setReviewText(words.length <= 100 ? e.target.value : limited)
+                        }}
+                        placeholder="Share your experience (max 100 words)..."
+                        style={{
+                          width: '100%',
+                          padding: '12px 14px',
+                          resize: 'vertical',
+                          lineHeight: 1.5,
+                          boxSizing: 'border-box',
+                          borderRadius: 8,
+                          border: `1px solid ${theme.palette.divider}`,
+                          background: theme.palette.background.paper,
+                          color: theme.palette.text.primary,
+                          fontFamily: 'inherit',
+                          fontSize: '0.95rem',
+                          wordBreak: 'break-word',
+                          overflowWrap: 'anywhere',
+                          whiteSpace: 'pre-wrap',
+                          hyphens: 'auto',
+                          outline: 'none'
+                        }}
+                      />
+                      <Typography
+                        variant="caption"
+                        sx={{
+                          mt: 0.5,
+                          display: 'block',
+                          color: (theme) => {
+                            const count = reviewText.trim().split(/\s+/).filter(w => w.length > 0).length
+                            return count >= 100 ? theme.palette.error.main : theme.palette.text.secondary
+                          }
+                        }}
+                      >
+                        {reviewText.trim().split(/\s+/).filter(w => w.length > 0).length} / 100 words
+                      </Typography>
+                    </Box>
+
+                    <Stack direction="row" spacing={1} justifyContent="flex-end">
+                      <Button
+                        onClick={() => {
+                          setShowReviewForm(false)
+                          setReviewRating(null)
+                          setReviewText('')
+                          setReviewError(null)
+                        }}
+                      >
+                        Cancel
+                      </Button>
+                      <Button
+                        variant="contained"
+                        onClick={handleSubmitReview}
+                        disabled={!reviewRating || submittingReview}
+                        startIcon={submittingReview ? <CircularProgress size={16} /> : null}
+                      >
+                        {submittingReview ? 'Submitting...' : (selectedEvent && hasUserRated(selectedEvent) ? 'Update Review' : 'Submit Review')}
+                      </Button>
+                    </Stack>
+                  </Stack>
+                </Box>
+              )}
             </Stack>
           </DialogContent>
           <DialogActions sx={{ justifyContent: 'space-between', alignItems: 'center' }}>
-            {isAlreadyRegistered(selectedEvent.eventName) && !registrationSuccess ? (
-              <Alert severity="info" sx={{ py: 0, flex: 1, mr: 2 }}>
-                You're already registered for this event.
-              </Alert>
-            ) : (
-              <Box sx={{ flex: 1 }} />
-            )}
+            <Box sx={{ display: 'flex', gap: 1, flex: 1 }}>
+              {isAlreadyRegistered(selectedEvent.eventName) && !registrationSuccess && !unregisterError && !workshopActionSuccess && (
+                <Alert severity="info" sx={{ py: 0, flex: 1 }}>
+                  You're already registered for this event.
+                </Alert>
+              )}
+              {unregisterError && (
+                <Alert severity="error" sx={{ py: 0, flex: 1 }}>
+                  {unregisterError}
+                </Alert>
+              )}
+              {registrationSuccess && !workshopActionSuccess && (
+                <Alert severity="success" sx={{ py: 0, flex: 1 }}>
+                  Successfully registered!
+                </Alert>
+              )}
+              {reviewSuccess && (
+                <Alert severity="success" sx={{ py: 0, flex: 1 }}>
+                  Review submitted successfully!
+                </Alert>
+              )}
+              {workshopActionError && (
+                <Alert severity="error" sx={{ py: 0, flex: 1 }}>
+                  {workshopActionError}
+                </Alert>
+              )}
+              {workshopActionSuccess && (
+                <Alert severity="success" sx={{ py: 0, flex: 1 }}>
+                  {workshopActionSuccess}
+                </Alert>
+              )}
+            </Box>
             <Box sx={{ display: 'flex', gap: 1 }}>
               <Button
                 onClick={() => {
                   setSelectedEvent(null)
                   setRegistrationSuccess(false)
                   setRegistrationError(null)
+                  setUnregisterError(null)
                   setShowReviewForm(false)
                   setReviewRating(null)
                   setReviewText('')
@@ -1624,10 +2814,145 @@ export default function Events() {
               >
                 Close
               </Button>
+              {/* Events Office: Workshop Management Actions */}
+              {selectedEvent.eventType === 'workshop' && (currentUserType === 'events_office' || currentUserType === 'eventsoffice') && (
+                <>
+                  {('status' in selectedEvent && (selectedEvent as any).status === 'pending') && (
+                    <>
+                      <Button
+                        variant="contained"
+                        color="success"
+                        startIcon={workshopActionLoading ? <CircularProgress size={16} /> : <CheckCircleIcon />}
+                        onClick={handleApproveWorkshop}
+                        disabled={workshopActionLoading}
+                      >
+                        {workshopActionLoading ? 'Approving...' : 'Approve'}
+                      </Button>
+                      <Button
+                        variant="outlined"
+                        color="error"
+                        startIcon={workshopActionLoading ? <CircularProgress size={16} /> : <BlockIcon />}
+                        onClick={handleRejectWorkshop}
+                        disabled={workshopActionLoading}
+                      >
+                        {workshopActionLoading ? 'Rejecting...' : 'Reject'}
+                      </Button>
+                      {('editRequested' in selectedEvent && (selectedEvent as any).editRequested === true) ? (
+                        <Button
+                          variant="outlined"
+                          color="secondary"
+                          startIcon={workshopActionLoading ? <CircularProgress size={16} /> : <CheckCircleIcon />}
+                          onClick={handleClearEditRequest}
+                          disabled={workshopActionLoading}
+                        >
+                          {workshopActionLoading ? 'Clearing...' : 'Clear Request'}
+                        </Button>
+                      ) : (
+                        <Button
+                          variant="outlined"
+                          color="warning"
+                          startIcon={workshopActionLoading ? <CircularProgress size={16} /> : <EditIcon />}
+                          onClick={handleRequestEdits}
+                          disabled={workshopActionLoading}
+                        >
+                          {workshopActionLoading ? 'Requesting...' : 'Request Edits'}
+                        </Button>
+                      )}
+                    </>
+                  )}
+                  {('status' in selectedEvent && (selectedEvent as any).status === 'approved') && (
+                    <Button
+                      variant="contained"
+                      color="primary"
+                      startIcon={workshopActionLoading ? <CircularProgress size={16} /> : <PublishIcon />}
+                      onClick={handlePublishWorkshop}
+                      disabled={workshopActionLoading}
+                    >
+                      {workshopActionLoading ? 'Publishing...' : 'Publish Workshop'}
+                    </Button>
+                  )}
+                </>
+              )}
+              {/* Events Office: Manage Restrictions */}
+              {(currentUserType === 'events_office' || currentUserType === 'eventsoffice' || currentUserType === 'admin') && (
+                <Button
+                  variant="outlined"
+                  color="info"
+                  onClick={() => {
+                    const currentRestrictions = 'excludedUserTypes' in selectedEvent && Array.isArray(selectedEvent.excludedUserTypes) 
+                      ? selectedEvent.excludedUserTypes as string[]
+                      : []
+                    setSelectedRestrictions(currentRestrictions)
+                    setShowRestrictionsDialog(true)
+                  }}
+                >
+                  Manage Restrictions
+                </Button>
+              )}
+              {/* Events Office: Generate QR Code for Bazaars/Career Fairs */}
+              {(currentUserType === 'events_office' || currentUserType === 'eventsoffice' || currentUserType === 'admin') && 
+                (selectedEvent.eventType === 'bazaar' || selectedEvent.eventType === 'booth') && (
+                <Button
+                  variant="outlined"
+                  color="secondary"
+                  startIcon={qrLoading ? <CircularProgress size={16} /> : <QrCodeIcon />}
+                  onClick={handleGenerateQRCode}
+                  disabled={qrLoading}
+                >
+                  {qrLoading ? 'Generating...' : 'Generate QR Code'}
+                </Button>
+              )}
+              {/* Events Office: Archive Events */}
+              {(currentUserType === 'events_office' || currentUserType === 'eventsoffice' || currentUserType === 'admin') && 
+                !selectedEvent.archived && (
+                <Button
+                  variant="outlined"
+                  color="warning"
+                  startIcon={workshopActionLoading ? <CircularProgress size={16} /> : <ArchiveIcon />}
+                  onClick={handleArchiveEvent}
+                  disabled={workshopActionLoading}
+                >
+                  {workshopActionLoading ? 'Archiving...' : 'Archive Event'}
+                </Button>
+              )}
+              {selectedEvent.eventType === 'workshop' && currentUserType === 'professor' && selectedEvent.ownerId?._id === currentUserId && (
+                <Button
+                  variant="outlined"
+                  startIcon={<PeopleIcon />}
+                  onClick={() => handleViewParticipants(selectedEvent)}
+                  disabled={loadingParticipants}
+                >
+                  {loadingParticipants ? 'Loading...' : 'View Participants'}
+                </Button>
+              )}
+              {canRateEvent(selectedEvent) && !hasUserRated(selectedEvent) && !showReviewForm && (
+                <Button
+                  variant="outlined"
+                  onClick={() => setShowReviewForm(true)}
+                  startIcon={<RateReviewIcon />}
+                >
+                  Leave Review
+                </Button>
+              )}
+              {requiresRegistration(selectedEvent.eventType) &&
+                isAlreadyRegistered(selectedEvent.eventName) &&
+                !registrationSuccess &&
+                !(selectedEvent.eventType === 'workshop' && selectedEvent.ownerId?._id === currentUserId) && (
+                  <Button
+                    variant="outlined"
+                    color="error"
+                    onClick={handleUnregister}
+                    disabled={isUnregistering}
+                    startIcon={isUnregistering ? <CircularProgress size={16} /> : <CancelIcon />}
+                  >
+                    {isUnregistering ? 'Cancelling...' : 'Cancel Registration'}
+                  </Button>
+                )}
               {requiresRegistration(selectedEvent.eventType) &&
                 !isAlreadyRegistered(selectedEvent.eventName) &&
                 !isRegistrationDeadlinePassed(selectedEvent.registrationDeadline) &&
-                !registrationSuccess && (
+                !registrationSuccess &&
+                !(selectedEvent.eventType === 'workshop' && selectedEvent.ownerId?._id === currentUserId) && (
                   <Button
                     variant="contained"
                     onClick={handleRegister}
@@ -1655,16 +2980,514 @@ export default function Events() {
           amount={paymentData.amount}
           registrationData={paymentData.registrationData}
           onPaymentSuccess={() => {
+            // Modal will show success message for 2 seconds before this is called
             setShowPaymentModal(false)
             setPaymentData(null)
             setRegistrationSuccess(true)
             if (selectedEvent) {
               setRegisteredEvents(prev => new Set([...prev, selectedEvent.eventName.toLowerCase().trim()]))
             }
-            refreshEvents()
+            // Refresh the page immediately after modal closes
+            window.location.reload()
           }}
         />
       )}
+
+      {/* Participants Dialog */}
+      <Dialog
+        open={showParticipants}
+        onClose={() => setShowParticipants(false)}
+        maxWidth="md"
+        fullWidth
+      >
+        <DialogTitle>
+          Workshop Participants
+          {participantsData && (
+            <Typography variant="subtitle2" color="text.secondary" sx={{ mt: 0.5 }}>
+              {participantsData.eventName}
+            </Typography>
+          )}
+        </DialogTitle>
+        <DialogContent dividers>
+          {participantsData ? (
+            <Stack spacing={3}>
+              <Box display="flex" gap={2} flexWrap="wrap">
+                <Chip
+                  icon={<PeopleIcon />}
+                  label={`Capacity: ${participantsData.capacity}`}
+                  color="primary"
+                  variant="outlined"
+                />
+                <Chip
+                  label={`Registered: ${participantsData.currentParticipants}`}
+                  color="success"
+                />
+                <Chip
+                  label={`Remaining Spots: ${participantsData.remainingSpots}`}
+                  color={participantsData.remainingSpots === 0 ? 'error' : 'info'}
+                />
+              </Box>
+
+              {participantsData.participants.length > 0 ? (
+                <TableContainer component={Paper} variant="outlined">
+                  <Table>
+                    <TableHead>
+                      <TableRow>
+                        <TableCell><strong>Name</strong></TableCell>
+                        <TableCell><strong>Email</strong></TableCell>
+                        <TableCell><strong>Role</strong></TableCell>
+                        <TableCell><strong>GUC ID</strong></TableCell>
+                      </TableRow>
+                    </TableHead>
+                    <TableBody>
+                      {participantsData.participants.map((participant) => (
+                        <TableRow key={participant._id}>
+                          <TableCell>{participant.name || 'N/A'}</TableCell>
+                          <TableCell>{participant.email}</TableCell>
+                          <TableCell sx={{ textTransform: 'capitalize' }}>{participant.role}</TableCell>
+                          <TableCell>{participant.gucId || 'N/A'}</TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </TableContainer>
+              ) : (
+                <Alert severity="info">
+                  No participants have registered for this workshop yet.
+                </Alert>
+              )}
+            </Stack>
+          ) : (
+            <CircularProgress />
+          )}
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setShowParticipants(false)}>
+            Close
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* Workshop Creation/Editing Dialog */}
+      <Dialog
+        open={showWorkshopDialog}
+        onClose={() => !submittingWorkshop && setShowWorkshopDialog(false)}
+        maxWidth="md"
+        fullWidth
+      >
+        <DialogTitle>
+          {editingWorkshop ? 'Edit Workshop' : 'Create New Workshop'}
+        </DialogTitle>
+        <DialogContent dividers>
+          <Stack spacing={3} sx={{ pt: 2 }}>
+            {workshopError && (
+              <Alert severity="error" onClose={() => setWorkshopError(null)}>
+                {workshopError}
+              </Alert>
+            )}
+            {workshopSuccess && (
+              <Alert severity="success">
+                Workshop {editingWorkshop ? 'updated' : 'created'} successfully!
+              </Alert>
+            )}
+
+            <TextField
+              label="Workshop Name"
+              value={workshopFormData.workshopName}
+              onChange={(e) => handleWorkshopFieldChange('workshopName', e.target.value)}
+              fullWidth
+              required
+              disabled={submittingWorkshop}
+            />
+
+            <TextField
+              select
+              label="Location"
+              value={workshopFormData.location}
+              onChange={(e) => handleWorkshopFieldChange('location', e.target.value)}
+              fullWidth
+              required
+              disabled={submittingWorkshop}
+            >
+              <MenuItem value="GUC Cairo">GUC Cairo</MenuItem>
+              <MenuItem value="GUC Berlin">GUC Berlin</MenuItem>
+            </TextField>
+
+            <Stack direction="row" spacing={2}>
+              <TextField
+                label="Start Date & Time"
+                type="datetime-local"
+                value={workshopFormData.startDate}
+                onChange={(e) => handleWorkshopFieldChange('startDate', e.target.value)}
+                fullWidth
+                required
+                disabled={submittingWorkshop}
+                InputLabelProps={{ shrink: true }}
+              />
+              <TextField
+                label="End Date & Time"
+                type="datetime-local"
+                value={workshopFormData.endDate}
+                onChange={(e) => handleWorkshopFieldChange('endDate', e.target.value)}
+                fullWidth
+                required
+                disabled={submittingWorkshop}
+                InputLabelProps={{ shrink: true }}
+              />
+            </Stack>
+
+            <TextField
+              label="Registration Deadline"
+              type="datetime-local"
+              value={workshopFormData.registrationDeadline}
+              onChange={(e) => handleWorkshopFieldChange('registrationDeadline', e.target.value)}
+              fullWidth
+              required
+              disabled={submittingWorkshop}
+              InputLabelProps={{ shrink: true }}
+              helperText="Must be before the workshop starts"
+            />
+
+            <Box>
+              <Typography variant="subtitle2" sx={{ mb: 1, fontWeight: 600, color: 'text.primary' }}>
+                Short Description *
+              </Typography>
+              <Typography variant="caption" sx={{ display: 'block', mb: 1, color: 'text.secondary' }}>
+                Brief overview of the workshop
+              </Typography>
+              <TextareaAutosize
+                value={workshopFormData.shortDescription}
+                onChange={(e) => handleWorkshopFieldChange('shortDescription', e.target.value)}
+                minRows={3}
+                disabled={submittingWorkshop}
+                style={{
+                  width: '100%',
+                  padding: '12px',
+                  fontSize: '16px',
+                  fontFamily: 'inherit',
+                  borderRadius: '4px',
+                  border: '1px solid rgba(0, 0, 0, 0.23)',
+                  resize: 'vertical',
+                  outline: 'none',
+                  transition: 'border-color 0.2s',
+                }}
+                onFocus={(e) => e.target.style.borderColor = theme.palette.primary.main}
+                onBlur={(e) => e.target.style.borderColor = 'rgba(0, 0, 0, 0.23)'}
+              />
+            </Box>
+
+            <Box>
+              <Typography variant="subtitle2" sx={{ mb: 1, fontWeight: 600, color: 'text.primary' }}>
+                Full Agenda *
+              </Typography>
+              <Typography variant="caption" sx={{ display: 'block', mb: 1, color: 'text.secondary' }}>
+                Detailed agenda with schedule and topics
+              </Typography>
+              <TextareaAutosize
+                value={workshopFormData.fullAgenda}
+                onChange={(e) => handleWorkshopFieldChange('fullAgenda', e.target.value)}
+                minRows={5}
+                disabled={submittingWorkshop}
+                style={{
+                  width: '100%',
+                  padding: '12px',
+                  fontSize: '16px',
+                  fontFamily: 'inherit',
+                  borderRadius: '4px',
+                  border: '1px solid rgba(0, 0, 0, 0.23)',
+                  resize: 'vertical',
+                  outline: 'none',
+                  transition: 'border-color 0.2s',
+                }}
+                onFocus={(e) => e.target.style.borderColor = theme.palette.primary.main}
+                onBlur={(e) => e.target.style.borderColor = 'rgba(0, 0, 0, 0.23)'}
+              />
+            </Box>
+
+            <TextField
+              select
+              label="Faculty Responsible"
+              value={workshopFormData.facultyResponsible}
+              onChange={(e) => handleWorkshopFieldChange('facultyResponsible', e.target.value)}
+              fullWidth
+              required
+              disabled={submittingWorkshop}
+            >
+              <MenuItem value="MET">MET (Media Engineering & Technology)</MenuItem>
+              <MenuItem value="IET">IET (Information Engineering & Technology)</MenuItem>
+              <MenuItem value="Management">Management</MenuItem>
+              <MenuItem value="Pharmacy">Pharmacy</MenuItem>
+              <MenuItem value="Biotechnology">Biotechnology</MenuItem>
+              <MenuItem value="Law">Law</MenuItem>
+              <MenuItem value="Applied Arts & Sciences">Applied Arts & Sciences</MenuItem>
+            </TextField>
+
+            <TextField
+              select
+              label="Professor(s) Participating"
+              value={workshopFormData.professorParticipants}
+              onChange={(e) => handleWorkshopFieldChange('professorParticipants', e.target.value)}
+              fullWidth
+              required
+              disabled={submittingWorkshop || loadingAllProfessors}
+              SelectProps={{
+                multiple: true,
+                renderValue: (selected) => {
+                  const selectedIds = selected as string[]
+                  return selectedIds
+                    .map(id => {
+                      const prof = allProfessors.find(p => p._id === id)
+                      return prof ? `${prof.firstName} ${prof.lastName}` : id
+                    })
+                    .join(', ')
+                }
+              }}
+              helperText="Select one or more professors"
+            >
+              {loadingAllProfessors ? (
+                <MenuItem disabled>
+                  <CircularProgress size={20} />
+                </MenuItem>
+              ) : (
+                allProfessors.map((prof) => {
+                  const isCurrentUser = prof._id === currentUserId
+                  const isChecked = workshopFormData.professorParticipants.indexOf(prof._id) > -1
+                  return (
+                    <MenuItem key={prof._id} value={prof._id} disabled={isCurrentUser && !editingWorkshop}>
+                      <Checkbox 
+                        checked={isChecked}
+                        disabled={isCurrentUser && !editingWorkshop}
+                        sx={{ mr: 1 }}
+                      />
+                      {prof.firstName} {prof.lastName} ({prof.email})
+                      {isCurrentUser && !editingWorkshop && (
+                        <Typography variant="caption" sx={{ ml: 1, color: 'primary.main', fontStyle: 'italic' }}>
+                          (You)
+                        </Typography>
+                      )}
+                    </MenuItem>
+                  )
+                })
+              )}
+            </TextField>
+
+            <Stack direction="row" spacing={2}>
+              <TextField
+                label="Required Budget"
+                type="number"
+                value={workshopFormData.requiredBudget}
+                onChange={(e) => handleWorkshopFieldChange('requiredBudget', Number(e.target.value))}
+                fullWidth
+                required
+                disabled={submittingWorkshop}
+                InputProps={{ inputProps: { min: 0 } }}
+              />
+              <TextField
+                select
+                label="Funding Source"
+                value={workshopFormData.fundingSource}
+                onChange={(e) => handleWorkshopFieldChange('fundingSource', e.target.value)}
+                fullWidth
+                required
+                disabled={submittingWorkshop}
+              >
+                <MenuItem value="GUC">GUC</MenuItem>
+                <MenuItem value="external">External</MenuItem>
+              </TextField>
+            </Stack>
+
+            <TextField
+              label="Extra Required Resources"
+              value={workshopFormData.extraResources}
+              onChange={(e) => handleWorkshopFieldChange('extraResources', e.target.value)}
+              fullWidth
+              multiline
+              rows={2}
+              disabled={submittingWorkshop}
+              helperText="Optional: List any additional resources needed"
+            />
+
+            <Stack direction="row" spacing={2}>
+              <TextField
+                label="Capacity"
+                type="number"
+                value={workshopFormData.capacity}
+                onChange={(e) => handleWorkshopFieldChange('capacity', Number(e.target.value))}
+                fullWidth
+                required
+                disabled={submittingWorkshop}
+                InputProps={{ inputProps: { min: 1 } }}
+                helperText="Maximum number of participants"
+              />
+              <TextField
+                label="Price (Optional)"
+                type="number"
+                value={workshopFormData.price}
+                onChange={(e) => handleWorkshopFieldChange('price', Number(e.target.value))}
+                fullWidth
+                disabled={submittingWorkshop}
+                InputProps={{ inputProps: { min: 0 } }}
+                helperText="Leave 0 for free workshop"
+              />
+            </Stack>
+          </Stack>
+        </DialogContent>
+        <DialogActions>
+          <Button 
+            onClick={() => setShowWorkshopDialog(false)} 
+            disabled={submittingWorkshop}
+          >
+            Cancel
+          </Button>
+          <Button
+            onClick={handleSubmitWorkshop}
+            variant="contained"
+            disabled={submittingWorkshop}
+            startIcon={submittingWorkshop ? <CircularProgress size={16} /> : null}
+          >
+            {submittingWorkshop ? 'Saving...' : (editingWorkshop ? 'Update Workshop' : 'Create Workshop')}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* Event Restrictions Dialog */}
+      <Dialog
+        open={showRestrictionsDialog}
+        onClose={() => setShowRestrictionsDialog(false)}
+        maxWidth="sm"
+        fullWidth
+      >
+        <DialogTitle>
+          Manage Event Restrictions
+          <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+            Select which user types should NOT be able to see or register for this event
+          </Typography>
+        </DialogTitle>
+        <DialogContent dividers>
+          <Stack spacing={2}>
+            {['student', 'staff', 'professor', 'ta', 'vendor'].map((userType) => (
+              <Box
+                key={userType}
+                sx={{
+                  p: 2,
+                  border: '1px solid',
+                  borderColor: 'divider',
+                  borderRadius: 2,
+                  cursor: 'pointer',
+                  bgcolor: selectedRestrictions.includes(userType) ? 'action.selected' : 'transparent',
+                  '&:hover': {
+                    bgcolor: 'action.hover',
+                  },
+                }}
+                onClick={() => {
+                  setSelectedRestrictions(prev =>
+                    prev.includes(userType)
+                      ? prev.filter(t => t !== userType)
+                      : [...prev, userType]
+                  )
+                }}
+              >
+                <Stack direction="row" alignItems="center" justifyContent="space-between">
+                  <Typography variant="body1" sx={{ textTransform: 'capitalize' }}>
+                    {userType === 'ta' ? 'TA' : userType}
+                  </Typography>
+                  <Checkbox
+                    checked={selectedRestrictions.includes(userType)}
+                    onChange={() => {}}
+                    onClick={(e) => e.stopPropagation()}
+                  />
+                </Stack>
+              </Box>
+            ))}
+            <Alert severity="info">
+              Admin and Events Office can always see all events regardless of restrictions.
+            </Alert>
+          </Stack>
+        </DialogContent>
+        <DialogActions>
+          <Button 
+            onClick={() => setShowRestrictionsDialog(false)}
+            disabled={restrictionsLoading}
+          >
+            Cancel
+          </Button>
+          <Button
+            onClick={handleUpdateRestrictions}
+            variant="contained"
+            disabled={restrictionsLoading}
+            startIcon={restrictionsLoading ? <CircularProgress size={16} /> : null}
+          >
+            {restrictionsLoading ? 'Saving...' : 'Save Restrictions'}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* QR Code Dialog */}
+      <Dialog
+        open={showQRDialog}
+        onClose={() => {
+          setShowQRDialog(false)
+          setQRCodeData(null)
+        }}
+        maxWidth="sm"
+        fullWidth
+      >
+        <DialogTitle>
+          External Visitor QR Code
+          <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+            {selectedEvent?.eventName}
+          </Typography>
+        </DialogTitle>
+        <DialogContent dividers>
+          <Stack spacing={3} alignItems="center">
+            {qrCodeData ? (
+              <>
+                <Box
+                  sx={{
+                    p: 3,
+                    bgcolor: 'white',
+                    borderRadius: 2,
+                    border: '2px solid',
+                    borderColor: 'divider',
+                    display: 'flex',
+                    justifyContent: 'center',
+                    alignItems: 'center',
+                  }}
+                >
+                  <img 
+                    src={qrCodeData} 
+                    alt="Event QR Code" 
+                    style={{ maxWidth: '100%', height: 'auto', display: 'block' }}
+                  />
+                </Box>
+                <Alert severity="info">
+                  External visitors can scan this QR code to register for the event. Share or print this code at the event entrance.
+                </Alert>
+              </>
+            ) : (
+              <CircularProgress />
+            )}
+          </Stack>
+        </DialogContent>
+        <DialogActions>
+          <Button 
+            onClick={() => {
+              setShowQRDialog(false)
+              setQRCodeData(null)
+            }}
+          >
+            Close
+          </Button>
+          <Button
+            onClick={handleDownloadQRCode}
+            variant="contained"
+            startIcon={<DownloadIcon />}
+            disabled={!qrCodeData}
+          >
+            Download QR Code
+          </Button>
+        </DialogActions>
+      </Dialog>
     </DashboardLayout>
   )
 }

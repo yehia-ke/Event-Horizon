@@ -234,6 +234,16 @@ export async function updateVendorRequestStatus(req, res, next) {
       
       await request.save();
 
+      // For rejected booth applications, update the booth event status to 'rejected'
+      if (request.eventType === 'booth' && request.eventId) {
+        const event = await Event.findById(request.eventId);
+        if (event && event.eventType === 'booth') {
+          event.status = 'rejected';
+          await event.save();
+          console.log(`[booth-rejection] Updated booth event ${event._id} status to rejected`);
+        }
+      }
+
       const populatedRequest = await VendorApplicationRequest.findById(requestId)
         .populate('eventId', 'eventName eventType location startTime endTime')
         .populate('vendorId', 'email vendorName companyName')
@@ -381,9 +391,22 @@ export async function updateVendorRequestStatus(req, res, next) {
         if (!event.vendorParticipants.includes(vendorId)) {
           event.vendorParticipants.push(vendorId);
         }
+        
+        // Update booth status to 'published' when accepted
+        event.status = 'published';
       }
       
       await event.save();
+    }
+
+    // PENDING: For booth applications set back to pending, update event status
+    if (status === 'pending' && request.eventType === 'booth' && request.eventId) {
+      const event = await Event.findById(request.eventId);
+      if (event && event.eventType === 'booth') {
+        event.status = 'pending';
+        await event.save();
+        console.log(`[booth-pending] Updated booth event ${event._id} status back to pending`);
+      }
     }
 
     // Update request status and save (includes feeAmount if status=accepted)

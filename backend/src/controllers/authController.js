@@ -256,24 +256,77 @@ export async function verifyEmail(req, res, next) {
       return res.status(400).json({ message: 'No verification token provided' });
     }
 
-    // 1. Hash the incoming token
+    // First, try to verify the token as a JWT (for SignupRequest flow)
+    try {
+      const payload = jwt.verify(token, process.env.JWT_SECRET || 'dev');
+      
+      // If it's a JWT with signupRequestId, handle the SignupRequest flow
+      if (payload.signupRequestId) {
+        const signupRequest = await SignupRequest.findById(payload.signupRequestId);
+        
+        if (!signupRequest) {
+          return res.status(400).json({ message: 'Token is invalid or has expired.' });
+        }
+        
+        // If already completed, return success (link was already used)
+        if (signupRequest.status === 'completed') {
+          return res.json({ message: 'Email already verified! You can now log in.' });
+        }
+        
+        // If not approved yet, return error
+        if (signupRequest.status !== 'approved') {
+          return res.status(400).json({ message: 'Signup request is not approved.' });
+        }
+        
+        // Check if user already exists (already verified)
+        const existingUser = await User.findOne({ email: signupRequest.email });
+        if (existingUser) {
+          // User already exists - mark signup request as completed
+          signupRequest.status = 'completed';
+          signupRequest.verifiedAt = new Date();
+          await signupRequest.save();
+          return res.json({ message: 'Email already verified! You can now log in.' });
+        }
+        
+        // Create the user from the signup request
+        const userData = {
+          role: signupRequest.role,
+          email: signupRequest.email,
+          passwordHash: signupRequest.passwordHash,
+          emailVerified: true,
+          ...signupRequest.data
+        };
+        
+        const user = await User.create(userData);
+        
+        // Mark the signup request as completed
+        signupRequest.status = 'completed';
+        signupRequest.verifiedAt = new Date();
+        await signupRequest.save();
+        
+        return res.json({ message: 'Email verified successfully! You can now log in.' });
+      }
+    } catch (jwtError) {
+      // If JWT verification fails, try the legacy crypto-hashed token approach
+      // This handles the old verification flow if it exists
+    }
+
+    // Legacy flow: Hash the incoming token and look for it in the User model
     const hashedToken = crypto
       .createHash('sha256')
       .update(String(token))
       .digest('hex');
 
-    // 2. Find user by hashed token and check if it's still valid
     const user = await User.findOne({
       emailVerificationToken: hashedToken,
       emailVerificationTokenExpires: { $gt: Date.now() },
     });
 
-    // 3. If token is invalid or expired
     if (!user) {
       return res.status(400).json({ message: 'Token is invalid or has expired.' });
     }
 
-    // 4. If valid, update user to be verified
+    // If valid, update user to be verified
     user.emailVerified = true;
     user.emailVerificationToken = undefined;
     user.emailVerificationTokenExpires = undefined;

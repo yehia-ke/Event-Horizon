@@ -102,8 +102,11 @@ function PaymentForm({
         // Confirm payment on backend and complete registration
         await confirmStripePayment(paymentIntent.id, eventId, registrationData)
         setMessage('Payment successful! Registration complete.')
-        onPaymentSuccess()
-        onClose()
+        setLoading(false)
+        // Delay before calling onPaymentSuccess to show the message
+        setTimeout(() => {
+          onPaymentSuccess()
+        }, 2000)
       }
     } catch (err: unknown) {
       const errorMessage = err instanceof Error ? err.message : 'Payment failed. Please try again.'
@@ -124,8 +127,11 @@ function PaymentForm({
     try {
       const result = await payWithWallet(eventId, registrationData)
       setMessage(`Payment successful! Registration complete. Remaining balance: $${result.remainingBalance?.toFixed(2)}`)
-      onPaymentSuccess()
-      onClose()
+      setLoading(false)
+      // Delay before calling onPaymentSuccess to show the message
+      setTimeout(() => {
+        onPaymentSuccess()
+      }, 2000)
     } catch (err: unknown) {
       const errorMessage = err instanceof Error ? err.message : 'Wallet payment failed. Please try again.'
       setError(errorMessage)

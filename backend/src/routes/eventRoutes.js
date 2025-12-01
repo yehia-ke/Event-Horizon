@@ -9,9 +9,10 @@ import {
   deleteRegistration,
   debugUserEventState,
   cancelRegistration,
-  getRegisteredUsersForExport
+  getRegisteredUsersForExport,
+  getWorkshopParticipants
 } from '../controllers/eventRegistrationController.js';
-import { authenticateToken, requireAdmin, requireAdminOrEventsOffice, requireEventsOffice, requireProfessorOrEventsOffice } from '../middleware/auth.js';
+import { authenticateToken, optionalAuth, requireAdmin, requireAdminOrEventsOffice, requireEventsOffice, requireProfessorOrEventsOffice } from '../middleware/auth.js';
 import { 
   getAllEvents,
   createEvent,
@@ -25,7 +26,9 @@ import {
   unrequestWorkshopEdit,
   editTrip,
   updateWorkshopEvent,
-  sendWorkshopCertificates
+  sendWorkshopCertificates,
+  updateEventRestrictions,
+  generateEventQRCode
 } from '../controllers/EventController.js';
 import { getEventComments, addCommentToEvent, deleteEventComment } from '../controllers/EventController.js';
 import { isEventsOffice } from '../middleware/isEventsOffice.js';
@@ -39,7 +42,7 @@ router.get('/my-registrations', authenticateToken, getMyEventRegistrations);
 router.get('/my-registered-events', authenticateToken, getMyRegisteredEvents);
 router.delete('/registrations/:registrationId/cancel', authenticateToken, cancelRegistration);
 router.get('/debug-state', authenticateToken, debugUserEventState);
-router.get('/', getAllEvents);
+router.get('/', optionalAuth, getAllEvents);
 
 // Comments & ratings
 router.get('/:eventId/comments', getEventComments);
@@ -74,10 +77,19 @@ router.get('/:eventId/attendees-count', authenticateToken, requireAdminOrEventsO
 // Export: get registered users with details for Excel export (admin or events office)
 router.get('/:eventId/registered-users', authenticateToken, requireAdminOrEventsOffice, getRegisteredUsersForExport);
 
+// Get workshop participants (Professor can view their own workshops)
+router.get('/:eventId/participants', authenticateToken, getWorkshopParticipants);
+
 // Delete event route (admin or events office)
 router.delete('/:eventId', authenticateToken, requireAdminOrEventsOffice, deleteEvent);
 
 // Archive event route (Events Office only)
 router.patch('/:id/archive', authenticateToken, requireEventsOffice, archiveEvent);
+
+// Update event restrictions (Events Office only)
+router.patch('/:id/restrictions', authenticateToken, requireEventsOffice, updateEventRestrictions);
+
+// Generate QR code for external visitors (Events Office only)
+router.get('/:id/qr-code', authenticateToken, requireEventsOffice, generateEventQRCode);
 
 export default router;

@@ -89,12 +89,15 @@ const AppRoutes: React.FC = () => {
       </Route>
       <Route path="/staff" element={<ProtectedRoute allowedRoles={['staff']}><StaffDashboard /></ProtectedRoute>}>
         <Route index element={<StaffHome />} />
+        <Route path="favorites" element={<StudentFavorites />} />
       </Route>
       <Route path="/professor" element={<ProtectedRoute allowedRoles={['professor']}><ProfessorDashboard /></ProtectedRoute>}>
         <Route index element={<ProfessorHome />} />
+        <Route path="favorites" element={<StudentFavorites />} />
       </Route>
       <Route path="/ta" element={<ProtectedRoute allowedRoles={['ta']}><TADashboard /></ProtectedRoute>}>
         <Route index element={<TAHome />} />
+        <Route path="favorites" element={<StudentFavorites />} />
       </Route>
 
       {/* Events Office Dashboard with nested routes */}

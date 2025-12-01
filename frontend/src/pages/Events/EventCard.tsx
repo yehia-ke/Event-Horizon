@@ -9,6 +9,12 @@ import Typography from '@mui/material/Typography';
 import { alpha } from '@mui/material/styles';
 import CalendarMonthRoundedIcon from '@mui/icons-material/CalendarMonthRounded';
 import PlaceRoundedIcon from '@mui/icons-material/PlaceRounded';
+import FavoriteIcon from '@mui/icons-material/Favorite';
+import FavoriteBorderIcon from '@mui/icons-material/FavoriteBorder';
+import EditIcon from '@mui/icons-material/Edit';
+import ArchiveIcon from '@mui/icons-material/Archive';
+import DeleteIcon from '@mui/icons-material/Delete';
+import IconButton from '@mui/material/IconButton';
 import type { Event } from '../../api/events';
 
 // Event type images
@@ -28,9 +34,18 @@ interface EventCardProps {
   avgRating?: number | null;
   ratingCount?: number;
   onClick?: () => void;
+  isFavorited?: boolean;
+  onToggleFavorite?: (e: React.MouseEvent) => void;
+  canEdit?: boolean;
+  onEdit?: (e: React.MouseEvent) => void;
+  showStatusBadge?: boolean;
+  canArchive?: boolean;
+  onArchive?: (e: React.MouseEvent) => void;
+  canDelete?: boolean;
+  onDelete?: (e: React.MouseEvent) => void;
 }
 
-export default function EventCard({ event, avgRating, ratingCount = 0, onClick }: EventCardProps) {
+export default function EventCard({ event, avgRating, ratingCount = 0, onClick, isFavorited = false, onToggleFavorite, canEdit = false, onEdit, showStatusBadge = false, canArchive = false, onArchive, canDelete = false, onDelete }: EventCardProps) {
 
   const getEventImage = (eventType: string): string => {
     const normalizedType = eventType.toLowerCase().replace(/\s+/g, '');
@@ -138,7 +153,103 @@ export default function EventCard({ event, avgRating, ratingCount = 0, onClick }
             backgroundSize: 'cover',
             backgroundPosition: 'center',
           }}
-        />
+        >
+          {canEdit && onEdit && (
+            <IconButton
+              onClick={onEdit}
+              sx={{
+                position: 'absolute',
+                top: 8,
+                left: 8,
+                padding: 0,
+                bgcolor: (theme) => alpha(theme.palette.background.paper, 0.9),
+                '&:hover': {
+                  transform: 'scale(1.15)',
+                  bgcolor: (theme) => theme.palette.background.paper,
+                },
+                transition: 'transform 0.2s ease',
+              }}
+              size="small"
+              disableRipple
+              disableFocusRipple
+              disableTouchRipple
+            >
+              <EditIcon sx={{ color: 'primary.main', fontSize: 20 }} />
+            </IconButton>
+          )}
+          {canArchive && onArchive && (
+            <IconButton
+              onClick={onArchive}
+              sx={{
+                position: 'absolute',
+                top: 8,
+                left: canEdit ? 44 : 8,
+                padding: 0,
+                bgcolor: (theme) => alpha(theme.palette.background.paper, 0.9),
+                '&:hover': {
+                  transform: 'scale(1.15)',
+                  bgcolor: (theme) => theme.palette.background.paper,
+                },
+                transition: 'transform 0.2s ease',
+              }}
+              size="small"
+              disableRipple
+              disableFocusRipple
+              disableTouchRipple
+            >
+              <ArchiveIcon sx={{ color: 'warning.main', fontSize: 20 }} />
+            </IconButton>
+          )}
+          {canDelete && onDelete && (
+            <IconButton
+              onClick={onDelete}
+              sx={{
+                position: 'absolute',
+                top: 8,
+                left: canEdit && canArchive ? 80 : canEdit || canArchive ? 44 : 8,
+                padding: 0,
+                bgcolor: (theme) => alpha(theme.palette.background.paper, 0.9),
+                '&:hover': {
+                  transform: 'scale(1.15)',
+                  bgcolor: (theme) => theme.palette.background.paper,
+                },
+                transition: 'transform 0.2s ease',
+              }}
+              size="small"
+              disableRipple
+              disableFocusRipple
+              disableTouchRipple
+            >
+              <DeleteIcon sx={{ color: 'error.main', fontSize: 20 }} />
+            </IconButton>
+          )}
+          {onToggleFavorite && (
+            <IconButton
+              onClick={onToggleFavorite}
+              sx={{
+                position: 'absolute',
+                top: 8,
+                right: 8,
+                padding: 0,
+                bgcolor: 'transparent',
+                '&:hover': {
+                  transform: 'scale(1.15)',
+                  bgcolor: 'transparent',
+                },
+                transition: 'transform 0.2s ease',
+              }}
+              disableRipple
+              disableFocusRipple
+              disableTouchRipple
+            >
+              {isFavorited ? (
+                <FavoriteIcon sx={{ color: '#EF4444', fontSize: 28, filter: 'drop-shadow(0 1px 2px rgba(0,0,0,0.3))' }} />
+              ) : (
+                <FavoriteBorderIcon sx={{ color: 'white', fontSize: 28, filter: 'drop-shadow(0 1px 2px rgba(0,0,0,0.5))' }} />
+              )}
+            </IconButton>
+          )}
+        </CardMedia>
         <CardContent
           sx={{
             flexGrow: 1,
@@ -149,24 +260,68 @@ export default function EventCard({ event, avgRating, ratingCount = 0, onClick }
             p: 2.5,
           }}
         >
-          <Chip
-            label={event.eventType.toUpperCase()}
-            size="small"
-            sx={{
-              fontWeight: 600,
-              letterSpacing: 0.5,
-              bgcolor: (theme) =>
-                theme.palette.mode === 'light'
-                  ? alpha(theme.palette.primary.main, 0.12)
-                  : alpha(theme.palette.primary.light, 0.35),
-              color: (theme) =>
-                theme.palette.mode === 'light'
-                  ? theme.palette.primary.main
-                  : theme.palette.primary.contrastText,
-              border: (theme) => `1px solid ${alpha(theme.palette.primary.main, 0.25)}`,
-              alignSelf: 'flex-start',
-            }}
-          />
+          <Stack direction="row" spacing={1} flexWrap="wrap">
+            <Chip
+              label={event.eventType.toUpperCase()}
+              size="small"
+              sx={{
+                fontWeight: 600,
+                letterSpacing: 0.5,
+                bgcolor: (theme) =>
+                  theme.palette.mode === 'light'
+                    ? alpha(theme.palette.primary.main, 0.12)
+                    : alpha(theme.palette.primary.light, 0.35),
+                color: (theme) =>
+                  theme.palette.mode === 'light'
+                    ? theme.palette.primary.main
+                    : theme.palette.primary.contrastText,
+                border: (theme) => `1px solid ${alpha(theme.palette.primary.main, 0.25)}`,
+              }}
+            />
+            {showStatusBadge && 'status' in event && (
+              <Chip
+                label={
+                  (event as any).editRequested
+                    ? 'Requested Edits'
+                    : (event as any).status === 'approved'
+                    ? 'Approved'
+                    : (event as any).status === 'rejected'
+                    ? 'Rejected'
+                    : (event as any).status === 'published'
+                    ? 'Published'
+                    : 'Pending'
+                }
+                size="small"
+                sx={{
+                  fontWeight: 600,
+                  bgcolor: (theme) =>
+                    (event as any).status === 'rejected'
+                      ? alpha(theme.palette.error.main, 0.12)
+                      : (event as any).editRequested
+                      ? alpha(theme.palette.warning.main, 0.12)
+                      : (event as any).status === 'published' || (event as any).status === 'approved'
+                      ? alpha(theme.palette.success.main, 0.12)
+                      : alpha(theme.palette.info.main, 0.12),
+                  color: (theme) =>
+                    (event as any).status === 'rejected'
+                      ? theme.palette.error.main
+                      : (event as any).editRequested
+                      ? theme.palette.warning.main
+                      : (event as any).status === 'published' || (event as any).status === 'approved'
+                      ? theme.palette.success.main
+                      : theme.palette.info.main,
+                  border: (theme) =>
+                    (event as any).status === 'rejected'
+                      ? `1px solid ${alpha(theme.palette.error.main, 0.25)}`
+                      : (event as any).editRequested
+                      ? `1px solid ${alpha(theme.palette.warning.main, 0.25)}`
+                      : (event as any).status === 'published' || (event as any).status === 'approved'
+                      ? `1px solid ${alpha(theme.palette.success.main, 0.25)}`
+                      : `1px solid ${alpha(theme.palette.info.main, 0.25)}`,
+                }}
+              />
+            )}
+          </Stack>
           <Typography
             variant="h6"
             sx={{ fontWeight: 600 }}

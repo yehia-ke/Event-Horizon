@@ -50,6 +50,85 @@ export async function archiveEvent(req, res, next) {
   }
 }
 
+// Update event restrictions (Events Office only)
+const updateRestrictionsSchema = Joi.object({
+  excludedUserTypes: Joi.array().items(Joi.string().valid('student','staff','professor','ta','vendor')).optional()
+});
+
+export async function updateEventRestrictions(req, res, next) {
+  try {
+    const { error, value } = updateRestrictionsSchema.validate(req.body);
+    if (error) {
+      return res.status(400).json({ message: error.details[0].message });
+    }
+
+    const event = await Event.findByIdAndUpdate(
+      req.params.id, 
+      { excludedUserTypes: value.excludedUserTypes || [] }, 
+      { new: true }
+    );
+    
+    if (!event) {
+      return res.status(404).json({ message: 'Event not found' });
+    }
+    
+    res.json({ success: true, event });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// Generate QR code for external visitors (Events Office only)
+export async function generateEventQRCode(req, res, next) {
+  try {
+    const event = await Event.findById(req.params.id);
+    
+    if (!event) {
+      return res.status(404).json({ message: 'Event not found' });
+    }
+
+    // Only allow QR codes for bazaar and booth (career fair) events
+    if (event.eventType !== 'bazaar' && event.eventType !== 'booth') {
+      return res.status(400).json({ 
+        message: 'QR codes can only be generated for bazaars and career fairs (booths)' 
+      });
+    }
+
+    const QRCode = (await import('qrcode')).default;
+    
+    // Create QR code data with event information
+    const qrData = JSON.stringify({
+      eventId: event._id,
+      eventName: event.eventName,
+      eventType: event.eventType,
+      location: event.location,
+      startTime: event.startTime,
+      endTime: event.endTime,
+      // You can add a URL to a visitor registration page if you have one
+      registrationUrl: `${process.env.FRONTEND_URL || 'http://localhost:5173'}/events/${event._id}/external-visitor`
+    });
+
+    // Generate QR code as data URL
+    const qrCodeDataUrl = await QRCode.toDataURL(qrData, {
+      width: 400,
+      margin: 2,
+      color: {
+        dark: '#000000',
+        light: '#FFFFFF'
+      }
+    });
+
+    res.json({ 
+      success: true, 
+      qrCode: qrCodeDataUrl,
+      eventName: event.eventName,
+      eventType: event.eventType
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
 // Joi schema for optional query parameters (eventType, ownerId, q, professorName)
 const getEventsSchema = Joi.object({
   eventType: Joi.string().valid('workshop', 'trip', 'bazaar', 'booth', 'conference').optional(),
@@ -170,6 +249,7 @@ export async function createEvent(req, res, next) {
     // Create event based on type using discriminators
     switch (eventType) {
       case 'workshop':
+        console.log('[createEvent] Creating workshop with ownerId:', req.user.id);
         newEvent = new Workshop({
           ...baseEventData,
           fullAgenda: typeSpecificData.fullAgenda,
@@ -228,6 +308,8 @@ export async function createEvent(req, res, next) {
 
     // Save the event
     await newEvent.save();
+
+    console.log('[createEvent] Workshop saved:', { id: newEvent._id, ownerId: newEvent.ownerId, status: newEvent.status, eventName: newEvent.eventName });
 
     // Create notifications for all eligible users about the new event
     await createNewEventNotifications(newEvent);
@@ -482,7 +564,7 @@ export async function getAllEvents(req, res, next) {
     // Visibility filtering: hide events that explicitly exclude the requesting user's role
     const userRole = req.user?.role;
     const userId = req.user?.id;
-    const bypassRoles = ['admin', 'events_office']; // roles that bypass allowedUserIds whitelist
+    const bypassRoles = ['admin', 'events_office', 'eventsoffice']; // roles that bypass allowedUserIds whitelist and status filters
 
     // Build role-exclusion filter
     const roleExclusionFilter = userRole
@@ -499,16 +581,62 @@ export async function getAllEvents(req, res, next) {
       allowedUsersFilter = { $or: [ { allowedUserIds: { $exists: false } }, { allowedUserIds: { $size: 0 } } ] };
     }
 
+    // Status filter: Only show published/approved events to non-admin users
+    // Admin and events_office can see all events regardless of status
+    // Owners (like vendors for booths, professors for workshops) can see their own events regardless of status
+    // Students, staff, and TAs can only see published workshops (not approved, pending, or rejected)
+    let statusFilter = null;
+    if (!bypassRoles.includes(userRole)) {
+      const restrictedRoles = ['student', 'staff', 'ta'];
+      const isRestrictedRole = restrictedRoles.includes(userRole);
+      
+      if (isRestrictedRole) {
+        // Students, staff, and TAs: only show published workshops OR non-workshop events (published/approved/no status)
+        statusFilter = {
+          $or: [
+            // For workshops, only show published
+            { $and: [{ eventType: 'workshop' }, { status: 'published' }] },
+            // For non-workshops, show published, approved, or no status
+            { $and: [{ eventType: { $ne: 'workshop' } }, { $or: [{ status: 'published' }, { status: 'approved' }, { status: { $exists: false } }] }] }
+          ]
+        };
+      } else {
+        // For other users (professors, vendors), show published or approved events
+        // Also show events without status field (for backwards compatibility)
+        // Exception: owners can see their own events (covered by ownerId check)
+        const statusConditions = [
+          { status: 'published' },
+          { status: 'approved' },
+          { status: { $exists: false } }
+        ];
+        
+        // If user is authenticated, also show their own events regardless of status
+        if (userId) {
+          console.log('[Status Filter] Adding owner condition for userId:', userId);
+          statusConditions.push({ ownerId: userId });
+        }
+        
+        statusFilter = { $or: statusConditions };
+      }
+    }
+
     // Combine filters
     const conditions = [];
     if (Object.keys(filter).length > 0) conditions.push(filter);
     if (roleExclusionFilter) conditions.push(roleExclusionFilter);
     if (allowedUsersFilter) conditions.push(allowedUsersFilter);
+    if (statusFilter) conditions.push(statusFilter);
 
     const finalFilter = conditions.length === 0 ? {} : conditions.length === 1 ? conditions[0] : { $and: conditions };
 
+    console.log('[getAllEvents] Final filter:', JSON.stringify(finalFilter, null, 2));
+    console.log('[getAllEvents] User:', { userId, userRole });
+
     // Populate owner data (User) for each event
     const events = await Event.find(finalFilter).sort(sortOrder).populate('ownerId').lean();
+
+    console.log('[getAllEvents] Found events:', events.length);
+    console.log('[getAllEvents] Workshop owners:', events.filter(e => e.eventType === 'workshop').map(e => ({ name: e.eventName, ownerId: e.ownerId?._id || e.ownerId, status: e.status })));
 
     res.json({ events });
   } catch (err) {
@@ -571,13 +699,10 @@ export async function addCommentToEvent(req, res, next) {
       // Check if the user already has a rating entry
       const existingIndex = (event.comments || []).findIndex(c => c.userId && String(c.userId) === String(userId) && c.rating !== undefined && c.rating !== null);
       if (existingIndex !== -1) {
-        // Update the existing rating entry
+        // Update the existing rating entry (both rating and text)
         event.comments[existingIndex].rating = rating
+        event.comments[existingIndex].text = text || event.comments[existingIndex].text
         event.comments[existingIndex].updatedAt = new Date()
-        // If text is provided alongside the rating change, append a separate textual comment so we keep history
-        if (text && text.trim() !== '') {
-          event.comments.push({ userId, rating: undefined, text, createdAt: new Date() })
-        }
       } else {
         // No existing rating by this user; append new entry with rating (and optional text)
         event.comments = event.comments || [];
@@ -1006,17 +1131,30 @@ export const updateWorkshopEvent = async (req, res) => {
         // Store old professorParticipants before updating
         const oldProfessorParticipants = workshop.professorParticipants || [];
 
-        // When updating, set editRequested to false
-        const updateData = {
-            ...req.body,
-            editRequested: false
-        };
+        // Update fields directly on the document to ensure discriminator fields are updated
+        // Base Event fields
+        if (req.body.eventName !== undefined) workshop.eventName = req.body.eventName;
+        if (req.body.location !== undefined) workshop.location = req.body.location;
+        if (req.body.startTime !== undefined) workshop.startTime = req.body.startTime;
+        if (req.body.endTime !== undefined) workshop.endTime = req.body.endTime;
+        if (req.body.description !== undefined) workshop.description = req.body.description;
+        if (req.body.registrationDeadline !== undefined) workshop.registrationDeadline = req.body.registrationDeadline;
+        
+        // Workshop discriminator fields
+        if (req.body.fullAgenda !== undefined) workshop.fullAgenda = req.body.fullAgenda;
+        if (req.body.faculty !== undefined) workshop.faculty = req.body.faculty;
+        if (req.body.professorParticipants !== undefined) workshop.professorParticipants = req.body.professorParticipants;
+        if (req.body.budget !== undefined) workshop.budget = req.body.budget;
+        if (req.body.fundingSource !== undefined) workshop.fundingSource = req.body.fundingSource;
+        if (req.body.extraResources !== undefined) workshop.extraResources = req.body.extraResources;
+        if (req.body.capacity !== undefined) workshop.capacity = req.body.capacity;
+        if (req.body.price !== undefined) workshop.price = req.body.price;
+        
+        // Set editRequested to false
+        workshop.editRequested = false;
 
-        const updatedWorkshop = await Event.findByIdAndUpdate(
-            workshopId,
-            updateData,
-            { new: true, runValidators: true }
-        );
+        // Save the workshop
+        const updatedWorkshop = await workshop.save();
 
         // If professorParticipants were updated, sync the professors' participatingWorkshops arrays
         if (req.body.professorParticipants !== undefined) {
