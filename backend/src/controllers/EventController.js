@@ -499,11 +499,34 @@ export async function getAllEvents(req, res, next) {
       allowedUsersFilter = { $or: [ { allowedUserIds: { $exists: false } }, { allowedUserIds: { $size: 0 } } ] };
     }
 
+    // Status filter: Only show published/approved events to non-admin users
+    // Admin and events_office can see all events regardless of status
+    // Owners (like vendors for booths, professors for workshops) can see their own events regardless of status
+    let statusFilter = null;
+    if (!bypassRoles.includes(userRole)) {
+      // For regular users, only show published or approved events
+      // Also show events without status field (for backwards compatibility with bazaar, trip, conference)
+      // Exception: owners can see their own events (covered by ownerId check)
+      const statusConditions = [
+        { status: 'published' },
+        { status: 'approved' },
+        { status: { $exists: false } }
+      ];
+      
+      // If user is authenticated, also show their own events regardless of status
+      if (userId) {
+        statusConditions.push({ ownerId: userId });
+      }
+      
+      statusFilter = { $or: statusConditions };
+    }
+
     // Combine filters
     const conditions = [];
     if (Object.keys(filter).length > 0) conditions.push(filter);
     if (roleExclusionFilter) conditions.push(roleExclusionFilter);
     if (allowedUsersFilter) conditions.push(allowedUsersFilter);
+    if (statusFilter) conditions.push(statusFilter);
 
     const finalFilter = conditions.length === 0 ? {} : conditions.length === 1 ? conditions[0] : { $and: conditions };
 
