@@ -36,9 +36,10 @@ interface EventCardProps {
   onToggleFavorite?: (e: React.MouseEvent) => void;
   canEdit?: boolean;
   onEdit?: (e: React.MouseEvent) => void;
+  showStatusBadge?: boolean;
 }
 
-export default function EventCard({ event, avgRating, ratingCount = 0, onClick, isFavorited = false, onToggleFavorite, canEdit = false, onEdit }: EventCardProps) {
+export default function EventCard({ event, avgRating, ratingCount = 0, onClick, isFavorited = false, onToggleFavorite, canEdit = false, onEdit, showStatusBadge = false }: EventCardProps) {
 
   const getEventImage = (eventType: string): string => {
     const normalizedType = eventType.toLowerCase().replace(/\s+/g, '');
@@ -207,24 +208,68 @@ export default function EventCard({ event, avgRating, ratingCount = 0, onClick, 
             p: 2.5,
           }}
         >
-          <Chip
-            label={event.eventType.toUpperCase()}
-            size="small"
-            sx={{
-              fontWeight: 600,
-              letterSpacing: 0.5,
-              bgcolor: (theme) =>
-                theme.palette.mode === 'light'
-                  ? alpha(theme.palette.primary.main, 0.12)
-                  : alpha(theme.palette.primary.light, 0.35),
-              color: (theme) =>
-                theme.palette.mode === 'light'
-                  ? theme.palette.primary.main
-                  : theme.palette.primary.contrastText,
-              border: (theme) => `1px solid ${alpha(theme.palette.primary.main, 0.25)}`,
-              alignSelf: 'flex-start',
-            }}
-          />
+          <Stack direction="row" spacing={1} flexWrap="wrap">
+            <Chip
+              label={event.eventType.toUpperCase()}
+              size="small"
+              sx={{
+                fontWeight: 600,
+                letterSpacing: 0.5,
+                bgcolor: (theme) =>
+                  theme.palette.mode === 'light'
+                    ? alpha(theme.palette.primary.main, 0.12)
+                    : alpha(theme.palette.primary.light, 0.35),
+                color: (theme) =>
+                  theme.palette.mode === 'light'
+                    ? theme.palette.primary.main
+                    : theme.palette.primary.contrastText,
+                border: (theme) => `1px solid ${alpha(theme.palette.primary.main, 0.25)}`,
+              }}
+            />
+            {showStatusBadge && 'status' in event && (
+              <Chip
+                label={
+                  (event as any).editRequested
+                    ? 'Requested Edits'
+                    : (event as any).status === 'approved'
+                    ? 'Approved'
+                    : (event as any).status === 'rejected'
+                    ? 'Rejected'
+                    : (event as any).status === 'published'
+                    ? 'Published'
+                    : 'Pending'
+                }
+                size="small"
+                sx={{
+                  fontWeight: 600,
+                  bgcolor: (theme) =>
+                    (event as any).status === 'rejected'
+                      ? alpha(theme.palette.error.main, 0.12)
+                      : (event as any).editRequested
+                      ? alpha(theme.palette.warning.main, 0.12)
+                      : (event as any).status === 'published' || (event as any).status === 'approved'
+                      ? alpha(theme.palette.success.main, 0.12)
+                      : alpha(theme.palette.info.main, 0.12),
+                  color: (theme) =>
+                    (event as any).status === 'rejected'
+                      ? theme.palette.error.main
+                      : (event as any).editRequested
+                      ? theme.palette.warning.main
+                      : (event as any).status === 'published' || (event as any).status === 'approved'
+                      ? theme.palette.success.main
+                      : theme.palette.info.main,
+                  border: (theme) =>
+                    (event as any).status === 'rejected'
+                      ? `1px solid ${alpha(theme.palette.error.main, 0.25)}`
+                      : (event as any).editRequested
+                      ? `1px solid ${alpha(theme.palette.warning.main, 0.25)}`
+                      : (event as any).status === 'published' || (event as any).status === 'approved'
+                      ? `1px solid ${alpha(theme.palette.success.main, 0.25)}`
+                      : `1px solid ${alpha(theme.palette.info.main, 0.25)}`,
+                }}
+              />
+            )}
+          </Stack>
           <Typography
             variant="h6"
             sx={{ fontWeight: 600 }}

@@ -422,11 +422,13 @@ export default function Events() {
           price: workshopFormData.price || 0
         }
 
-        await createWorkshop(createData as any)
+        const newWorkshop = await createWorkshop(createData as any)
+        console.log('Workshop created:', newWorkshop)
         setWorkshopSuccess(true)
         
         // Refresh events and close dialog after a short delay
         setTimeout(() => {
+          console.log('Refreshing events after workshop creation...')
           refreshEvents()
           setShowWorkshopDialog(false)
         }, 1500)
@@ -917,6 +919,8 @@ export default function Events() {
         delete apiParams.archived;
       }
       const fetchedEvents = await getAllEvents(apiParams);
+      console.log('Fetched events count:', fetchedEvents.length)
+      console.log('My workshops:', fetchedEvents.filter((e: any) => e.eventType === 'workshop' && (typeof e.ownerId === 'string' ? e.ownerId : e.ownerId?._id) === currentUserId))
       // Only sort client-side if no server-side sorting was requested
       if (!opts?.sortBy) {
         // Default sort: events by start time, upcoming first
@@ -1799,6 +1803,7 @@ export default function Events() {
                                               e.stopPropagation()
                                               handleOpenEditWorkshop(event)
                                             }}
+                                            showStatusBadge={true}
                                           />
                                         </Box>
                                       )
@@ -1837,6 +1842,7 @@ export default function Events() {
                                             onClick={() => setSelectedEvent(event)}
                                             isFavorited={favoriteEvents.has(event._id)}
                                             onToggleFavorite={(e) => handleToggleFavorite(event._id, e)}
+                                            showStatusBadge={true}
                                           />
                                         </Box>
                                       )
@@ -2078,7 +2084,7 @@ export default function Events() {
                 )}
 
                 {/* Price */}
-                {'price' in selectedEvent && selectedEvent.price !== undefined && (
+                {(selectedEvent.eventType === 'trip' || selectedEvent.eventType === 'workshop') && 'price' in selectedEvent && selectedEvent.price !== undefined && (
                   <Box sx={{ p: 2, bgcolor: 'action.hover', borderRadius: 2, border: '1px solid', borderColor: 'divider', flex: '1 1 200px' }}>
                     <Stack spacing={1}>
                       <Stack direction="row" spacing={1} alignItems="center">
@@ -2086,7 +2092,7 @@ export default function Events() {
                         <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>Price</Typography>
                       </Stack>
                       <Typography variant="body2" color="text.secondary">
-                        {selectedEvent.price === 0 ? 'Free' : `$${selectedEvent.price}`}
+                        {selectedEvent.price === 0 ? 'Free' : `${selectedEvent.price} EGP`}
                       </Typography>
                     </Stack>
                   </Box>
@@ -2448,7 +2454,7 @@ export default function Events() {
               )}
               {registrationSuccess && (
                 <Alert severity="success" sx={{ py: 0, flex: 1 }}>
-                  {registrationError || 'Success!'}
+                  Successfully registered!
                 </Alert>
               )}
               {reviewSuccess && (

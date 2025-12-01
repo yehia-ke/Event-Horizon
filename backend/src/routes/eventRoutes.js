@@ -12,7 +12,7 @@ import {
   getRegisteredUsersForExport,
   getWorkshopParticipants
 } from '../controllers/eventRegistrationController.js';
-import { authenticateToken, requireAdmin, requireAdminOrEventsOffice, requireEventsOffice, requireProfessorOrEventsOffice } from '../middleware/auth.js';
+import { authenticateToken, optionalAuth, requireAdmin, requireAdminOrEventsOffice, requireEventsOffice, requireProfessorOrEventsOffice } from '../middleware/auth.js';
 import { 
   getAllEvents,
   createEvent,
@@ -40,7 +40,7 @@ router.get('/my-registrations', authenticateToken, getMyEventRegistrations);
 router.get('/my-registered-events', authenticateToken, getMyRegisteredEvents);
 router.delete('/registrations/:registrationId/cancel', authenticateToken, cancelRegistration);
 router.get('/debug-state', authenticateToken, debugUserEventState);
-router.get('/', getAllEvents);
+router.get('/', optionalAuth, getAllEvents);
 
 // Comments & ratings
 router.get('/:eventId/comments', getEventComments);

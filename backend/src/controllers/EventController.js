@@ -170,6 +170,7 @@ export async function createEvent(req, res, next) {
     // Create event based on type using discriminators
     switch (eventType) {
       case 'workshop':
+        console.log('[createEvent] Creating workshop with ownerId:', req.user.id);
         newEvent = new Workshop({
           ...baseEventData,
           fullAgenda: typeSpecificData.fullAgenda,
@@ -228,6 +229,8 @@ export async function createEvent(req, res, next) {
 
     // Save the event
     await newEvent.save();
+
+    console.log('[createEvent] Workshop saved:', { id: newEvent._id, ownerId: newEvent.ownerId, status: newEvent.status, eventName: newEvent.eventName });
 
     // Create notifications for all eligible users about the new event
     await createNewEventNotifications(newEvent);
@@ -502,23 +505,40 @@ export async function getAllEvents(req, res, next) {
     // Status filter: Only show published/approved events to non-admin users
     // Admin and events_office can see all events regardless of status
     // Owners (like vendors for booths, professors for workshops) can see their own events regardless of status
+    // Students, staff, and TAs can only see published workshops (not approved, pending, or rejected)
     let statusFilter = null;
     if (!bypassRoles.includes(userRole)) {
-      // For regular users, only show published or approved events
-      // Also show events without status field (for backwards compatibility with bazaar, trip, conference)
-      // Exception: owners can see their own events (covered by ownerId check)
-      const statusConditions = [
-        { status: 'published' },
-        { status: 'approved' },
-        { status: { $exists: false } }
-      ];
+      const restrictedRoles = ['student', 'staff', 'ta'];
+      const isRestrictedRole = restrictedRoles.includes(userRole);
       
-      // If user is authenticated, also show their own events regardless of status
-      if (userId) {
-        statusConditions.push({ ownerId: userId });
+      if (isRestrictedRole) {
+        // Students, staff, and TAs: only show published workshops OR non-workshop events (published/approved/no status)
+        statusFilter = {
+          $or: [
+            // For workshops, only show published
+            { $and: [{ eventType: 'workshop' }, { status: 'published' }] },
+            // For non-workshops, show published, approved, or no status
+            { $and: [{ eventType: { $ne: 'workshop' } }, { $or: [{ status: 'published' }, { status: 'approved' }, { status: { $exists: false } }] }] }
+          ]
+        };
+      } else {
+        // For other users (professors, vendors), show published or approved events
+        // Also show events without status field (for backwards compatibility)
+        // Exception: owners can see their own events (covered by ownerId check)
+        const statusConditions = [
+          { status: 'published' },
+          { status: 'approved' },
+          { status: { $exists: false } }
+        ];
+        
+        // If user is authenticated, also show their own events regardless of status
+        if (userId) {
+          console.log('[Status Filter] Adding owner condition for userId:', userId);
+          statusConditions.push({ ownerId: userId });
+        }
+        
+        statusFilter = { $or: statusConditions };
       }
-      
-      statusFilter = { $or: statusConditions };
     }
 
     // Combine filters
@@ -530,8 +550,14 @@ export async function getAllEvents(req, res, next) {
 
     const finalFilter = conditions.length === 0 ? {} : conditions.length === 1 ? conditions[0] : { $and: conditions };
 
+    console.log('[getAllEvents] Final filter:', JSON.stringify(finalFilter, null, 2));
+    console.log('[getAllEvents] User:', { userId, userRole });
+
     // Populate owner data (User) for each event
     const events = await Event.find(finalFilter).sort(sortOrder).populate('ownerId').lean();
+
+    console.log('[getAllEvents] Found events:', events.length);
+    console.log('[getAllEvents] Workshop owners:', events.filter(e => e.eventType === 'workshop').map(e => ({ name: e.eventName, ownerId: e.ownerId?._id || e.ownerId, status: e.status })));
 
     res.json({ events });
   } catch (err) {

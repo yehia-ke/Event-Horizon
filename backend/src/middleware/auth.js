@@ -32,6 +32,45 @@ export async function authenticateToken(req, res, next) {
 }
 
 /**
+ * Optional authentication - attach user if token is present, but don't fail if missing
+ */
+export async function optionalAuth(req, res, next) {
+  const authHeader = req.headers.authorization || '';
+  const [, token] = authHeader.split(' '); // "Bearer <token>"
+  
+  if (!token) {
+    // No token provided, continue without user
+    req.user = null;
+    return next();
+  }
+
+  try {
+    const payload = jwt.verify(token, process.env.JWT_SECRET);
+    
+    // Fetch current user from DB
+    const user = await User.findById(payload.id);
+    if (!user) {
+      req.user = null;
+      return next();
+    }
+
+    // Attach user info to req
+    req.user = {
+      id: user._id,
+      email: user.email,
+      role: user.role,
+      emailVerified: user.emailVerified,
+    };
+
+    next();
+  } catch (err) {
+    // Invalid token, continue without user
+    req.user = null;
+    next();
+  }
+}
+
+/**
  * Ensure the user is an admin
  */
 export function requireAdmin(req, res, next) {
