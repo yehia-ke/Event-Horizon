@@ -1,13 +1,13 @@
+import * as React from 'react';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Container from '@mui/material/Container';
 import IconButton from '@mui/material/IconButton';
-import InputLabel from '@mui/material/InputLabel';
 import Link from '@mui/material/Link';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-import GitHubIcon from '@mui/icons-material/GitHub';
+import FacebookIcon from '@mui/icons-material/GitHub';
 import LinkedInIcon from '@mui/icons-material/LinkedIn';
 import TwitterIcon from '@mui/icons-material/X';
 import SitemarkIcon from './SitemarkIcon';
@@ -17,7 +17,7 @@ function Copyright() {
     <Typography variant="body2" sx={{ color: 'text.secondary', mt: 1 }}>
       {'Copyright © '}
       <Link color="text.secondary" href="https://mui.com/">
-        Sitemark
+        Event Horizon Media
       </Link>
       &nbsp;
       {new Date().getFullYear()}
@@ -54,17 +54,18 @@ export default function Footer() {
           }}
         >
           <Box sx={{ width: { xs: '100%', sm: '60%' } }}>
-            <SitemarkIcon />
+            <Box sx={{ mb: 2 }}>
+              <SitemarkIcon />
+            </Box>
             <Typography variant="body2" gutterBottom sx={{ fontWeight: 600, mt: 2 }}>
-              Stay updated with campus news
+              Join the newsletter
             </Typography>
             <Typography variant="body2" sx={{ color: 'text.secondary', mb: 2 }}>
-              Subscribe for weekly event highlights and announcements.
+              Subscribe for weekly updates. No spams ever!
             </Typography>
-            <InputLabel htmlFor="email-newsletter">Email</InputLabel>
             <Stack direction="row" spacing={1} useFlexGap>
               <TextField
-                id="email-newsletter"
+                id="outlined-basic"
                 hiddenLabel
                 size="small"
                 variant="outlined"
@@ -77,14 +78,8 @@ export default function Footer() {
                     'aria-label': 'Enter your email address',
                   },
                 }}
-                sx={{ width: '250px' }}
               />
-              <Button
-                variant="contained"
-                color="primary"
-                size="small"
-                sx={{ flexShrink: 0 }}
-              >
+              <Button variant="contained" color="primary" sx={{ flexShrink: 0 }}>
                 Subscribe
               </Button>
             </Stack>
@@ -98,19 +93,22 @@ export default function Footer() {
           }}
         >
           <Typography variant="body2" sx={{ fontWeight: 'medium' }}>
-            Events
+            Product
           </Typography>
           <Link color="text.secondary" variant="body2" href="#">
-            Featured
+            Features
           </Link>
           <Link color="text.secondary" variant="body2" href="#">
-            Categories
+            Testimonials
           </Link>
           <Link color="text.secondary" variant="body2" href="#">
-            Calendar
+            Highlights
           </Link>
           <Link color="text.secondary" variant="body2" href="#">
-            Submit Event
+            Pricing
+          </Link>
+          <Link color="text.secondary" variant="body2" href="#">
+            FAQs
           </Link>
         </Box>
         <Box
@@ -121,16 +119,16 @@ export default function Footer() {
           }}
         >
           <Typography variant="body2" sx={{ fontWeight: 'medium' }}>
-            Community
+            Company
           </Typography>
           <Link color="text.secondary" variant="body2" href="#">
-            Clubs
+            About us
           </Link>
           <Link color="text.secondary" variant="body2" href="#">
-            Student Union
+            Careers
           </Link>
           <Link color="text.secondary" variant="body2" href="#">
-            Volunteering
+            Press
           </Link>
         </Box>
         <Box
@@ -141,16 +139,16 @@ export default function Footer() {
           }}
         >
           <Typography variant="body2" sx={{ fontWeight: 'medium' }}>
-            University
+            Legal
           </Typography>
           <Link color="text.secondary" variant="body2" href="#">
-            About
+            Terms
+          </Link>
+          <Link color="text.secondary" variant="body2" href="#">
+            Privacy
           </Link>
           <Link color="text.secondary" variant="body2" href="#">
             Contact
-          </Link>
-          <Link color="text.secondary" variant="body2" href="#">
-            Map
           </Link>
         </Box>
       </Box>
@@ -178,23 +176,22 @@ export default function Footer() {
         </div>
         <Stack
           direction="row"
+          justifyContent="left"
           spacing={1}
           useFlexGap
-          sx={{ justifyContent: 'left', color: 'text.secondary' }}
+          sx={{ color: 'text.secondary' }}
         >
           <IconButton
             color="inherit"
-            size="small"
             href="https://github.com/mui"
             aria-label="GitHub"
             sx={{ alignSelf: 'center' }}
           >
-            <GitHubIcon />
+            <FacebookIcon />
           </IconButton>
           <IconButton
             color="inherit"
-            size="small"
-            href="https://x.com/MaterialUI"
+            href="https://twitter.com/MaterialUI"
             aria-label="X"
             sx={{ alignSelf: 'center' }}
           >
@@ -202,7 +199,6 @@ export default function Footer() {
           </IconButton>
           <IconButton
             color="inherit"
-            size="small"
             href="https://www.linkedin.com/company/mui/"
             aria-label="LinkedIn"
             sx={{ alignSelf: 'center' }}

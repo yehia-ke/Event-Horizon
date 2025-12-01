@@ -1,109 +1,123 @@
-import * as React from 'react';
 import Box from '@mui/material/Box';
-import Card from '@mui/material/Card';
 import Container from '@mui/material/Container';
+import Grid from '@mui/material/Grid';
 import Typography from '@mui/material/Typography';
-import SchoolRoundedIcon from '@mui/icons-material/SchoolRounded';
-import GroupsRoundedIcon from '@mui/icons-material/GroupsRounded';
-import WorkRoundedIcon from '@mui/icons-material/WorkRounded';
+import Stack from '@mui/material/Stack';
+import List from '@mui/material/List';
+import ListItem from '@mui/material/ListItem';
+import ListItemIcon from '@mui/material/ListItemIcon';
+import ListItemText from '@mui/material/ListItemText';
+import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline';
+import RadioButtonCheckedIcon from '@mui/icons-material/RadioButtonChecked';
+import { motion } from 'framer-motion';
 
-const items = [
-  {
-    icon: <SchoolRoundedIcon />,
-    title: 'Academic Workshops',
-    description:
-      'Enhance your skills and knowledge with workshops led by professors and industry experts.',
-  },
-  {
-    icon: <GroupsRoundedIcon />,
-    title: 'Social Gatherings',
-    description:
-      'Meet new people and make lasting connections at our various social events and mixers.',
-  },
-  {
-    icon: <WorkRoundedIcon />,
-    title: 'Career Fairs',
-    description:
-      'Connect with top employers and explore internship and job opportunities.',
-  },
+const servicesList = [
+  'Music & Concerts',
+  'Tech & Networking',
+  'Food & Drink Festivals',
+  'Sports & Outdoor Adventures',
+  'Art & Culture Exhibitions',
+  'Workshops & Masterclasses',
 ];
 
-export default function Features() {
+export default function Services() {
   return (
-    <Container id="features" sx={{ py: { xs: 8, sm: 16 } }}>
-      <Box sx={{ width: { sm: '100%', md: '60%' }, mb: { xs: 5, md: 8 } }}>
-        <Typography
-          component="h2"
-          variant="h4"
-          gutterBottom
-          sx={{ color: 'text.primary' }}
-        >
-          Event Categories
-        </Typography>
-        <Typography
-          variant="body1"
-          sx={{ color: 'text.secondary' }}
-        >
-          Discover a wide range of events tailored to your interests. From academic excellence to social fun, we have something for everyone.
-        </Typography>
-      </Box>
-      <Box
-        sx={{
-          display: 'grid',
-          gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr', md: '1fr 1fr 1fr' },
-          gap: 4,
-        }}
-      >
-        {items.map(({ icon, title, description }, index) => (
-          <Card
-            key={index}
-            variant="outlined"
-            sx={{
-              display: 'flex',
-              flexDirection: 'column',
-              justifyContent: 'space-between',
-              flexGrow: 1,
-              p: 3,
-              height: '100%',
-              transition: 'all 0.3s ease',
-              '&:hover': {
-                transform: 'translateY(-5px)',
-                boxShadow: (theme) => theme.shadows[4],
-                borderColor: 'primary.main',
-              },
-            }}
-          >
+    <Box sx={{ py: 10, bgcolor: 'background.default' }}>
+      <Container>
+        <Grid container spacing={8}>
+          {/* Left Column */}
+          <Grid item xs={12} md={6}>
+            <Stack spacing={3}>
+              <motion.div
+                initial={{ opacity: 0, x: -50 }}
+                whileInView={{ opacity: 1, x: 0 }}
+                transition={{ duration: 0.8 }}
+                viewport={{ once: true }}
+              >
+                <Stack direction="row" alignItems="center" spacing={1} sx={{ color: '#FFD700' }}>
+                  <RadioButtonCheckedIcon fontSize="small" />
+                  <Typography variant="subtitle2" fontWeight="bold" textTransform="uppercase">
+                    Something for everyone
+                  </Typography>
+                </Stack>
+              </motion.div>
+
+              <motion.div
+                initial={{ opacity: 0, x: -50 }}
+                whileInView={{ opacity: 1, x: 0 }}
+                transition={{ duration: 0.8, delay: 0.2 }}
+                viewport={{ once: true }}
+              >
+                <Typography variant="h2" fontWeight="bold" gutterBottom>
+                  Explore Your{' '}
+                  <Box component="span" sx={{ color: '#FFD700' }}>
+                    Passions
+                  </Box>
+                </Typography>
+              </motion.div>
+
+              <motion.div
+                initial={{ opacity: 0, x: -50 }}
+                whileInView={{ opacity: 1, x: 0 }}
+                transition={{ duration: 0.8, delay: 0.4 }}
+                viewport={{ once: true }}
+              >
+                <Typography variant="body1" color="text.secondary" sx={{ fontSize: '1.1rem' }}>
+                  From intimate workshops to massive festivals, find the perfect event to connect with others and pursue your interests.
+                </Typography>
+              </motion.div>
+            </Stack>
+          </Grid>
+
+          {/* Right Column */}
+          <Grid item xs={12} md={6}>
             <Box
               sx={{
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'start',
-                gap: 2,
+                bgcolor: 'background.paper',
+                p: 5,
+                borderRadius: 4,
+                boxShadow: '0 10px 40px rgba(0,0,0,0.1)',
               }}
             >
-              <Box
-                sx={{
-                  p: 1.5,
-                  borderRadius: 1.5,
-                  bgcolor: 'primary.light',
-                  color: 'primary.contrastText',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
+              <motion.div
+                initial={{ opacity: 0, y: 30 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.8 }}
+                viewport={{ once: true }}
               >
-                {icon}
-              </Box>
-              <Typography variant="h6" component="div">
-                {title}
-              </Typography>
-              <Typography variant="body2" color="text.secondary">
-                {description}
-              </Typography>
+                <Typography variant="h5" fontWeight="bold" gutterBottom sx={{ mb: 3 }}>
+                  Discover Categories
+                </Typography>
+              </motion.div>
+
+              <List>
+                {servicesList.map((service, index) => (
+                  <motion.div
+                    key={service}
+                    initial={{ opacity: 0, x: 20 }}
+                    whileInView={{ opacity: 1, x: 0 }}
+                    transition={{ duration: 0.5, delay: index * 0.1 }}
+                    viewport={{ once: true }}
+                  >
+                    <ListItem disableGutters sx={{ py: 1.5 }}>
+                      <ListItemIcon sx={{ minWidth: 40, color: '#FFD700' }}>
+                        <CheckCircleOutlineIcon />
+                      </ListItemIcon>
+                      <ListItemText
+                        primary={service}
+                        primaryTypographyProps={{
+                          variant: 'h6',
+                          fontWeight: 'medium',
+                        }}
+                      />
+                    </ListItem>
+                  </motion.div>
+                ))}
+              </List>
             </Box>
-          </Card>
-        ))}
-      </Box>
-    </Container>
+          </Grid>
+        </Grid>
+      </Container>
+    </Box>
   );
 }
