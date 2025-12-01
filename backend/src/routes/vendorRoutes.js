@@ -15,6 +15,11 @@ import {
 } from "../controllers/VendorApplicationController.js";
 
 import {
+  getOccupiedBooths,
+  getOccupiedBoothsByEvent,
+} from "../controllers/occupiedBoothsController.js";
+
+import {
   createPaymentSession,
   verifyPayment,
   createVendorPaymentIntent,
@@ -31,6 +36,10 @@ router.get("/bazaars", authenticateToken, viewUpcomingBazaars);
 router.post("/apply", authenticateToken, applyToBazaar);
 router.get("/applications", authenticateToken, viewMyApplications);
 router.get("/accepted", authenticateToken, viewAcceptedApplications);
+
+// Occupied booths/tracks endpoints (accessible to authenticated vendors)
+router.get("/occupied-booths", authenticateToken, getOccupiedBooths);
+router.get("/occupied-booths/event/:eventId", authenticateToken, getOccupiedBoothsByEvent);
 
 // Attendee ID upload routes
 router.post("/applications/:applicationId/attendee-id", authenticateToken, upload.single('idDocument'), uploadAttendeeIDs);

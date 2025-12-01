@@ -1,6 +1,6 @@
 import express from 'express';
 import { authenticateToken, requireEventsOffice } from '../middleware/auth.js';
-import { createPollFromVendorApplications, listPolls, getPollById, deletePoll, voteOnPoll } from '../controllers/PollController.js';
+import { createPollFromVendorApplications, listPolls, getPollById, deletePoll, voteOnPoll, resolvePoll } from '../controllers/PollController.js';
 
 const router = express.Router();
 
@@ -15,6 +15,9 @@ router.get('/:pollId', authenticateToken, getPollById);
 
 // Vote on a poll (authenticated users - allowed roles enforced in controller)
 router.post('/:pollId/vote', authenticateToken, voteOnPoll);
+
+// Resolve a poll by accepting a winner (Events Office only)
+router.post('/:pollId/resolve', authenticateToken, requireEventsOffice, resolvePoll);
 
 // Delete a poll
 router.delete('/:pollId', authenticateToken, requireEventsOffice, deletePoll);

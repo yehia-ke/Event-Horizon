@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import Box from '@mui/material/Box';
 import Card from '@mui/material/Card';
@@ -44,13 +44,67 @@ export default function VendorBoothApplyPage({ onSuccess }: VendorBoothApplyPage
   const [requestMessage, setRequestMessage] = useState("");
   const [statusMessage, setStatusMessage] = useState("");
   const [loading, setLoading] = useState(false);
-
   const [selectedBooth, setSelectedBooth] = useState<string | null>(null);
+  const [occupiedLocations, setOccupiedLocations] = useState<Set<string>>(new Set());
+
+  // Fetch occupied booth locations from the backend
+  useEffect(() => {
+    const fetchOccupiedLocations = async () => {
+      try {
+        const token = localStorage.getItem("token");
+        if (!token) {
+          console.log("No token found, skipping occupied locations fetch");
+          return;
+        }
+
+        // Use existing vendor endpoint to get occupied locations
+        const response = await fetch('http://localhost:4000/api/vendors/occupied-booths', {
+          method: "GET",
+          headers: {
+            "Authorization": `Bearer ${token}`,
+            "Content-Type": "application/json",
+          },
+        });
+
+        if (response.ok) {
+          const data = await response.json();
+          const occupiedBoothIds: string[] = Array.isArray(data?.occupiedLocations) ? data.occupiedLocations : [];
+          console.log("🔒 Final occupied booth locations:", occupiedBoothIds);
+          setOccupiedLocations(new Set(occupiedBoothIds));
+        } else {
+          console.error("Failed to fetch vendor applications:", response.status, response.statusText);
+          // On API error, leave occupiedLocations as empty set (all booths available)
+          setOccupiedLocations(new Set());
+        }
+      } catch (error) {
+        console.error("Error fetching vendor applications:", error);
+        // On network error, leave occupiedLocations as empty set (all booths available)  
+        setOccupiedLocations(new Set());
+      }
+    };
+
+    fetchOccupiedLocations();
+  }, []);
 
   const handleBoothClick = (boothId: string, x: number, y: number) => {
+    console.log(`🎯 Booth ${boothId} clicked`);
+    console.log(`🔍 Current occupied locations:`, Array.from(occupiedLocations));
+    console.log(`🔍 Is ${boothId} occupied?`, occupiedLocations.has(boothId));
+    
+    // Prevent selection of occupied booths/tracks
+    if (occupiedLocations.has(boothId)) {
+      console.log(`🚫 Blocking selection of occupied booth ${boothId}`);
+      setStatusMessage(`❌ ${boothId} is already occupied and cannot be selected.`);
+      setTimeout(() => setStatusMessage(""), 3000);
+      return;
+    }
+
+    console.log(`✅ Allowing selection of available booth ${boothId}`);
+
     setSelectedBooth(boothId);
     setClickPosition({ x, y });
     setLocation(boothId);
+    setStatusMessage(""); // Clear any previous error messages
   };
 
   const handleAttendeeChange = (index: number, field: "name" | "email", value: string) => {
@@ -269,70 +323,477 @@ export default function VendorBoothApplyPage({ onSuccess }: VendorBoothApplyPage
                   viewBox="0 0 800 500" 
                   style={{ position: 'absolute', top: 0, left: 0 }}
                 >
-                  {/* Main platform outline */}
-                  <rect x="100" y="100" width="600" height="300" fill="none" stroke="#1e40af" strokeWidth="3" strokeDasharray="10,5"/>
+                  {/* Venue boundaries */}
+                  <rect x="10" y="10" width="780" height="480" fill="none" stroke="#374151" strokeWidth="3" rx="10"/>
                   
-                  {/* Entrance areas */}
-                  <rect x="350" y="50" width="100" height="50" fill="rgba(59, 130, 246, 0.1)" stroke="#3b82f6" strokeWidth="2"/>
-                  <text x="400" y="80" textAnchor="middle" fill="#1e40af" fontSize="14" fontFamily="monospace">ENTRANCE</text>
+                  {/* Track areas - now clickable and selectable */}
+                  {/* Top Left Track */}
+                  {(() => {
+                    const trackId = 'T1';
+                    const isSelected = selectedBooth === trackId;
+                    const isOccupied = occupiedLocations.has(trackId);
+                    return (
+                      <g>
+                        <rect 
+                          x="15" 
+                          y="15" 
+                          width="130" 
+                          height="90" 
+                          fill={isOccupied ? "rgba(239, 68, 68, 0.3)" : isSelected ? "rgba(251, 191, 36, 0.4)" : "#fef3c7"} 
+                          stroke={isOccupied ? "#dc2626" : isSelected ? "#f59e0b" : "#f59e0b"} 
+                          strokeWidth={isOccupied ? "4" : isSelected ? "4" : "2"} 
+                          strokeDasharray={isOccupied ? "8,4" : "5,5"} 
+                          rx="5"
+                          style={{ cursor: isOccupied ? 'not-allowed' : 'pointer' }}
+                          onClick={() => !isOccupied && handleBoothClick(trackId, 80, 60)}
+                        />
+                        <rect 
+                          x="15" 
+                          y="15" 
+                          width="130" 
+                          height="90" 
+                          fill="transparent"
+                          style={{ cursor: isOccupied ? 'not-allowed' : 'pointer' }}
+                          onClick={() => !isOccupied && handleBoothClick(trackId, 80, 60)}
+                        >
+                          <title>{isOccupied ? `Track Area ${trackId} is occupied` : `Click to select Track Area ${trackId}`}</title>
+                        </rect>
+                        <text 
+                          x="80" 
+                          y="55" 
+                          fill={isOccupied ? "#dc2626" : isSelected ? "#d97706" : "#d97706"} 
+                          fontSize={isOccupied ? "14" : isSelected ? "14" : "12"} 
+                          fontFamily="monospace" 
+                          fontWeight="bold" 
+                          textAnchor="middle"
+                          style={{ pointerEvents: 'none' }}
+                        >
+                          {isOccupied ? "OCCUPIED" : "TRACK T1"}
+                        </text>
+                        <text 
+                          x="80" 
+                          y="70" 
+                          fill={isOccupied ? "#dc2626" : "#d97706"} 
+                          fontSize="9" 
+                          fontFamily="monospace" 
+                          textAnchor="middle"
+                          style={{ pointerEvents: 'none' }}
+                        >
+                          {isOccupied ? "Not Available" : "Top Left Area"}
+                        </text>
+                      </g>
+                    );
+                  })()}
                   
-                  {/* Stage/Main area */}
-                  <rect x="150" y="150" width="200" height="100" fill="rgba(168, 85, 247, 0.1)" stroke="#a855f7" strokeWidth="2"/>
+                  {/* Top Right Track */}
+                  {(() => {
+                    const trackId = 'T2';
+                    const isSelected = selectedBooth === trackId;
+                    const isOccupied = occupiedLocations.has(trackId);
+                    return (
+                      <g>
+                        <rect 
+                          x="655" 
+                          y="15" 
+                          width="130" 
+                          height="90" 
+                          fill={isOccupied ? "rgba(239, 68, 68, 0.3)" : isSelected ? "rgba(251, 191, 36, 0.4)" : "#fef3c7"} 
+                          stroke={isOccupied ? "#dc2626" : isSelected ? "#f59e0b" : "#f59e0b"} 
+                          strokeWidth={isOccupied ? "4" : isSelected ? "4" : "2"} 
+                          strokeDasharray={isOccupied ? "8,4" : "5,5"} 
+                          rx="5"
+                          style={{ cursor: isOccupied ? 'not-allowed' : 'pointer' }}
+                          onClick={() => !isOccupied && handleBoothClick(trackId, 720, 60)}
+                        />
+                        <rect 
+                          x="655" 
+                          y="15" 
+                          width="130" 
+                          height="90" 
+                          fill="transparent"
+                          style={{ cursor: isOccupied ? 'not-allowed' : 'pointer' }}
+                          onClick={() => !isOccupied && handleBoothClick(trackId, 720, 60)}
+                        >
+                          <title>{isOccupied ? `Track Area ${trackId} is occupied` : `Click to select Track Area ${trackId}`}</title>
+                        </rect>
+                        <text 
+                          x="720" 
+                          y="55" 
+                          fill={isOccupied ? "#dc2626" : isSelected ? "#d97706" : "#d97706"} 
+                          fontSize={isOccupied ? "14" : isSelected ? "14" : "12"} 
+                          fontFamily="monospace" 
+                          fontWeight="bold" 
+                          textAnchor="middle"
+                          style={{ pointerEvents: 'none' }}
+                        >
+                          {isOccupied ? "OCCUPIED" : "TRACK T2"}
+                        </text>
+                        <text 
+                          x="720" 
+                          y="70" 
+                          fill={isOccupied ? "#dc2626" : "#d97706"} 
+                          fontSize="9" 
+                          fontFamily="monospace" 
+                          textAnchor="middle"
+                          style={{ pointerEvents: 'none' }}
+                        >
+                          {isOccupied ? "Not Available" : "Top Right Area"}
+                        </text>
+                      </g>
+                    );
+                  })()}
+                  
+                  {/* Bottom Left Track */}
+                  {(() => {
+                    const trackId = 'T3';
+                    const isSelected = selectedBooth === trackId;
+                    const isOccupied = occupiedLocations.has(trackId);
+                    return (
+                      <g>
+                        <rect 
+                          x="15" 
+                          y="395" 
+                          width="130" 
+                          height="90" 
+                          fill={isOccupied ? "rgba(239, 68, 68, 0.3)" : isSelected ? "rgba(251, 191, 36, 0.4)" : "#fef3c7"} 
+                          stroke={isOccupied ? "#dc2626" : isSelected ? "#f59e0b" : "#f59e0b"} 
+                          strokeWidth={isOccupied ? "4" : isSelected ? "4" : "2"} 
+                          strokeDasharray={isOccupied ? "8,4" : "5,5"} 
+                          rx="5"
+                          style={{ cursor: isOccupied ? 'not-allowed' : 'pointer' }}
+                          onClick={() => !isOccupied && handleBoothClick(trackId, 80, 440)}
+                        />
+                        <rect 
+                          x="15" 
+                          y="395" 
+                          width="130" 
+                          height="90" 
+                          fill="transparent"
+                          style={{ cursor: isOccupied ? 'not-allowed' : 'pointer' }}
+                          onClick={() => !isOccupied && handleBoothClick(trackId, 80, 440)}
+                        >
+                          <title>{isOccupied ? `Track Area ${trackId} is occupied` : `Click to select Track Area ${trackId}`}</title>
+                        </rect>
+                        <text 
+                          x="80" 
+                          y="435" 
+                          fill={isOccupied ? "#dc2626" : isSelected ? "#d97706" : "#d97706"} 
+                          fontSize={isOccupied ? "14" : isSelected ? "14" : "12"} 
+                          fontFamily="monospace" 
+                          fontWeight="bold" 
+                          textAnchor="middle"
+                          style={{ pointerEvents: 'none' }}
+                        >
+                          {isOccupied ? "OCCUPIED" : "TRACK T3"}
+                        </text>
+                        <text 
+                          x="80" 
+                          y="450" 
+                          fill={isOccupied ? "#dc2626" : "#d97706"} 
+                          fontSize="9" 
+                          fontFamily="monospace" 
+                          textAnchor="middle"
+                          style={{ pointerEvents: 'none' }}
+                        >
+                          {isOccupied ? "Not Available" : "Bottom Left Area"}
+                        </text>
+                      </g>
+                    );
+                  })()}
+                  
+                  {/* Bottom Right Track */}
+                  {(() => {
+                    const trackId = 'T4';
+                    const isSelected = selectedBooth === trackId;
+                    const isOccupied = occupiedLocations.has(trackId);
+                    return (
+                      <g>
+                        <rect 
+                          x="655" 
+                          y="395" 
+                          width="130" 
+                          height="90" 
+                          fill={isOccupied ? "rgba(239, 68, 68, 0.3)" : isSelected ? "rgba(251, 191, 36, 0.4)" : "#fef3c7"} 
+                          stroke={isOccupied ? "#dc2626" : isSelected ? "#f59e0b" : "#f59e0b"} 
+                          strokeWidth={isOccupied ? "4" : isSelected ? "4" : "2"} 
+                          strokeDasharray={isOccupied ? "8,4" : "5,5"} 
+                          rx="5"
+                          style={{ cursor: isOccupied ? 'not-allowed' : 'pointer' }}
+                          onClick={() => !isOccupied && handleBoothClick(trackId, 720, 440)}
+                        />
+                        <rect 
+                          x="655" 
+                          y="395" 
+                          width="130" 
+                          height="90" 
+                          fill="transparent"
+                          style={{ cursor: isOccupied ? 'not-allowed' : 'pointer' }}
+                          onClick={() => !isOccupied && handleBoothClick(trackId, 720, 440)}
+                        >
+                          <title>{isOccupied ? `Track Area ${trackId} is occupied` : `Click to select Track Area ${trackId}`}</title>
+                        </rect>
+                        <text 
+                          x="720" 
+                          y="435" 
+                          fill={isOccupied ? "#dc2626" : isSelected ? "#d97706" : "#d97706"} 
+                          fontSize={isOccupied ? "14" : isSelected ? "14" : "12"} 
+                          fontFamily="monospace" 
+                          fontWeight="bold" 
+                          textAnchor="middle"
+                          style={{ pointerEvents: 'none' }}
+                        >
+                          {isOccupied ? "OCCUPIED" : "TRACK T4"}
+                        </text>
+                        <text 
+                          x="720" 
+                          y="450" 
+                          fill={isOccupied ? "#dc2626" : "#d97706"} 
+                          fontSize="9" 
+                          fontFamily="monospace" 
+                          textAnchor="middle"
+                          style={{ pointerEvents: 'none' }}
+                        >
+                          {isOccupied ? "Not Available" : "Bottom Right Area"}
+                        </text>
+                      </g>
+                    );
+                  })()}
+                  
+                  {/* Main venue platform/stage area - repositioned for corner tracks */}
+                  <rect x="200" y="140" width="400" height="220" fill="rgba(99, 102, 241, 0.1)" stroke="#6366f1" strokeWidth="2" strokeDasharray="10,5" rx="8"/>
+                  <text x="400" y="245" fill="#4f46e5" fontSize="16" fontFamily="monospace" fontWeight="bold" textAnchor="middle">MAIN VENUE AREA</text>
+                  <text x="400" y="265" fill="#6366f1" fontSize="12" fontFamily="monospace" textAnchor="middle">Events & Activities</text>
+                  
+                  {/* Top entrance */}
+                  <rect x="350" y="10" width="100" height="30" fill="#dcfce7" stroke="#16a34a" strokeWidth="3" rx="5"/>
+                  <text x="400" y="28" fill="#15803d" fontSize="12" fontFamily="monospace" fontWeight="bold" textAnchor="middle">TOP ENTRANCE</text>
+                  <polygon points="380,40 400,50 420,40" fill="#16a34a"/>
+                  
+                  {/* Bottom entrance */}
+                  <rect x="350" y="460" width="100" height="30" fill="#dcfce7" stroke="#16a34a" strokeWidth="3" rx="5"/>
+                  <text x="400" y="478" fill="#15803d" fontSize="12" fontFamily="monospace" fontWeight="bold" textAnchor="middle">BOTTOM ENTRANCE</text>
+                  <polygon points="380,460 400,450 420,460" fill="#16a34a"/>
+                  
+                  {/* Main walkways */}
+                  <line x1="85" y1="120" x2="200" y2="120" stroke="#9ca3af" strokeWidth="4" strokeDasharray="8,4"/>
+                  <line x1="600" y1="120" x2="715" y2="120" stroke="#9ca3af" strokeWidth="4" strokeDasharray="8,4"/>
+                  <line x1="85" y1="380" x2="200" y2="380" stroke="#9ca3af" strokeWidth="4" strokeDasharray="8,4"/>
+                  <line x1="600" y1="380" x2="715" y2="380" stroke="#9ca3af" strokeWidth="4" strokeDasharray="8,4"/>
+                  
+                  {/* Central corridor */}
+                  <line x1="400" y1="50" x2="400" y2="120" stroke="#9ca3af" strokeWidth="6" strokeDasharray="10,5"/>
+                  <line x1="400" y1="380" x2="400" y2="450" stroke="#9ca3af" strokeWidth="6" strokeDasharray="10,5"/>
                   <text x="250" y="205" textAnchor="middle" fill="#7c3aed" fontSize="12" fontFamily="monospace">MAIN STAGE</text>
                   
                   {/* Food court */}
                   <rect x="450" y="150" width="200" height="100" fill="rgba(34, 197, 94, 0.1)" stroke="#22c55e" strokeWidth="2"/>
                   <text x="550" y="205" textAnchor="middle" fill="#16a34a" fontSize="12" fontFamily="monospace">FOOD COURT</text>
                   
-                  {/* Booth zones grid - now clickable */}
-                  {Array.from({length: 6}, (_, i) => Array.from({length: 4}, (_, j) => {
-                    const boothId = `${String.fromCharCode(65 + i)}${j + 1}`;
-                    const x = 200 + i * 60;
-                    const y = 280 + j * 30;
+                  {/* Booth zones grid - positioned around perimeter */}
+                  {/* Left side booths */}
+                  {Array.from({length: 6}, (_, i) => {
+                    const boothId = `L${i + 1}`;
+                    const x = 155;
+                    const y = 140 + i * 36;
                     const centerX = x + 25;
-                    const centerY = y + 12.5;
+                    const centerY = y + 15;
                     const isSelected = selectedBooth === boothId;
+                    const isOccupied = occupiedLocations.has(boothId);
                     
                     return (
                       <g key={boothId}>
                         <rect 
                           x={x} 
                           y={y} 
-                          width="50" 
+                          width="35" 
                           height="25" 
-                          fill={isSelected ? "rgba(34, 197, 94, 0.3)" : "rgba(249, 115, 22, 0.05)"} 
-                          stroke={isSelected ? "#22c55e" : "#f97316"} 
-                          strokeWidth={isSelected ? "3" : "1"}
-                          strokeDasharray={isSelected ? "none" : "2,2"}
-                          style={{ cursor: 'pointer' }}
-                          onClick={() => handleBoothClick(boothId, centerX, centerY)}
+                          fill={isOccupied ? "rgba(239, 68, 68, 0.2)" : isSelected ? "rgba(34, 197, 94, 0.4)" : "rgba(249, 115, 22, 0.1)"} 
+                          stroke={isOccupied ? "#dc2626" : isSelected ? "#22c55e" : "#f97316"} 
+                          strokeWidth={isOccupied ? "3" : isSelected ? "3" : "2"}
+                          strokeDasharray={isOccupied ? "6,3" : isSelected ? "none" : "3,3"}
+                          style={{ cursor: isOccupied ? 'not-allowed' : 'pointer' }}
+                          onClick={() => !isOccupied && handleBoothClick(boothId, centerX, centerY)}
+                          rx="3"
                         />
                         <rect 
                           x={x} 
                           y={y} 
-                          width="50" 
+                          width="35" 
                           height="25" 
                           fill="transparent"
-                          style={{ cursor: 'pointer' }}
-                          onClick={() => handleBoothClick(boothId, centerX, centerY)}
+                          style={{ cursor: isOccupied ? 'not-allowed' : 'pointer' }}
+                          onClick={() => !isOccupied && handleBoothClick(boothId, centerX, centerY)}
                         >
-                          <title>Click to select Booth {boothId}</title>
+                          <title>{isOccupied ? `Booth ${boothId} is occupied` : `Click to select Booth ${boothId}`}</title>
                         </rect>
                         <text 
                           x={centerX} 
-                          y={centerY + 3} 
+                          y={centerY + 2} 
                           textAnchor="middle" 
-                          fill={isSelected ? "#16a34a" : "#ea580c"} 
-                          fontSize="8" 
+                          fill={isOccupied ? "#dc2626" : isSelected ? "#16a34a" : "#ea580c"} 
+                          fontSize="9" 
                           fontFamily="monospace"
-                          fontWeight={isSelected ? "bold" : "normal"}
+                          fontWeight={isOccupied ? "bold" : isSelected ? "bold" : "normal"}
                           style={{ pointerEvents: 'none' }}
                         >
                           {boothId}
                         </text>
+                        {isOccupied && (
+                          <text 
+                            x={centerX} 
+                            y={centerY + 12} 
+                            textAnchor="middle" 
+                            fill="#dc2626" 
+                            fontSize="6" 
+                            fontFamily="monospace"
+                            fontWeight="bold"
+                            style={{ pointerEvents: 'none' }}
+                          >
+                            OCCUPIED
+                          </text>
+                        )}
                       </g>
                     );
-                  }))}
+                  })}
+                  
+                  {/* Right side booths */}
+                  {Array.from({length: 6}, (_, i) => {
+                    const boothId = `R${i + 1}`;
+                    const x = 610;
+                    const y = 140 + i * 36;
+                    const centerX = x + 25;
+                    const centerY = y + 15;
+                    const isSelected = selectedBooth === boothId;
+                    const isOccupied = occupiedLocations.has(boothId);
+                    
+                    return (
+                      <g key={boothId}>
+                        <rect 
+                          x={x} 
+                          y={y} 
+                          width="35" 
+                          height="25" 
+                          fill={isOccupied ? "rgba(239, 68, 68, 0.2)" : isSelected ? "rgba(34, 197, 94, 0.4)" : "rgba(249, 115, 22, 0.1)"} 
+                          stroke={isOccupied ? "#dc2626" : isSelected ? "#22c55e" : "#f97316"} 
+                          strokeWidth={isOccupied ? "3" : isSelected ? "3" : "2"}
+                          strokeDasharray={isOccupied ? "6,3" : isSelected ? "none" : "3,3"}
+                          style={{ cursor: isOccupied ? 'not-allowed' : 'pointer' }}
+                          onClick={() => !isOccupied && handleBoothClick(boothId, centerX, centerY)}
+                          rx="3"
+                        />
+                        <rect 
+                          x={x} 
+                          y={y} 
+                          width="35" 
+                          height="25" 
+                          fill="transparent"
+                          style={{ cursor: isOccupied ? 'not-allowed' : 'pointer' }}
+                          onClick={() => !isOccupied && handleBoothClick(boothId, centerX, centerY)}
+                        >
+                          <title>{isOccupied ? `Booth ${boothId} is occupied` : `Click to select Booth ${boothId}`}</title>
+                        </rect>
+                        <text 
+                          x={centerX} 
+                          y={centerY + 2} 
+                          textAnchor="middle" 
+                          fill={isOccupied ? "#dc2626" : isSelected ? "#16a34a" : "#ea580c"} 
+                          fontSize="9" 
+                          fontFamily="monospace"
+                          fontWeight={isOccupied ? "bold" : isSelected ? "bold" : "normal"}
+                          style={{ pointerEvents: 'none' }}
+                        >
+                          {boothId}
+                        </text>
+                        {isOccupied && (
+                          <text 
+                            x={centerX} 
+                            y={centerY + 12} 
+                            textAnchor="middle" 
+                            fill="#dc2626" 
+                            fontSize="6" 
+                            fontFamily="monospace"
+                            fontWeight="bold"
+                            style={{ pointerEvents: 'none' }}
+                          >
+                            OCCUPIED
+                          </text>
+                        )}
+                      </g>
+                    );
+                  })}
+                  
+                  {/* Bottom side booths */}
+                  {Array.from({length: 6}, (_, i) => {
+                    const boothId = `B${i + 1}`;
+                    const x = 240 + i * 55;
+                    const y = 370;
+                    const centerX = x + 25;
+                    const centerY = y + 15;
+                    const isSelected = selectedBooth === boothId;
+                    const isOccupied = occupiedLocations.has(boothId);
+                    
+                    return (
+                      <g key={boothId}>
+                        <rect 
+                          x={x} 
+                          y={y} 
+                          width="40" 
+                          height="20" 
+                          fill={isOccupied ? "rgba(239, 68, 68, 0.2)" : isSelected ? "rgba(34, 197, 94, 0.4)" : "rgba(249, 115, 22, 0.1)"} 
+                          stroke={isOccupied ? "#dc2626" : isSelected ? "#22c55e" : "#f97316"} 
+                          strokeWidth={isOccupied ? "3" : isSelected ? "3" : "2"}
+                          strokeDasharray={isOccupied ? "6,3" : isSelected ? "none" : "3,3"}
+                          style={{ cursor: isOccupied ? 'not-allowed' : 'pointer' }}
+                          onClick={() => !isOccupied && handleBoothClick(boothId, centerX, centerY)}
+                          rx="3"
+                        />
+                        <rect 
+                          x={x} 
+                          y={y} 
+                          width="40" 
+                          height="20" 
+                          fill="transparent"
+                          style={{ cursor: isOccupied ? 'not-allowed' : 'pointer' }}
+                          onClick={() => !isOccupied && handleBoothClick(boothId, centerX, centerY)}
+                        >
+                          <title>{isOccupied ? `Booth ${boothId} is occupied` : `Click to select Booth ${boothId}`}</title>
+                        </rect>
+                        <text 
+                          x={centerX} 
+                          y={centerY + 1} 
+                          textAnchor="middle" 
+                          fill={isOccupied ? "#dc2626" : isSelected ? "#16a34a" : "#ea580c"} 
+                          fontSize="9" 
+                          fontFamily="monospace"
+                          fontWeight={isOccupied ? "bold" : isSelected ? "bold" : "normal"}
+                          style={{ pointerEvents: 'none' }}
+                        >
+                          {boothId}
+                        </text>
+                        {isOccupied && (
+                          <text 
+                            x={centerX} 
+                            y={centerY + 11} 
+                            textAnchor="middle" 
+                            fill="#dc2626" 
+                            fontSize="5" 
+                            fontFamily="monospace"
+                            fontWeight="bold"
+                            style={{ pointerEvents: 'none' }}
+                          >
+                            OCCUPIED
+                          </text>
+                        )}
+                      </g>
+                    );
+                  })}
+                  
+                  {/* Utilities area */}
+                  <circle cx="150" cy="80" r="25" fill="#e0e7ff" stroke="#6366f1" strokeWidth="2" strokeDasharray="3,3"/>
+                  <text x="150" y="83" fill="#4f46e5" fontSize="8" fontFamily="monospace" fontWeight="bold" textAnchor="middle">UTILITIES</text>
+                  
+                  <circle cx="650" cy="80" r="25" fill="#e0e7ff" stroke="#6366f1" strokeWidth="2" strokeDasharray="3,3"/>
+                  <text x="650" y="83" fill="#4f46e5" fontSize="8" fontFamily="monospace" fontWeight="bold" textAnchor="middle">UTILITIES</text>
                   
                   {/* Utilities */}
                   <circle cx="120" cy="350" r="15" fill="rgba(239, 68, 68, 0.1)" stroke="#ef4444" strokeWidth="2"/>
@@ -348,12 +809,28 @@ export default function VendorBoothApplyPage({ onSuccess }: VendorBoothApplyPage
                   {/* Legend */}
                   <g transform="translate(20, 420)">
                     <text x="0" y="0" fill="#374151" fontSize="10" fontFamily="monospace" fontWeight="bold">LEGEND:</text>
-                    <rect x="0" y="10" width="15" height="10" fill="rgba(249, 115, 22, 0.1)" stroke="#f97316"/>
+                    <rect x="0" y="10" width="15" height="10" fill="rgba(249, 115, 22, 0.1)" stroke="#f97316" strokeWidth="2"/>
                     <text x="20" y="18" fill="#374151" fontSize="9" fontFamily="monospace">Available Booth</text>
-                    <rect x="0" y="25" width="15" height="10" fill="rgba(34, 197, 94, 0.3)" stroke="#22c55e" strokeWidth="2"/>
+                    <rect x="0" y="25" width="15" height="10" fill="rgba(34, 197, 94, 0.4)" stroke="#22c55e" strokeWidth="3"/>
                     <text x="20" y="33" fill="#374151" fontSize="9" fontFamily="monospace">Selected Booth</text>
-                    <line x1="0" y1="40" x2="15" y2="40" stroke="#6b7280" strokeDasharray="3,3"/>
-                    <text x="20" y="43" fill="#374151" fontSize="9" fontFamily="monospace">Walkway</text>
+                    <rect x="0" y="40" width="15" height="10" fill="rgba(239, 68, 68, 0.2)" stroke="#dc2626" strokeWidth="3" strokeDasharray="6,3"/>
+                    <text x="20" y="48" fill="#374151" fontSize="9" fontFamily="monospace">Occupied/Reserved</text>
+                    <rect x="0" y="55" width="15" height="10" fill="#fef3c7" stroke="#f59e0b" strokeDasharray="5,5"/>
+                    <text x="20" y="63" fill="#374151" fontSize="9" fontFamily="monospace">Track Area (Clickable)</text>
+                    <rect x="0" y="70" width="15" height="10" fill="#dcfce7" stroke="#16a34a" strokeWidth="2"/>
+                    <text x="20" y="78" fill="#374151" fontSize="9" fontFamily="monospace">Entrance</text>
+                    <text x="200" y="8" fill="#374151" fontSize="9" fontFamily="monospace" fontWeight="bold">BOOTH ZONES:</text>
+                    <text x="200" y="18" fill="#374151" fontSize="8" fontFamily="monospace">L1-L6: Left Side (6 booths)</text>
+                    <text x="200" y="28" fill="#374151" fontSize="8" fontFamily="monospace">R1-R6: Right Side (6 booths)</text>
+                    <text x="200" y="38" fill="#374151" fontSize="8" fontFamily="monospace">B1-B6: Bottom Side (6 booths)</text>
+                    <text x="200" y="48" fill="#374151" fontSize="8" fontFamily="monospace">Total: 18 booths available</text>
+                    <text x="400" y="8" fill="#374151" fontSize="9" fontFamily="monospace" fontWeight="bold">TRACK ZONES:</text>
+                    <text x="400" y="18" fill="#374151" fontSize="8" fontFamily="monospace">T1: Top Left Track</text>
+                    <text x="400" y="28" fill="#374151" fontSize="8" fontFamily="monospace">T2: Top Right Track</text>
+                    <text x="400" y="38" fill="#374151" fontSize="8" fontFamily="monospace">T3: Bottom Left Track</text>
+                    <text x="400" y="48" fill="#374151" fontSize="8" fontFamily="monospace">T4: Bottom Right Track</text>
+                    <text x="400" y="58" fill="#374151" fontSize="8" fontFamily="monospace">Click to select available spaces!</text>
+                    <text x="400" y="68" fill="#dc2626" fontSize="8" fontFamily="monospace" fontWeight="bold">⚠ Red = Already Taken</text>
                   </g>
                 </svg>
                 
