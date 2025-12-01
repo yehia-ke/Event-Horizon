@@ -183,6 +183,7 @@ export default function CreateBazaarPage() {
                   <TextField
                     label="Description"
                     fullWidth
+                    required
                     multiline
                     maxRows={8}
                     value={description}

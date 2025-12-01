@@ -185,7 +185,9 @@ router.post('/:id/qr', authenticateToken, requireRole('events_office'), async (r
  */
 router.post('/', authenticateToken, requireRole('events_office'), async (req, res) => {
   try {
-    const { name, startDate, endDate, location, description, registrationDeadline, ownerId, excludedUserTypes } = req.body;
+    const { name, startDate, endDate, location, description, registrationDeadline, excludedUserTypes } = req.body;
+    // Always trust authenticated user as owner
+    const ownerId = req.user?.id;
     const allowedUserIds = req.body.allowedUserIds;
 
     console.log('Creating bazaar with data:', { name, startDate, endDate, location });
@@ -194,13 +196,18 @@ router.post('/', authenticateToken, requireRole('events_office'), async (req, re
       return res.status(400).json({ message: 'All required fields must be provided' });
     }
 
+    // Ensure description satisfies base Event schema requirement
+    const safeDescription = (typeof description === 'string' && description.trim().length > 0)
+      ? description
+      : 'Bazaar event';
+
     const bazaar = new Bazaar({
       eventType: 'bazaar',
       eventName: name,
       startTime: startDate,
       endTime: endDate,
       location,
-      description,
+      description: safeDescription,
       registrationDeadline,
       ownerId,
       excludedUserTypes: Array.isArray(excludedUserTypes) ? excludedUserTypes : [],
@@ -218,7 +225,8 @@ router.post('/', authenticateToken, requireRole('events_office'), async (req, re
     
     res.status(201).json(bazaar);
   } catch (err) {
-    res.status(500).json({ message: 'Error creating bazaar', error: err.message });
+    console.error('Error creating bazaar:', err);
+    res.status(500).json({ message: 'Error creating bazaar', error: err?.message || String(err) });
   }
 });
 
