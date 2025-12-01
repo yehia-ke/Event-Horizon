@@ -108,10 +108,10 @@ export default function EventsOfficeProfile() {
   }
 
   if (loading) {
-    return <PageContainer title="Profile" breadcrumbs={[{ title: 'Dashboard', path: '/events-office' }, { title: 'Profile' }]}><Alert severity="info">Loading profile...</Alert></PageContainer>;
+    return <PageContainer title="Profile"><Alert severity="info">Loading profile...</Alert></PageContainer>;
   }
   if (!user) {
-    return <PageContainer title="Profile" breadcrumbs={[{ title: 'Dashboard', path: '/events-office' }, { title: 'Profile' }]}><Alert severity="error">Failed to load profile.</Alert></PageContainer>;
+    return <PageContainer title="Profile"><Alert severity="error">Failed to load profile.</Alert></PageContainer>;
   }
 
   return (

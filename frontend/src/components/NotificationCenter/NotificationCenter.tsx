@@ -7,6 +7,7 @@ import Button from '@mui/material/Button'
 import Typography from '@mui/material/Typography'
 import { useTheme } from '@mui/material/styles'
 import { getMyNotifications, getUnreadCount, getVendorRequestNotifications, getUnreadVendorRequestCount, getLoyaltyProgramNotifications, getUnreadLoyaltyProgramCount, markNotificationAsRead, deleteNotification, type Notification } from '../../api/notifications'
+import { getCurrentUser } from '../../api/user'
 
 export default function NotificationCenter() {
   const navigate = useNavigate()
@@ -78,22 +79,26 @@ export default function NotificationCenter() {
   }, [unreadCount, vendorRequestCount, loyaltyProgramCount])
 
   useEffect(() => {
-    // Get user role from localStorage or context
-    const user = localStorage.getItem('user')
-    if (user) {
+    // Load role using authenticated API for reliability
+    let mounted = true
+    ;(async () => {
       try {
-        const userData = JSON.parse(user)
-        setCurrentUserRole(userData.role)
-        console.log('👤 User role loaded:', userData.role)
+        const user = await getCurrentUser()
+        if (mounted) {
+          const role = user?.role ?? null
+          setCurrentUserRole(role)
+          console.log('👤 User role fetched:', role)
+        }
       } catch (e) {
-        console.error('Error parsing user data:', e)
+        console.error('Error fetching current user role:', e)
+      } finally {
+        // Initial unread count after attempting to resolve role
+        console.log('🔄 NotificationCenter mounted - loading initial data')
+        loadUnreadCount()
       }
-    }
-    
-    // Initial load
-      console.log('🔄 NotificationCenter mounted - loading initial data')
-      loadUnreadCount()
-    }, [loadUnreadCount])
+    })()
+    return () => { mounted = false }
+  }, [loadUnreadCount])
 
   useEffect(() => {
     loadNotifications()
@@ -124,11 +129,26 @@ export default function NotificationCenter() {
       if (!notification.isRead) {
         console.log('📝 Marking notification as read...')
         await markNotificationAsRead(notification._id)
-        // Update local state immediately
-        setNotifications(prev => 
-          prev.map(n => n._id === notification._id ? { ...n, isRead: true } : n)
-        )
+        
+        // If we're on the "unread" filter, remove the notification from the list
+        if (filter === 'unread') {
+          setNotifications(prev => prev.filter(n => n._id !== notification._id))
+        } else {
+          // Otherwise just update its read status
+          setNotifications(prev => 
+            prev.map(n => n._id === notification._id ? { ...n, isRead: true } : n)
+          )
+        }
+        
         setUnreadCount(prev => Math.max(0, prev - 1))
+        
+        // Update vendor/loyalty counts if applicable
+        if (notification.type.startsWith('vendor_request_')) {
+          setVendorRequestCount(prev => Math.max(0, prev - 1))
+        } else if (notification.type.startsWith('loyalty_program_')) {
+          setLoyaltyProgramCount(prev => Math.max(0, prev - 1))
+        }
+        
         console.log('✅ Marked as read')
       } else {
         console.log('ℹ️ Notification already read')
@@ -148,9 +168,19 @@ export default function NotificationCenter() {
       })
       
       if (isEventNotification) {
-        console.log('📍 Navigating to /events')
         setShowDropdown(false)
-        navigate('/events')
+        // Route events based on role context
+        if (currentUserRole === 'admin') {
+          console.log('📍 Navigating to admin events')
+          navigate('/admin/events')
+        } else if (currentUserRole === 'events_office') {
+          console.log('📍 Navigating to events office events (SPA)')
+          // Use SPA navigation to render within the dashboard layout frame
+          navigate('/events-office/events')
+        } else {
+          console.log('📍 Navigating to /events')
+          navigate('/events')
+        }
       } else if (isVendorNotification) {
         console.log('📍 Navigating to vendor requests')
         setShowDropdown(false)
@@ -297,16 +327,6 @@ export default function NotificationCenter() {
                 <Button variant={filter === 'unread' ? 'contained' : 'outlined'} size="small" onClick={() => setFilter('unread')} sx={{ mr: 1, borderRadius: 2 }}>
                   Unread {unreadCount > 0 && `(${unreadCount})`}
                 </Button>
-                {(currentUserRole === 'admin' || currentUserRole === 'events_office') && (
-                  <>
-                    <Button variant={filter === 'vendor_requests' ? 'contained' : 'outlined'} size="small" onClick={() => setFilter('vendor_requests')} sx={{ mr: 1, borderRadius: 2 }}>
-                      Vendor Booths {vendorRequestCount > 0 && `(${vendorRequestCount})`}
-                    </Button>
-                    <Button variant={filter === 'loyalty_programs' ? 'contained' : 'outlined'} size="small" onClick={() => setFilter('loyalty_programs')} sx={{ mr: 1, borderRadius: 2 }}>
-                      Loyalty Programs {loyaltyProgramCount > 0 && `(${loyaltyProgramCount})`}
-                    </Button>
-                  </>
-                )}
               </div>
             </div>
 

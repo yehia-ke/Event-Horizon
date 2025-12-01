@@ -26,6 +26,7 @@
     "axios": "^1.13.1",
     "date-fns": "^4.1.0",
     "exceljs": "^4.4.0",
+    "framer-motion": "^12.23.25",
     "gsap": "^3.13.0",
     "jwt-decode": "^4.0.0",
     "react": "^19.1.1",

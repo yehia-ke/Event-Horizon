@@ -114,7 +114,6 @@ export default function Documents() {
 	return (
 		<PageContainer
 			title="Documents"
-			breadcrumbs={[{ title: 'Dashboard', href: '/events-office' }, { title: 'Documents' }]}
 		>
 			<Box sx={{ maxWidth: 1000, mx: 'auto' }}>
 				<Stack direction="row" alignItems="center" spacing={1} sx={{ mb: 2 }}>

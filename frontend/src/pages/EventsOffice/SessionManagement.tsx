@@ -275,9 +275,8 @@ export default function SessionManagement() {
   }
 
   return (
-    <PageContainer 
-      title="Gym Session Management" 
-      breadcrumbs={[{ title: 'Dashboard', href: '/events-office' }, { title: 'Sessions' }]}
+    <PageContainer
+      title="Gym Session Management"
       actions={
         <Button
           variant="contained"

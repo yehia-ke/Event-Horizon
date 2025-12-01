@@ -257,7 +257,6 @@ export default function VendorRequests() {
   return (
     <PageContainer
       title="Vendor Participation Requests"
-      breadcrumbs={[{ title: 'Dashboard', href: '/events-office' }, { title: 'Vendor Requests' }]}
     >
       <Stack spacing={3}>
         {/* Header & Controls */}
@@ -370,12 +369,6 @@ export default function VendorRequests() {
                             {request.companyName}
                           </Typography>
                           <Stack direction="row" spacing={1} flexWrap="wrap" mt={0.5}>
-                            <Chip
-                              label={request.requestType === 'bazaar' ? 'Bazaar' : 'Booth'}
-                              size="small"
-                              color="primary"
-                              sx={{ textTransform: 'capitalize', fontWeight: 600 }}
-                            />
                             <Chip
                               label={request.status.charAt(0).toUpperCase() + request.status.slice(1)}
                               size="small"

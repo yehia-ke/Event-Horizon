@@ -21,9 +21,11 @@ import GroupIcon from '@mui/icons-material/Group';
 import DirectionsBusIcon from '@mui/icons-material/DirectionsBus';
 import type { Theme, PaletteColor } from '@mui/material/styles';
 import PageContainer from './components/PageContainer';
+import CreateBazaarModal from '../Bazaar/CreateBazaarModal';
 
 export default function EventsOfficeHome() {
   const navigate = useNavigate();
+  const [showCreateBazaar, setShowCreateBazaar] = React.useState(false);
 
   type ActionColor = 'primary' | 'secondary' | 'error' | 'warning' | 'info' | 'success';
 
@@ -114,7 +116,6 @@ export default function EventsOfficeHome() {
   return (
     <PageContainer
       title="Events Office Dashboard"
-      breadcrumbs={[{ title: 'Dashboard' }]}
     >
       <Stack spacing={3}>
         <Box>
@@ -182,7 +183,13 @@ export default function EventsOfficeHome() {
                       },
                     },
                   }}
-                  onClick={() => navigate(action.path)}
+                  onClick={() => {
+                    if (action.title === 'Create Bazaar') {
+                      setShowCreateBazaar(true);
+                    } else {
+                      navigate(action.path)
+                    }
+                  }}
                 >
                   <CardContent sx={{ flexGrow: 1, position: 'relative', zIndex: 1 }}>
                     <Stack spacing={2}>
@@ -239,6 +246,9 @@ export default function EventsOfficeHome() {
           </Grid>
         </Box>
       </Stack>
+      {showCreateBazaar && (
+        <CreateBazaarModal open={showCreateBazaar} onClose={() => setShowCreateBazaar(false)} onSuccess={() => { /* optionally refresh */ }} />
+      )}
     </PageContainer>
   );
 }

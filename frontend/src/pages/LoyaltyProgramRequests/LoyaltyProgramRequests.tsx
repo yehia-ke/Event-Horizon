@@ -213,7 +213,6 @@ export default function LoyaltyProgramRequests() {
   return (
     <PageContainer
       title="Loyalty Program Requests"
-      breadcrumbs={[{ title: 'Dashboard', href: '/events-office' }, { title: 'Loyalty Requests' }]}
     >
     <Box
       sx={{

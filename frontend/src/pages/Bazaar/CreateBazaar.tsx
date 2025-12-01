@@ -108,15 +108,8 @@ export default function CreateBazaarPage() {
   return (
     <PageContainer
       title="Create Bazaar"
-      breadcrumbs={[{ title: "Dashboard", href: "/events-office" }, { title: "Bazaars" }, { title: "Create" }]}
     >
       <Box sx={{ maxWidth: 1000, mx: 'auto' }}>
-        <Stack direction="row" alignItems="center" spacing={1} sx={{ mb: 2 }}>
-          <Typography variant="h5" sx={{ fontWeight: 700 }}>
-            Create New Bazaar
-          </Typography>
-        </Stack>
-
         <Card sx={{ backdropFilter: 'blur(10px)' }}>
           <CardContent>
             <form onSubmit={handleSubmit}>
@@ -183,6 +176,7 @@ export default function CreateBazaarPage() {
                   <TextField
                     label="Description"
                     fullWidth
+                    required
                     multiline
                     maxRows={8}
                     value={description}
