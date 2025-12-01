@@ -148,11 +148,12 @@ export default function Hero() {
                   py: 1.5,
                   fontSize: '1.1rem',
                   fontWeight: 'bold',
-                  backgroundColor: '#FFD700',
-                  color: 'black',
+                  backgroundColor: (theme) => theme.palette.mode === 'light' ? '#ffffff' : '#0b0f14',
+                  color: (theme) => theme.palette.mode === 'light' ? '#4da3ff' : '#ffffff',
+                  border: 'none',
                   textTransform: 'none',
                   '&:hover': {
-                    backgroundColor: '#FFA500',
+                    backgroundColor: '#FFD24D',
                   },
                 }}
               >
