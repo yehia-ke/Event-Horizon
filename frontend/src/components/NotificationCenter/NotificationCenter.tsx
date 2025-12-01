@@ -327,16 +327,6 @@ export default function NotificationCenter() {
                 <Button variant={filter === 'unread' ? 'contained' : 'outlined'} size="small" onClick={() => setFilter('unread')} sx={{ mr: 1, borderRadius: 2 }}>
                   Unread {unreadCount > 0 && `(${unreadCount})`}
                 </Button>
-                {(currentUserRole === 'admin' || currentUserRole === 'events_office') && (
-                  <>
-                    <Button variant={filter === 'vendor_requests' ? 'contained' : 'outlined'} size="small" onClick={() => setFilter('vendor_requests')} sx={{ mr: 1, borderRadius: 2 }}>
-                      Vendor Booths {vendorRequestCount > 0 && `(${vendorRequestCount})`}
-                    </Button>
-                    <Button variant={filter === 'loyalty_programs' ? 'contained' : 'outlined'} size="small" onClick={() => setFilter('loyalty_programs')} sx={{ mr: 1, borderRadius: 2 }}>
-                      Loyalty Programs {loyaltyProgramCount > 0 && `(${loyaltyProgramCount})`}
-                    </Button>
-                  </>
-                )}
               </div>
             </div>
 
