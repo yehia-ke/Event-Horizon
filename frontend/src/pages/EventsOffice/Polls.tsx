@@ -52,14 +52,13 @@ export default function Polls() {
   const isLight = theme.palette.mode === 'light'
   const [polls, setPolls] = useState<Poll[]>([])
   const [loading, setLoading] = useState(false)
-  const [autoRefresh, setAutoRefresh] = useState(true)
   const [showAggregate, setShowAggregate] = useState(false)
   const [creating, setCreating] = useState(false)
   const navigate = useNavigate()
   const isMountedRef = useRef(true)
 
   const tokens = {
-    pageBg: isLight ? '#f7f9fc' : theme.palette.background.default,
+    pageBg: isLight ? '#ffffff' : theme.palette.background.default,
     heroBg: isLight
       ? 'linear-gradient(135deg, #ffffff 0%, #eef2ff 100%)'
       : 'linear-gradient(135deg, rgba(10, 10, 22, 0.85) 0%, rgba(32, 25, 58, 0.9) 100%)',
@@ -152,12 +151,11 @@ export default function Polls() {
   }, [loadPolls])
 
   useEffect(() => {
-    if (!autoRefresh) return
     const intervalId = window.setInterval(() => {
       loadPolls({ silent: true })
-    }, 10000)
+    }, 30000)
     return () => clearInterval(intervalId)
-  }, [autoRefresh, loadPolls])
+  }, [loadPolls])
 
   const refreshNow = useCallback(async (options?: { silent?: boolean }) => {
     await loadPolls(options)
@@ -205,7 +203,7 @@ export default function Polls() {
       breadcrumbs={[{ title: 'Dashboard', href: '/events-office' }, { title: 'Polls' }]}
     >
       <Box sx={{ bgcolor: tokens.pageBg, minHeight: '100vh', pb: 5 }}>
-        <Stack spacing={4}>
+        <Stack spacing={4} sx={{ bgcolor: tokens.pageBg }}>
           <Card
             sx={{
               borderRadius: 4,
@@ -239,16 +237,6 @@ export default function Polls() {
                       Manage and monitor vendor polls.
                     </Typography>
                   </Box>
-                </Stack>
-
-                <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} alignItems={{ xs: 'flex-start', sm: 'center' }}>
-                  <Stack direction="row" spacing={1.5} alignItems="center" sx={{ border: '1px solid ' + tokens.border, borderRadius: 999, px: 2, py: 0.5 }}>
-                    <Switch size="small" checked={autoRefresh} onChange={(_event, checked) => setAutoRefresh(checked)} inputProps={{ 'aria-label': 'Toggle auto refresh' }} />
-                    <Typography variant="body2" sx={{ fontWeight: 600 }}>Auto-refresh</Typography>
-                  </Stack>
-                  <Button variant="contained" color="primary" startIcon={<AutorenewIcon />} onClick={() => refreshNow()} disabled={loading}>
-                    Refresh
-                  </Button>
                 </Stack>
               </Stack>
 
