@@ -445,8 +445,12 @@ export default function Events() {
         delete apiParams.archived;
       }
       const fetchedEvents = await getAllEvents(apiParams);
-      // Sort events by start time, upcoming first
-      fetchedEvents.sort((a, b) => new Date(a.startTime).getTime() - new Date(b.startTime).getTime())
+      // Only sort client-side if no server-side sorting was requested
+      if (!opts?.sortBy) {
+        // Default sort: events by start time, upcoming first
+        fetchedEvents.sort((a, b) => new Date(a.startTime).getTime() - new Date(b.startTime).getTime())
+      }
+      // If server-side sorting was used, don't re-sort on client to preserve backend order
       setEvents(fetchedEvents)
       setError(null)
     } catch (err) {
