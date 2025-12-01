@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useRef } from 'react'
 import { useSearchParams, useNavigate } from 'react-router-dom'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
@@ -25,8 +25,15 @@ export default function VerifyEmail() {
   const [message, setMessage] = useState<string>('')
   const [countdown, setCountdown] = useState<number>(3)
   const token = searchParams.get('token')
+  const verificationAttempted = useRef(false)
 
   useEffect(() => {
+    // Prevent double verification in React 18 Strict Mode
+    if (verificationAttempted.current) {
+      return
+    }
+    verificationAttempted.current = true
+
     if (!token) {
       setStatus('error')
       setMessage('No verification token provided')
