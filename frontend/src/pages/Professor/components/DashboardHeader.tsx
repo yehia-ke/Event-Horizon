@@ -14,7 +14,7 @@ import ListItemIcon from '@mui/material/ListItemIcon';
 import ListItemText from '@mui/material/ListItemText';
 import Switch from '@mui/material/Switch';
 import FavoriteBorderRoundedIcon from '@mui/icons-material/FavoriteBorderRounded';
-import PersonOutlineRoundedIcon from '@mui/icons-material/PersonOutlineRounded';
+import AccountBalanceWalletIcon from '@mui/icons-material/AccountBalanceWallet';
 import LogoutRoundedIcon from '@mui/icons-material/LogoutRounded';
 import LightModeRoundedIcon from '@mui/icons-material/LightModeRounded';
 import DarkModeRoundedIcon from '@mui/icons-material/DarkModeRounded';
@@ -57,7 +57,7 @@ export default function DashboardHeader({
   const location = useLocation();
   const [profileAnchorEl, setProfileAnchorEl] = React.useState<null | HTMLElement>(null);
   const [currentUser, setCurrentUser] = React.useState<CurrentUser | null>(null);
-  const [dashboardPath, setDashboardPath] = React.useState('/professor');
+  const [dashboardPath, setDashboardPath] = React.useState('/student');
   const { mode, systemMode, setMode } = useColorScheme();
   const resolvedColorMode = React.useMemo(
     () => (systemMode || mode || 'light') as 'light' | 'dark',
@@ -131,11 +131,6 @@ export default function DashboardHeader({
     handleProfileMenuClose();
     logout();
     navigate('/login');
-  }, [handleProfileMenuClose, navigate]);
-
-  const handleProfileNavigate = React.useCallback(() => {
-    handleProfileMenuClose();
-    navigate('/profile');
   }, [handleProfileMenuClose, navigate]);
 
   const handleThemeToggle = React.useCallback(
@@ -230,7 +225,16 @@ export default function DashboardHeader({
           sx={{ order: { xs: 2, md: 3 }, marginLeft: { md: 'auto' } }}
         >
           <NotificationCenter />
-          {/* Favorites removed for professor - add back if needed */}
+          <IconButton
+            aria-label="View favorites"
+            onClick={() => navigate(`${dashboardPath}/favorites`)}
+            sx={{
+              borderRadius: '50%',
+              border: (theme) => `1px solid ${alpha(theme.palette.text.secondary, 0.2)}`,
+            }}
+          >
+            <FavoriteBorderRoundedIcon />
+          </IconButton>
           <IconButton onClick={handleProfileMenuOpen} size="small" sx={{ p: 0 }}>
             <Avatar sx={{ width: 36, height: 36, fontWeight: 600 }}>
               {initials}
@@ -251,6 +255,17 @@ export default function DashboardHeader({
       >
         <MenuItem sx={{ py: 1.5 }} disableRipple>
           <ListItemIcon>
+            <AccountBalanceWalletIcon fontSize="small" />
+          </ListItemIcon>
+          <ListItemText
+            primary="Wallet"
+            secondary={`$${currentUser?.wallet?.toFixed(2) || '0.00'}`}
+            primaryTypographyProps={{ fontWeight: 600 }}
+            secondaryTypographyProps={{ fontWeight: 700, color: 'success.main' }}
+          />
+        </MenuItem>
+        <MenuItem sx={{ py: 1.5 }} disableRipple>
+          <ListItemIcon>
             {resolvedColorMode === 'dark' ? (
               <DarkModeRoundedIcon fontSize="small" />
             ) : (
@@ -269,12 +284,6 @@ export default function DashboardHeader({
             onChange={handleThemeToggle}
             inputProps={{ 'aria-label': 'Toggle dark mode' }}
           />
-        </MenuItem>
-        <MenuItem onClick={handleProfileNavigate}>
-          <ListItemIcon>
-            <PersonOutlineRoundedIcon fontSize="small" />
-          </ListItemIcon>
-          Profile
         </MenuItem>
         <MenuItem onClick={handleLogout}>
           <ListItemIcon>

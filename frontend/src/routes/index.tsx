@@ -41,7 +41,6 @@ import CourtReserveByType from '../pages/CourtSchedules/CourtReserveByType'
 import CreateBazaar from '../pages/Bazaar/CreateBazaar'
 import EditBazaar from '../pages/EditBazaar/editBazaar';
 import VendorApplyPage from "../pages/Vendorapply/VendorApply";
-import Profile from '../pages/Profile/Profile'
 import LoyaltyPartners from "../pages/LoyaltyPartners/LoyaltyPartners";
 import LoyaltyProgramRequests from "../pages/LoyaltyProgramRequests/LoyaltyProgramRequests";
 import Polls from '../pages/EventsOffice/Polls'
@@ -75,10 +74,6 @@ const AppRoutes: React.FC = () => {
 
       {/* Vendor Polls */}
       <Route path="/vendor-polls" element={<ProtectedRoute allowedRoles={['student', 'staff', 'professor', 'ta', 'admin']}><VendorPolls /></ProtectedRoute>} />
-
-      {/* Profile Route - accessible to all authenticated users */}
-      <Route path="/profile" element={<ProtectedRoute allowedRoles={['student', 'staff', 'professor', 'ta', 'admin', 'events_office', 'vendor']}><Profile /></ProtectedRoute>} />
-
 
       {/* Protected Role-based Routes */}
       <Route path="/admin" element={<RequireAdmin><AdminDashboard /></RequireAdmin>}>

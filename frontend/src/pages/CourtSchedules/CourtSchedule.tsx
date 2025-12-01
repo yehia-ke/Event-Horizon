@@ -272,7 +272,7 @@ function CourtSchedule() {
               boxShadow: isLight ? lightPalette.shadowSm : "0 8px 32px rgba(67, 59, 130, 0.1)"
             }}
           >
-            <CardContent sx={{ p: 4 }}>
+            <CardContent sx={{ p: 1 }}>
               <Stack direction="row" alignItems="center" spacing={2} sx={{ mb: 4 }}>
                 <Box
                   sx={{

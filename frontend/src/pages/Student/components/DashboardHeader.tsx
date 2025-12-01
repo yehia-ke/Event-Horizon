@@ -14,7 +14,7 @@ import ListItemIcon from '@mui/material/ListItemIcon';
 import ListItemText from '@mui/material/ListItemText';
 import Switch from '@mui/material/Switch';
 import FavoriteBorderRoundedIcon from '@mui/icons-material/FavoriteBorderRounded';
-import PersonOutlineRoundedIcon from '@mui/icons-material/PersonOutlineRounded';
+import AccountBalanceWalletIcon from '@mui/icons-material/AccountBalanceWallet';
 import LogoutRoundedIcon from '@mui/icons-material/LogoutRounded';
 import LightModeRoundedIcon from '@mui/icons-material/LightModeRounded';
 import DarkModeRoundedIcon from '@mui/icons-material/DarkModeRounded';
@@ -131,11 +131,6 @@ export default function DashboardHeader({
     handleProfileMenuClose();
     logout();
     navigate('/login');
-  }, [handleProfileMenuClose, navigate]);
-
-  const handleProfileNavigate = React.useCallback(() => {
-    handleProfileMenuClose();
-    navigate('/profile');
   }, [handleProfileMenuClose, navigate]);
 
   const handleThemeToggle = React.useCallback(
@@ -260,6 +255,17 @@ export default function DashboardHeader({
       >
         <MenuItem sx={{ py: 1.5 }} disableRipple>
           <ListItemIcon>
+            <AccountBalanceWalletIcon fontSize="small" />
+          </ListItemIcon>
+          <ListItemText
+            primary="Wallet"
+            secondary={`$${currentUser?.wallet?.toFixed(2) || '0.00'}`}
+            primaryTypographyProps={{ fontWeight: 600 }}
+            secondaryTypographyProps={{ fontWeight: 700, color: 'success.main' }}
+          />
+        </MenuItem>
+        <MenuItem sx={{ py: 1.5 }} disableRipple>
+          <ListItemIcon>
             {resolvedColorMode === 'dark' ? (
               <DarkModeRoundedIcon fontSize="small" />
             ) : (
@@ -278,12 +284,6 @@ export default function DashboardHeader({
             onChange={handleThemeToggle}
             inputProps={{ 'aria-label': 'Toggle dark mode' }}
           />
-        </MenuItem>
-        <MenuItem onClick={handleProfileNavigate}>
-          <ListItemIcon>
-            <PersonOutlineRoundedIcon fontSize="small" />
-          </ListItemIcon>
-          Profile
         </MenuItem>
         <MenuItem onClick={handleLogout}>
           <ListItemIcon>

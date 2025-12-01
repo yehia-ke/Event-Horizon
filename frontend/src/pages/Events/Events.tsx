@@ -15,13 +15,13 @@ import DialogTitle from '@mui/material/DialogTitle'
 import DialogContent from '@mui/material/DialogContent'
 import DialogActions from '@mui/material/DialogActions'
 import Divider from '@mui/material/Divider'
-import Rating from '@mui/material/Rating'
 import Alert from '@mui/material/Alert'
 import CircularProgress from '@mui/material/CircularProgress'
 import CalendarMonthRoundedIcon from '@mui/icons-material/CalendarMonthRounded'
 import PlaceRoundedIcon from '@mui/icons-material/PlaceRounded'
 import PeopleIcon from '@mui/icons-material/People'
 import AttachMoneyIcon from '@mui/icons-material/AttachMoney'
+import EventAvailableIcon from '@mui/icons-material/EventAvailable'
 import SchoolIcon from '@mui/icons-material/School'
 import BusinessIcon from '@mui/icons-material/Business'
 import LinkIcon from '@mui/icons-material/Link'
@@ -626,17 +626,6 @@ export default function Events() {
       <Container maxWidth="xl" sx={{ py: { xs: 2, sm: 3 }, px: { xs: 2, sm: 3, md: 4 } }}>
         <Stack spacing={3}>
           {/* Header */}
-          <Stack direction="row" justifyContent="space-between" alignItems="center" flexWrap="wrap" gap={2}>
-            <Box>
-              <Typography variant="h4" sx={{ fontWeight: 600, mb: 0.5 }}>
-                Events
-              </Typography>
-              <Typography variant="body2" color="text.secondary">
-                Discover and join upcoming events at your university
-              </Typography>
-            </Box>
-          </Stack>
-
           {/* Admin & Events Office Reports Toggle */}
           {(currentUserType === 'events_office' || currentUserType === 'admin') && (
             <Card sx={{ bgcolor: (theme) => alpha(theme.palette.background.paper, 0.6) }}>
@@ -704,9 +693,50 @@ export default function Events() {
             </Grid>
           )}
 
-          {/* Search and Filters */}
-          <Card sx={{ bgcolor: (theme) => alpha(theme.palette.background.paper, 0.6) }}>
-            <CardContent>
+          {/* Banner with Search and Filters */}
+          <Card
+            sx={{
+              borderRadius: 4,
+              border: (theme) => `1px solid ${alpha(theme.palette.primary.main, theme.palette.mode === 'light' ? 0.08 : 0.2)}`,
+              boxShadow: (theme) => theme.palette.mode === 'light' 
+                ? '0 8px 32px rgba(15,23,42,0.08)' 
+                : '0 12px 40px rgba(5,5,15,0.6)',
+              bgcolor: (theme) => theme.palette.mode === 'light'
+                ? alpha(theme.palette.background.paper, 0.95)
+                : alpha(theme.palette.background.paper, 0.85),
+              backdropFilter: 'blur(20px)',
+            }}
+          >
+            <CardContent sx={{ p: { xs: 3, md: 0 } }}>
+              <Stack direction={{ xs: 'column', md: 'row' }} spacing={3} justifyContent="space-between" alignItems={{ xs: 'flex-start', md: 'center' }} sx={{ mb: 3 }}>
+                <Stack direction="row" spacing={2} alignItems="center">
+                  <Box
+                    sx={{
+                      width: 60,
+                      height: 60,
+                      borderRadius: 3,
+                      backgroundColor: (theme) => theme.palette.mode === 'light'
+                        ? alpha(theme.palette.primary.main, 0.12)
+                        : alpha(theme.palette.primary.main, 0.25),
+                      border: (theme) => `1px solid ${alpha(theme.palette.primary.main, theme.palette.mode === 'light' ? 0.2 : 0.3)}`,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    <EventAvailableIcon sx={{ fontSize: 32, color: 'primary.light' }} />
+                  </Box>
+                  <Box>
+                    <Typography variant="h4" sx={{ fontWeight: 700 }}>
+                      Campus Events
+                    </Typography>
+                    <Typography variant="body1" sx={{ color: 'text.secondary' }}>
+                      Discover and register for workshops, trips, bazaars, and more.
+                    </Typography>
+                  </Box>
+                </Stack>
+              </Stack>
+
               <Stack spacing={2}>
                 {/* Search Row */}
                 <Stack direction="row" spacing={2} flexWrap="wrap">

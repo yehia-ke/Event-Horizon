@@ -1,6 +1,32 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { getCurrentUser, updateUserProfile } from '../../api/user'
+import { useTheme } from '@mui/material/styles'
+import Box from '@mui/material/Box'
+import Container from '@mui/material/Container'
+import Typography from '@mui/material/Typography'
+import Button from '@mui/material/Button'
+import Card from '@mui/material/Card'
+import CardContent from '@mui/material/CardContent'
+import TextField from '@mui/material/TextField'
+import Stack from '@mui/material/Stack'
+import Grid from '@mui/material/Grid2'
+import Alert from '@mui/material/Alert'
+import CircularProgress from '@mui/material/CircularProgress'
+import Avatar from '@mui/material/Avatar'
+import Chip from '@mui/material/Chip'
+import Divider from '@mui/material/Divider'
+import { alpha } from '@mui/material/styles'
+import PersonIcon from '@mui/icons-material/Person'
+import EditIcon from '@mui/icons-material/Edit'
+import SaveIcon from '@mui/icons-material/Save'
+import CloseIcon from '@mui/icons-material/Close'
+import EmailIcon from '@mui/icons-material/Email'
+import BadgeIcon from '@mui/icons-material/Badge'
+import BusinessIcon from '@mui/icons-material/Business'
+import AccountBalanceWalletIcon from '@mui/icons-material/AccountBalanceWallet'
+import CalendarTodayIcon from '@mui/icons-material/CalendarToday'
+import DashboardLayout from '../Student/components/DashboardLayout'
 
 interface UserProfile {
   _id: string
@@ -126,226 +152,303 @@ export default function Profile() {
     return roleMap[role] || role
   }
 
+  const theme = useTheme()
+  const isLight = theme.palette.mode === 'light'
+
   if (loading) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-[#271E37] to-[#1a1629] flex items-center justify-center">
-        <div className="text-[#a78bfa] text-xl">Loading profile...</div>
-      </div>
+      <DashboardLayout>
+        <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '60vh' }}>
+          <CircularProgress size={48} />
+        </Box>
+      </DashboardLayout>
     )
   }
 
   if (!user) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-[#271E37] to-[#1a1629] flex items-center justify-center">
-        <div className="text-red-400 text-xl">Failed to load profile</div>
-      </div>
+      <DashboardLayout>
+        <Container maxWidth="lg" sx={{ py: 4 }}>
+          <Alert severity="error">Failed to load profile</Alert>
+        </Container>
+      </DashboardLayout>
     )
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-[#271E37] to-[#1a1629] p-6">
-      <div className="max-w-4xl mx-auto">
-        {/* Header */}
-        <div className="flex justify-between items-center mb-8">
-          <h1 className="text-3xl font-bold text-[#a78bfa]">My Profile</h1>
-          <button
-            onClick={() => navigate(-1)}
-            className="bg-gray-600 hover:bg-gray-700 text-white px-4 py-2 rounded-lg transition-colors duration-200"
-          >
-            Back
-          </button>
-        </div>
+    <DashboardLayout>
+      <Box
+        sx={{
+          bgcolor: theme.palette.mode === 'light' ? '#f7f9fc' : theme.palette.background.default,
+          minHeight: '100vh',
+          py: { xs: 3, md: 5 },
+        }}
+      >
+        <Container maxWidth="lg">
+          <Stack spacing={3}>
+            {/* Header Banner */}
+            <Card
+              sx={{
+                borderRadius: 4,
+                border: (theme) => `1px solid ${alpha(theme.palette.primary.main, theme.palette.mode === 'light' ? 0.08 : 0.2)}`,
+                boxShadow: theme.palette.mode === 'light'
+                  ? '0 8px 32px rgba(15,23,42,0.08)'
+                  : '0 12px 40px rgba(5,5,15,0.6)',
+                bgcolor: theme.palette.mode === 'light'
+                  ? alpha(theme.palette.background.paper, 0.95)
+                  : alpha(theme.palette.background.paper, 0.85),
+                backdropFilter: 'blur(20px)',
+              }}
+            >
+              <CardContent sx={{ p: { xs: 3, md: 0 } }}>
+                <Stack direction="row" spacing={2} alignItems="center">
+                  <Box
+                    sx={{
+                      width: 60,
+                      height: 60,
+                      borderRadius: 3,
+                      backgroundColor: theme.palette.mode === 'light'
+                        ? alpha(theme.palette.primary.main, 0.12)
+                        : alpha(theme.palette.primary.main, 0.25),
+                      border: (theme) => `1px solid ${alpha(theme.palette.primary.main, theme.palette.mode === 'light' ? 0.2 : 0.3)}`,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    <PersonIcon sx={{ fontSize: 32, color: 'primary.light' }} />
+                  </Box>
+                  <Box>
+                    <Typography variant="h4" sx={{ fontWeight: 700 }}>
+                      My Profile
+                    </Typography>
+                    <Typography variant="body1" sx={{ color: 'text.secondary' }}>
+                      Manage your account information and preferences
+                    </Typography>
+                  </Box>
+                </Stack>
+              </CardContent>
+            </Card>
 
-        {/* Success/Error Messages */}
-        {success && (
-          <div className="mb-6 p-4 bg-green-600 bg-opacity-20 border border-green-500 rounded-lg text-green-400">
-            {success}
-          </div>
-        )}
-        {error && (
-          <div className="mb-6 p-4 bg-red-600 bg-opacity-20 border border-red-500 rounded-lg text-red-400">
-            {error}
-          </div>
-        )}
-
-        {/* Profile Card */}
-        <div className="bg-[#1a1629] bg-opacity-95 rounded-xl shadow-xl p-8 border border-[#271E37]">
-          {/* Profile Header */}
-          <div className="flex items-center justify-between mb-8 pb-6 border-b border-[#271E37]">
-            <div className="flex items-center gap-4">
-              <div className="w-20 h-20 rounded-full bg-gradient-to-br from-[#7c3aed] to-[#a78bfa] flex items-center justify-center text-white text-3xl font-bold">
-                {getDisplayName().charAt(0).toUpperCase()}
-              </div>
-              <div>
-                <h2 className="text-2xl font-bold text-white">{getDisplayName()}</h2>
-                <p className="text-[#a78bfa] text-lg">{getRoleName(user.role)}</p>
-              </div>
-            </div>
-            {!editing && (
-              <button
-                onClick={() => setEditing(true)}
-                className="bg-[#7c3aed] hover:bg-[#6d28d9] text-white px-6 py-2 rounded-lg transition-colors duration-200 font-medium"
-              >
-                Edit Profile
-              </button>
+            {/* Success/Error Messages */}
+            {success && (
+              <Alert severity="success" onClose={() => setSuccess(null)}>
+                {success}
+              </Alert>
             )}
-          </div>
-
-          {/* Profile Information */}
-          <div className="space-y-6">
-            {/* Email (Read-only) */}
-            <div>
-              <label className="block text-sm font-medium text-gray-400 mb-2">Email</label>
-              <input
-                type="email"
-                value={user.email}
-                disabled
-                className="w-full px-4 py-3 bg-[#271E37] border border-[#3f3556] rounded-lg text-white cursor-not-allowed opacity-60"
-              />
-              <p className="text-xs text-gray-500 mt-1">Email cannot be changed</p>
-            </div>
-
-            {/* Role (Read-only) */}
-            <div>
-              <label className="block text-sm font-medium text-gray-400 mb-2">Role</label>
-              <input
-                type="text"
-                value={getRoleName(user.role)}
-                disabled
-                className="w-full px-4 py-3 bg-[#271E37] border border-[#3f3556] rounded-lg text-white cursor-not-allowed opacity-60"
-              />
-            </div>
-
-            {/* First Name */}
-            {user.role !== 'vendor' && (
-              <div>
-                <label className="block text-sm font-medium text-gray-400 mb-2">First Name</label>
-                <input
-                  type="text"
-                  value={firstName}
-                  onChange={(e) => setFirstName(e.target.value)}
-                  disabled={!editing}
-                  className={`w-full px-4 py-3 bg-[#271E37] border border-[#3f3556] rounded-lg text-white focus:outline-none focus:border-[#7c3aed] transition-colors ${
-                    !editing ? 'cursor-not-allowed opacity-60' : ''
-                  }`}
-                  placeholder="Enter your first name"
-                />
-              </div>
+            {error && (
+              <Alert severity="error" onClose={() => setError(null)}>
+                {error}
+              </Alert>
             )}
 
-            {/* Last Name */}
-            {user.role !== 'vendor' && (
-              <div>
-                <label className="block text-sm font-medium text-gray-400 mb-2">Last Name</label>
-                <input
-                  type="text"
-                  value={lastName}
-                  onChange={(e) => setLastName(e.target.value)}
-                  disabled={!editing}
-                  className={`w-full px-4 py-3 bg-[#271E37] border border-[#3f3556] rounded-lg text-white focus:outline-none focus:border-[#7c3aed] transition-colors ${
-                    !editing ? 'cursor-not-allowed opacity-60' : ''
-                  }`}
-                  placeholder="Enter your last name"
-                />
-              </div>
-            )}
+            {/* Profile Content */}
+            <Grid container spacing={3}>
+              {/* Left Column - Profile Summary */}
+              <Grid size={{ xs: 12, md: 4 }}>
+                <Card
+                  sx={{
+                    borderRadius: 4,
+                    border: (theme) => `1px solid ${alpha(theme.palette.primary.main, isLight ? 0.08 : 0.2)}`,
+                    boxShadow: isLight ? '0 8px 32px rgba(15,23,42,0.08)' : '0 12px 40px rgba(5,5,15,0.6)',
+                  }}
+                >
+                  <CardContent sx={{ p: 3, textAlign: 'center' }}>
+                    <Avatar
+                      sx={{
+                        width: 120,
+                        height: 120,
+                        mx: 'auto',
+                        mb: 2,
+                        fontSize: '3rem',
+                        fontWeight: 700,
+                        background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+                        boxShadow: isLight ? '0 8px 24px rgba(102, 126, 234, 0.25)' : '0 8px 24px rgba(118, 75, 162, 0.4)',
+                      }}
+                    >
+                      {getDisplayName().charAt(0).toUpperCase()}
+                    </Avatar>
+                    <Typography variant="h5" sx={{ fontWeight: 700, mb: 1 }}>
+                      {getDisplayName()}
+                    </Typography>
+                    <Chip
+                      label={getRoleName(user.role)}
+                      color="primary"
+                      sx={{
+                        fontWeight: 600,
+                        borderRadius: 2,
+                        px: 1,
+                      }}
+                    />
+                    <Divider sx={{ my: 3 }} />
+                    <Stack spacing={2} alignItems="flex-start">
+                      <Stack direction="row" spacing={1.5} alignItems="center" sx={{ width: '100%' }}>
+                        <EmailIcon sx={{ color: 'text.secondary', fontSize: 20 }} />
+                        <Typography variant="body2" sx={{ color: 'text.secondary', wordBreak: 'break-all' }}>
+                          {user.email}
+                        </Typography>
+                      </Stack>
+                      {(user.gucId || user.studentOrStaffId) && (
+                        <Stack direction="row" spacing={1.5} alignItems="center" sx={{ width: '100%' }}>
+                          <BadgeIcon sx={{ color: 'text.secondary', fontSize: 20 }} />
+                          <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+                            {user.gucId || user.studentOrStaffId}
+                          </Typography>
+                        </Stack>
+                      )}
+                      {user.createdAt && (
+                        <Stack direction="row" spacing={1.5} alignItems="center" sx={{ width: '100%' }}>
+                          <CalendarTodayIcon sx={{ color: 'text.secondary', fontSize: 20 }} />
+                          <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+                            Member since {new Date(user.createdAt).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}
+                          </Typography>
+                        </Stack>
+                      )}
+                      {typeof user.wallet === 'number' && (
+                        <Stack direction="row" spacing={1.5} alignItems="center" sx={{ width: '100%' }}>
+                          <AccountBalanceWalletIcon sx={{ color: 'success.main', fontSize: 20 }} />
+                          <Typography variant="body2" sx={{ color: 'success.main', fontWeight: 700 }}>
+                            ${user.wallet.toFixed(2)}
+                          </Typography>
+                        </Stack>
+                      )}
+                    </Stack>
+                  </CardContent>
+                </Card>
+              </Grid>
 
-            {/* GUC ID */}
-            {(user.role === 'student' || user.role === 'staff' || user.role === 'ta' || user.role === 'professor') && (
-              <div>
-                <label className="block text-sm font-medium text-gray-400 mb-2">GUC ID</label>
-                <input
-                  type="text"
-                  value={gucId}
-                  onChange={(e) => setGucId(e.target.value)}
-                  disabled={!editing}
-                  className={`w-full px-4 py-3 bg-[#271E37] border border-[#3f3556] rounded-lg text-white focus:outline-none focus:border-[#7c3aed] transition-colors ${
-                    !editing ? 'cursor-not-allowed opacity-60' : ''
-                  }`}
-                  placeholder="Enter your GUC ID"
-                />
-              </div>
-            )}
+              {/* Right Column - Editable Information */}
+              <Grid size={{ xs: 12, md: 8 }}>
+                <Card
+                  sx={{
+                    borderRadius: 4,
+                    border: (theme) => `1px solid ${alpha(theme.palette.primary.main, isLight ? 0.08 : 0.2)}`,
+                    boxShadow: isLight ? '0 8px 32px rgba(15,23,42,0.08)' : '0 12px 40px rgba(5,5,15,0.6)',
+                  }}
+                >
+                  <CardContent sx={{ p: { xs: 3, md: 4 } }}>
+                    <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 3 }}>
+                      <Typography variant="h6" sx={{ fontWeight: 700 }}>
+                        Personal Information
+                      </Typography>
+                      {!editing ? (
+                        <Button
+                          variant="contained"
+                          startIcon={<EditIcon />}
+                          onClick={() => setEditing(true)}
+                          sx={{
+                            borderRadius: 999,
+                            px: 3,
+                            textTransform: 'none',
+                            fontWeight: 600,
+                          }}
+                        >
+                          Edit Profile
+                        </Button>
+                      ) : null}
+                    </Stack>
 
-            {/* Department */}
-            {(user.role === 'staff' || user.role === 'professor' || user.role === 'ta') && (
-              <div>
-                <label className="block text-sm font-medium text-gray-400 mb-2">Department</label>
-                <input
-                  type="text"
-                  value={department}
-                  onChange={(e) => setDepartment(e.target.value)}
-                  disabled={!editing}
-                  className={`w-full px-4 py-3 bg-[#271E37] border border-[#3f3556] rounded-lg text-white focus:outline-none focus:border-[#7c3aed] transition-colors ${
-                    !editing ? 'cursor-not-allowed opacity-60' : ''
-                  }`}
-                  placeholder="Enter your department"
-                />
-              </div>
-            )}
+                    <Stack spacing={3}>
+                      {/* First Name */}
+                      {user.role !== 'vendor' && (
+                        <TextField
+                          label="First Name"
+                          value={firstName}
+                          onChange={(e) => setFirstName(e.target.value)}
+                          disabled={!editing}
+                          fullWidth
+                          variant="outlined"
+                          placeholder="Enter your first name"
+                        />
+                      )}
 
-            {/* Company Name (Vendor only, read-only) */}
-            {user.role === 'vendor' && user.companyName && (
-              <div>
-                <label className="block text-sm font-medium text-gray-400 mb-2">Company Name</label>
-                <input
-                  type="text"
-                  value={user.companyName}
-                  disabled
-                  className="w-full px-4 py-3 bg-[#271E37] border border-[#3f3556] rounded-lg text-white cursor-not-allowed opacity-60"
-                />
-              </div>
-            )}
+                      {/* Last Name */}
+                      {user.role !== 'vendor' && (
+                        <TextField
+                          label="Last Name"
+                          value={lastName}
+                          onChange={(e) => setLastName(e.target.value)}
+                          disabled={!editing}
+                          fullWidth
+                          variant="outlined"
+                          placeholder="Enter your last name"
+                        />
+                      )}
 
-            {/* Wallet (if applicable) */}
-            {typeof user.wallet === 'number' && (
-              <div>
-                <label className="block text-sm font-medium text-gray-400 mb-2">Wallet Balance</label>
-                <div className="w-full px-4 py-3 bg-[#271E37] border border-[#3f3556] rounded-lg text-white opacity-60">
-                  <span className="text-2xl font-bold text-green-400">${user.wallet.toFixed(2)}</span>
-                </div>
-              </div>
-            )}
+                      {/* Department */}
+                      {(user.role === 'staff' || user.role === 'professor' || user.role === 'ta') && (
+                        <TextField
+                          label="Department"
+                          value={department}
+                          onChange={(e) => setDepartment(e.target.value)}
+                          disabled={!editing}
+                          fullWidth
+                          variant="outlined"
+                          placeholder="Enter your department"
+                          InputProps={{
+                            startAdornment: <BusinessIcon sx={{ mr: 1, color: 'text.secondary' }} />,
+                          }}
+                        />
+                      )}
 
-            {/* Member Since */}
-            {user.createdAt && (
-              <div>
-                <label className="block text-sm font-medium text-gray-400 mb-2">Member Since</label>
-                <input
-                  type="text"
-                  value={new Date(user.createdAt).toLocaleDateString('en-US', {
-                    year: 'numeric',
-                    month: 'long',
-                    day: 'numeric'
-                  })}
-                  disabled
-                  className="w-full px-4 py-3 bg-[#271E37] border border-[#3f3556] rounded-lg text-white cursor-not-allowed opacity-60"
-                />
-              </div>
-            )}
-          </div>
+                      {/* Company Name (Vendor only, read-only) */}
+                      {user.role === 'vendor' && user.companyName && (
+                        <TextField
+                          label="Company Name"
+                          value={user.companyName}
+                          disabled
+                          fullWidth
+                          variant="outlined"
+                          InputProps={{
+                            startAdornment: <BusinessIcon sx={{ mr: 1, color: 'text.secondary' }} />,
+                          }}
+                        />
+                      )}
 
-          {/* Action Buttons */}
-          {editing && (
-            <div className="flex gap-4 mt-8 pt-6 border-t border-[#271E37]">
-              <button
-                onClick={handleSave}
-                disabled={saving}
-                className="flex-1 bg-[#7c3aed] hover:bg-[#6d28d9] text-white px-6 py-3 rounded-lg transition-colors duration-200 font-medium disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {saving ? 'Saving...' : 'Save Changes'}
-              </button>
-              <button
-                onClick={handleCancel}
-                disabled={saving}
-                className="flex-1 bg-gray-600 hover:bg-gray-700 text-white px-6 py-3 rounded-lg transition-colors duration-200 font-medium disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                Cancel
-              </button>
-            </div>
-          )}
-        </div>
-      </div>
-    </div>
+                      {/* Action Buttons */}
+                      {editing && (
+                        <Stack direction="row" spacing={2} sx={{ pt: 2 }}>
+                          <Button
+                            variant="contained"
+                            color="primary"
+                            startIcon={saving ? <CircularProgress size={16} /> : <SaveIcon />}
+                            onClick={handleSave}
+                            disabled={saving}
+                            fullWidth
+                            sx={{
+                              borderRadius: 999,
+                              py: 1.5,
+                              textTransform: 'none',
+                              fontWeight: 600,
+                            }}
+                          >
+                            {saving ? 'Saving...' : 'Save Changes'}
+                          </Button>
+                          <Button
+                            variant="outlined"
+                            startIcon={<CloseIcon />}
+                            onClick={handleCancel}
+                            disabled={saving}
+                            fullWidth
+                            sx={{
+                              borderRadius: 999,
+                              py: 1.5,
+                              textTransform: 'none',
+                              fontWeight: 600,
+                            }}
+                          >
+                            Cancel
+                          </Button>
+                        </Stack>
+                      )}
+                    </Stack>
+                  </CardContent>
+                </Card>
+              </Grid>
+            </Grid>
+          </Stack>
+        </Container>
+      </Box>
+    </DashboardLayout>
   )
 }

@@ -228,7 +228,7 @@ export default function VendorPolls() {
                 boxShadow: tokens.shadow
               }}
             >
-              <CardContent sx={{ p: { xs: 3, md: 4 } }}>
+              <CardContent sx={{ p: { xs: 3, md: 0 } }}>
                 <Stack direction={{ xs: 'column', md: 'row' }} spacing={3} justifyContent="space-between" alignItems={{ xs: 'flex-start', md: 'center' }}>
                   <Stack direction="row" spacing={2} alignItems="center">
                     <Box

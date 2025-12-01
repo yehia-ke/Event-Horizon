@@ -19,7 +19,7 @@ import HomeIcon from '@mui/icons-material/Home';
 import StorefrontIcon from '@mui/icons-material/Storefront';
 import CardGiftcardIcon from '@mui/icons-material/CardGiftcard';
 import AssignmentTurnedInIcon from '@mui/icons-material/AssignmentTurnedIn';
-import PersonIcon from '@mui/icons-material/Person';
+import AccountBalanceWalletIcon from '@mui/icons-material/AccountBalanceWallet';
 import LogoutIcon from '@mui/icons-material/Logout';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
 import HelpOutlineIcon from '@mui/icons-material/HelpOutline';
@@ -129,15 +129,7 @@ export default function DashboardSidebar({
     setProfileMenuAnchor(null);
   }, []);
 
-  const handleProfileClick = React.useCallback(() => {
-    // Navigate vendor to nested profile, others to global profile
-    if (user?.role === 'vendor') {
-      navigate('/vendor/profile');
-    } else {
-      navigate('/profile');
-    }
-    handleProfileMenuClose();
-  }, [navigate, handleProfileMenuClose, user]);
+
 
   const handleLogoutClick = React.useCallback(() => {
     handleProfileMenuClose();
@@ -589,11 +581,16 @@ export default function DashboardSidebar({
         transformOrigin={{ vertical: 'bottom', horizontal: 'right' }}
         PaperProps={{ sx: { minWidth: 180, mt: -1 } }}
       >
-        <MenuItem onClick={handleProfileClick}>
+        <MenuItem disableRipple>
           <ListItemIcon sx={{ color: 'inherit' }}>
-            <PersonIcon fontSize="small" />
+            <AccountBalanceWalletIcon fontSize="small" />
           </ListItemIcon>
-          <ListItemText primary="Profile" />
+          <ListItemText 
+            primary="Wallet" 
+            secondary={`$${user?.wallet?.toFixed(2) || '0.00'}`}
+            primaryTypographyProps={{ fontWeight: 600 }}
+            secondaryTypographyProps={{ fontWeight: 700, color: 'success.main' }}
+          />
         </MenuItem>
         <Divider sx={{ my: 0.5 }} />
         <MenuItem onClick={handleLogoutClick}>
