@@ -28,13 +28,16 @@ const Card = styled(MuiCard)(({ theme }) => ({
   flexDirection: 'column',
   alignSelf: 'center',
   width: '100%',
-  padding: theme.spacing(4),
+  padding: theme.spacing(2),
   gap: theme.spacing(2),
-  margin: 'auto',
+   margin: '1rem auto',
+   maxHeight: 'calc(100vh - 2rem)',
+   overflow: 'auto',
   boxShadow:
     'hsla(220, 30%, 5%, 0.05) 0px 5px 15px 0px, hsla(220, 25%, 10%, 0.05) 0px 15px 35px -5px',
   [theme.breakpoints.up('sm')]: {
     maxWidth: '500px',
+    padding: theme.spacing(4),
   },
   ...theme.applyStyles('dark', {
     boxShadow:
@@ -43,10 +46,9 @@ const Card = styled(MuiCard)(({ theme }) => ({
 }));
 
 const PageContainer = styled(Stack)(({ theme }) => ({
-  height: '100dvh',
-  minHeight: '100dvh',
+  minHeight: '100vh',
   marginTop: 0,
-  overflow: 'hidden',
+  overflow: 'auto',
   position: 'relative',
   '&::before': {
     content: '""',
@@ -160,6 +162,56 @@ function InspirationContent() {
   );
 }
 
+// Helper function to compress images and convert to base64
+const compressImage = (file: File, maxSizeMB = 1): Promise<string> => {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.readAsDataURL(file);
+    reader.onload = (event) => {
+      const img = new Image();
+      img.src = event.target?.result as string;
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        let width = img.width;
+        let height = img.height;
+        
+        // Calculate new dimensions (max 1920px width)
+        const maxWidth = 1920;
+        if (width > maxWidth) {
+          height = (height * maxWidth) / width;
+          width = maxWidth;
+        }
+        
+        canvas.width = width;
+        canvas.height = height;
+        
+        const ctx = canvas.getContext('2d');
+        ctx?.drawImage(img, 0, 0, width, height);
+        
+        // Start with quality 0.8 and reduce if needed
+        let quality = 0.8;
+        const tryCompress = () => {
+          const base64 = canvas.toDataURL('image/jpeg', quality);
+          const sizeMB = (base64.length * 3) / (4 * 1024 * 1024); // Approximate size in MB
+          
+          // If size is acceptable or quality is already very low, use this version
+          if (sizeMB <= maxSizeMB || quality <= 0.3) {
+            resolve(base64);
+          } else {
+            // Reduce quality and try again
+            quality -= 0.1;
+            tryCompress();
+          }
+        };
+        
+        tryCompress();
+      };
+      img.onerror = () => reject(new Error('Failed to load image'));
+    };
+    reader.onerror = () => reject(new Error('Failed to read file'));
+  });
+};
+
 function Signup() {
   const navigate = useNavigate();
   const allowedRoles = ['student', 'staff', 'professor', 'ta', 'vendor'];
@@ -173,10 +225,56 @@ function Signup() {
   const [companyName, setCompanyName] = React.useState('');
   const [contactPhone, setContactPhone] = React.useState('');
   const [businessDescription, setBusinessDescription] = React.useState('');
-  const [taxCard, setTaxCard] = React.useState<File | null>(null);
-  const [logo, setLogo] = React.useState<File | null>(null);
+  const [taxCard, setTaxCard] = React.useState<string | null>(null);
+  const [taxCardName, setTaxCardName] = React.useState<string>('');
+  const [logo, setLogo] = React.useState<string | null>(null);
+  const [logoName, setLogoName] = React.useState<string>('');
   const [error, setError] = React.useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
+
+  const handleTaxCardChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    
+    setTaxCardName(file.name);
+    
+    try {
+      // If it's an image, compress it
+      if (file.type.startsWith('image/')) {
+        const compressed = await compressImage(file, 2); // Max 2MB
+        setTaxCard(compressed);
+      } else {
+        // PDF files - convert to base64
+        const reader = new FileReader();
+        reader.onload = () => {
+          setTaxCard(reader.result as string);
+        };
+        reader.onerror = () => {
+          setError('Failed to read PDF file. Please try again.');
+        };
+        reader.readAsDataURL(file);
+      }
+    } catch (error) {
+      console.error('Error processing tax card:', error);
+      setError('Failed to process tax card file. Please try again.');
+    }
+  };
+
+  const handleLogoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    
+    setLogoName(file.name);
+    
+    try {
+      // Compress logo images to max 1MB
+      const compressed = await compressImage(file, 1);
+      setLogo(compressed);
+    } catch (error) {
+      console.error('Error compressing logo:', error);
+      setError('Failed to process logo file. Please try again.');
+    }
+  };
 
   const validateFields = (): string | null => {
     if (!email) return 'Email is required';
@@ -225,19 +323,20 @@ function Signup() {
       setIsSubmitting(true);
 
       if (role === 'vendor') {
-        const formData = new FormData();
-        formData.append('email', email);
-        formData.append('password', password);
-        formData.append('role', role);
-        formData.append('companyName', companyName);
-        formData.append('firstName', firstName);
-        formData.append('lastName', lastName);
-        if (contactPhone) formData.append('contactPhone', contactPhone);
-        if (businessDescription) formData.append('businessDescription', businessDescription);
-        if (taxCard) formData.append('taxCard', taxCard);
-        if (logo) formData.append('logo', logo);
+        const payload: Record<string, unknown> = {
+          email,
+          password,
+          role,
+          companyName,
+          firstName,
+          lastName,
+        };
+        if (contactPhone) payload.contactPhone = contactPhone;
+        if (businessDescription) payload.businessDescription = businessDescription;
+        if (taxCard) payload.taxCard = taxCard;
+        if (logo) payload.logo = logo;
 
-        await registerWithoutLogin(formData);
+        await registerWithoutLogin(payload);
       } else {
         const payload: Record<string, unknown> = { email, password, role };
         payload.firstName = firstName;
@@ -307,8 +406,9 @@ function Signup() {
           width: { xs: '100%', md: '50%' },
           alignItems: 'center',
           justifyContent: 'center',
-          padding: 2,
+          padding: { xs: 2, sm: 3, md: 4 },
           overflow: 'auto',
+          maxHeight: '100vh',
         }}
       >
         <Card variant="outlined">
@@ -409,10 +509,10 @@ function Signup() {
                     type="file"
                     hidden
                     accept="image/*,.pdf"
-                    onChange={(e) => setTaxCard(e.target.files?.[0] || null)}
+                    onChange={handleTaxCardChange}
                   />
                 </Button>
-                {taxCard && <Typography variant="caption">{taxCard.name}</Typography>}
+                {taxCard && <Typography variant="caption">{taxCardName}</Typography>}
               </FormControl>
               <FormControl>
                 <FormLabel htmlFor="logo">Company Logo (Required)</FormLabel>
@@ -422,10 +522,10 @@ function Signup() {
                     type="file"
                     hidden
                     accept="image/*"
-                    onChange={(e) => setLogo(e.target.files?.[0] || null)}
+                    onChange={handleLogoChange}
                   />
                 </Button>
-                {logo && <Typography variant="caption">{logo.name}</Typography>}
+                {logo && <Typography variant="caption">{logoName}</Typography>}
               </FormControl>
             </>
           ) : (

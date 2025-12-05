@@ -5,6 +5,7 @@ import crypto from 'crypto';
 import { User } from '../models/User.js';
 import { SignupRequest } from '../models/SignupRequest.js';
 import { sendVerificationEmail } from '../utils/mailer.js';
+import { saveBase64File } from '../utils/base64Upload.js';
 
 const registerSchema = Joi.object({
   role: Joi.string().valid('student','staff','professor','ta','admin','events_office','vendor').required(),
@@ -16,6 +17,8 @@ const registerSchema = Joi.object({
   companyName: Joi.string().min(1).max(120).optional(),
   contactPhone: Joi.string().min(1).max(20).optional(),
   businessDescription: Joi.string().min(1).max(500).optional(),
+  taxCard: Joi.string().optional(), // base64 encoded
+  logo: Joi.string().optional(), // base64 encoded
   email: Joi.string().email().required(),
   password: Joi.string().min(6).required()
 });
@@ -99,12 +102,22 @@ export async function register(req, res, next) {
     if (value.contactPhone) createData.contactPhone = value.contactPhone;
     if (value.businessDescription) createData.businessDescription = value.businessDescription;
     
-    // For vendors, add file uploads if available
+    // For vendors, handle base64 file uploads
     if (value.role === 'vendor') {
-      const taxCardPath = req.files?.taxCard?.[0]?.path;
-      const logoPath = req.files?.logo?.[0]?.path;
-      if (taxCardPath) createData.taxCard = taxCardPath;
-      if (logoPath) createData.logo = logoPath;
+      try {
+        // Handle base64 encoded files
+        if (value.taxCard) {
+          const taxCardPath = saveBase64File(value.taxCard, 'vendor-documents', 'taxCard');
+          createData.taxCard = taxCardPath;
+        }
+        if (value.logo) {
+          const logoPath = saveBase64File(value.logo, 'vendor-documents', 'logo');
+          createData.logo = logoPath;
+        }
+      } catch (fileError) {
+        console.error('Error saving vendor files:', fileError);
+        return res.status(400).json({ message: 'Failed to process uploaded files' });
+      }
     }
 
     const user = await User.create(createData);
