@@ -38,6 +38,37 @@ function ensureDirs() {
 	}
 }
 
+// Recursively scan directory for files
+async function scanDirectory(dir, baseDir = dir) {
+	const results = [];
+	if (!fs.existsSync(dir)) return results;
+	
+	const entries = await fs.promises.readdir(dir, { withFileTypes: true });
+	for (const entry of entries) {
+		const fullPath = path.join(dir, entry.name);
+		if (entry.isDirectory()) {
+			// Recursively scan subdirectories
+			const subFiles = await scanDirectory(fullPath, baseDir);
+			results.push(...subFiles);
+		} else if (entry.isFile()) {
+			try {
+				const stat = await fs.promises.stat(fullPath);
+				// Store relative path from base directory
+				const relativePath = path.relative(baseDir, fullPath);
+				results.push({ 
+					name: relativePath.replace(/\\/g, '/'), // normalize path separators
+					size: stat.size, 
+					modifiedAt: stat.mtime,
+					fullPath: fullPath
+				});
+			} catch {
+				// skip unreadable
+			}
+		}
+	}
+	return results;
+}
+
 // List files
 router.get('/', authenticateToken, requireAdminOrEventsOffice, async (req, res) => {
 	try {
@@ -45,22 +76,22 @@ router.get('/', authenticateToken, requireAdminOrEventsOffice, async (req, res) 
 		const dirs = getCandidateDirs();
 		const seen = new Set();
 		const files = [];
+		
 		for (const dir of dirs) {
-			if (!fs.existsSync(dir)) continue;
-			const entries = await fs.promises.readdir(dir, { withFileTypes: true });
-			for (const e of entries) {
-				if (!e.isFile()) continue;
-				if (seen.has(e.name)) continue; // first occurrence wins
-				const full = path.join(dir, e.name);
-				try {
-					const stat = await fs.promises.stat(full);
-					files.push({ name: e.name, size: stat.size, modifiedAt: stat.mtime });
-					seen.add(e.name);
-				} catch {
-					// skip unreadable
-				}
+			const foundFiles = await scanDirectory(dir);
+			for (const file of foundFiles) {
+				// Use filename without directory path for deduplication
+				const fileName = path.basename(file.name);
+				if (seen.has(fileName)) continue; // first occurrence wins
+				files.push({ 
+					name: file.name, 
+					size: file.size, 
+					modifiedAt: file.modifiedAt 
+				});
+				seen.add(fileName);
 			}
 		}
+		
 		res.json({ files });
 	} catch (err) {
 		console.error('[documents] list error', err);
@@ -69,16 +100,28 @@ router.get('/', authenticateToken, requireAdminOrEventsOffice, async (req, res) 
 });
 
 // Download or view one file
-router.get('/:name', authenticateToken, requireAdminOrEventsOffice, async (req, res) => {
+router.get('/:name(*)', authenticateToken, requireAdminOrEventsOffice, async (req, res) => {
 	try {
 		ensureDirs();
-		const safeName = path.basename(req.params.name || '');
+		// Support paths with subdirectories (e.g., "attendee-ids/file.pdf")
+		const requestedPath = req.params.name || '';
+		
+		// Normalize path and prevent directory traversal
+		const normalizedPath = path.normalize(requestedPath).replace(/^(\.\.(\/|\\|$))+/, '');
+		const safeName = path.basename(normalizedPath);
+		
 		const dirs = getCandidateDirs();
 		let full = '';
+		
 		for (const dir of dirs) {
-			const p = path.join(dir, safeName);
-			if (p.startsWith(dir) && fs.existsSync(p)) { full = p; break; }
+			const p = path.join(dir, normalizedPath);
+			// Security check: ensure the resolved path is within the allowed directory
+			if (p.startsWith(dir + path.sep) && fs.existsSync(p)) { 
+				full = p; 
+				break; 
+			}
 		}
+		
 		if (!full) return res.status(404).json({ message: 'File not found' });
 
 		const inline = String(req.query.inline || '').toLowerCase() === '1';

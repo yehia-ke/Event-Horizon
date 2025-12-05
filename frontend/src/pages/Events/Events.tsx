@@ -143,6 +143,7 @@ export default function Events() {
   const [salesData, setSalesData] = useState<SalesReportEvent[]>([])
   const [salesSummary, setSalesSummary] = useState({ totalRevenue: 0, totalPaidAttendees: 0, totalRegisteredAttendees: 0 })
   const [exportingEventId, setExportingEventId] = useState<string | null>(null)
+  const [salesSortBy, setSalesSortBy] = useState<'revenue:asc' | 'revenue:desc' | ''>('')
 
   // Modal state
   const [selectedEvent, setSelectedEvent] = useState<Event | null>(null)
@@ -1449,68 +1450,87 @@ export default function Events() {
 
           {/* Sales Summary (only when in sales report view) */}
           {showReports && reportView === 'sales' && (currentUserType === 'events_office' || currentUserType === 'admin') && (
-            <Grid container spacing={2}>
-              <Grid size={{ xs: 12, sm: 6, md: 4 }}>
-                <Card sx={{
-                  borderRadius: 4,
-                  border: (theme) => `1px solid ${alpha(theme.palette.primary.main, theme.palette.mode === 'light' ? 0.08 : 0.2)}`,
-                  boxShadow: (theme) => theme.palette.mode === 'light' 
-                    ? '0 8px 32px rgba(15,23,42,0.08)' 
-                    : '0 12px 40px rgba(5,5,15,0.6)',
-                  bgcolor: (theme) => theme.palette.mode === 'light'
-                    ? alpha(theme.palette.background.paper, 0.95)
-                    : alpha(theme.palette.background.paper, 0.85),
-                  backdropFilter: 'blur(20px)',
-                }}>
-                  <CardContent>
-                    <Typography variant="body2" color="text.secondary">Total Revenue</Typography>
-                    <Typography variant="h4" sx={{ color: 'success.main', fontWeight: 600, mt: 1 }}>
-                      ${salesSummary.totalRevenue.toFixed(2)}
-                    </Typography>
-                  </CardContent>
-                </Card>
+            <>
+              <Grid container spacing={2}>
+                <Grid size={{ xs: 12, sm: 6, md: 4 }}>
+                  <Card sx={{
+                    borderRadius: 4,
+                    border: (theme) => `1px solid ${alpha(theme.palette.primary.main, theme.palette.mode === 'light' ? 0.08 : 0.2)}`,
+                    boxShadow: (theme) => theme.palette.mode === 'light' 
+                      ? '0 8px 32px rgba(15,23,42,0.08)' 
+                      : '0 12px 40px rgba(5,5,15,0.6)',
+                    bgcolor: (theme) => theme.palette.mode === 'light'
+                      ? alpha(theme.palette.background.paper, 0.95)
+                      : alpha(theme.palette.background.paper, 0.85),
+                    backdropFilter: 'blur(20px)',
+                  }}>
+                    <CardContent>
+                      <Typography variant="body2" color="text.secondary">Total Revenue</Typography>
+                      <Typography variant="h4" sx={{ color: 'success.main', fontWeight: 600, mt: 1 }}>
+                        ${salesSummary.totalRevenue.toFixed(2)}
+                      </Typography>
+                    </CardContent>
+                  </Card>
+                </Grid>
+                <Grid size={{ xs: 12, sm: 6, md: 4 }}>
+                  <Card sx={{
+                    borderRadius: 4,
+                    border: (theme) => `1px solid ${alpha(theme.palette.primary.main, theme.palette.mode === 'light' ? 0.08 : 0.2)}`,
+                    boxShadow: (theme) => theme.palette.mode === 'light' 
+                      ? '0 8px 32px rgba(15,23,42,0.08)' 
+                      : '0 12px 40px rgba(5,5,15,0.6)',
+                    bgcolor: (theme) => theme.palette.mode === 'light'
+                      ? alpha(theme.palette.background.paper, 0.95)
+                      : alpha(theme.palette.background.paper, 0.85),
+                    backdropFilter: 'blur(20px)',
+                  }}>
+                    <CardContent>
+                      <Typography variant="body2" color="text.secondary">Paid Attendees</Typography>
+                      <Typography variant="h4" sx={{ color: 'info.main', fontWeight: 600, mt: 1 }}>
+                        {salesSummary.totalPaidAttendees}
+                      </Typography>
+                    </CardContent>
+                  </Card>
+                </Grid>
+                <Grid size={{ xs: 12, sm: 6, md: 4 }}>
+                  <Card sx={{
+                    borderRadius: 4,
+                    border: (theme) => `1px solid ${alpha(theme.palette.primary.main, theme.palette.mode === 'light' ? 0.08 : 0.2)}`,
+                    boxShadow: (theme) => theme.palette.mode === 'light' 
+                      ? '0 8px 32px rgba(15,23,42,0.08)' 
+                      : '0 12px 40px rgba(5,5,15,0.6)',
+                    bgcolor: (theme) => theme.palette.mode === 'light'
+                      ? alpha(theme.palette.background.paper, 0.95)
+                      : alpha(theme.palette.background.paper, 0.85),
+                    backdropFilter: 'blur(20px)',
+                  }}>
+                    <CardContent>
+                      <Typography variant="body2" color="text.secondary">Total Registered</Typography>
+                      <Typography variant="h4" sx={{ color: 'primary.main', fontWeight: 600, mt: 1 }}>
+                        {salesSummary.totalRegisteredAttendees}
+                      </Typography>
+                    </CardContent>
+                  </Card>
+                </Grid>
               </Grid>
-              <Grid size={{ xs: 12, sm: 6, md: 4 }}>
-                <Card sx={{
-                  borderRadius: 4,
-                  border: (theme) => `1px solid ${alpha(theme.palette.primary.main, theme.palette.mode === 'light' ? 0.08 : 0.2)}`,
-                  boxShadow: (theme) => theme.palette.mode === 'light' 
-                    ? '0 8px 32px rgba(15,23,42,0.08)' 
-                    : '0 12px 40px rgba(5,5,15,0.6)',
-                  bgcolor: (theme) => theme.palette.mode === 'light'
-                    ? alpha(theme.palette.background.paper, 0.95)
-                    : alpha(theme.palette.background.paper, 0.85),
-                  backdropFilter: 'blur(20px)',
-                }}>
-                  <CardContent>
-                    <Typography variant="body2" color="text.secondary">Paid Attendees</Typography>
-                    <Typography variant="h4" sx={{ color: 'info.main', fontWeight: 600, mt: 1 }}>
-                      {salesSummary.totalPaidAttendees}
-                    </Typography>
-                  </CardContent>
-                </Card>
-              </Grid>
-              <Grid size={{ xs: 12, sm: 6, md: 4 }}>
-                <Card sx={{
-                  borderRadius: 4,
-                  border: (theme) => `1px solid ${alpha(theme.palette.primary.main, theme.palette.mode === 'light' ? 0.08 : 0.2)}`,
-                  boxShadow: (theme) => theme.palette.mode === 'light' 
-                    ? '0 8px 32px rgba(15,23,42,0.08)' 
-                    : '0 12px 40px rgba(5,5,15,0.6)',
-                  bgcolor: (theme) => theme.palette.mode === 'light'
-                    ? alpha(theme.palette.background.paper, 0.95)
-                    : alpha(theme.palette.background.paper, 0.85),
-                  backdropFilter: 'blur(20px)',
-                }}>
-                  <CardContent>
-                    <Typography variant="body2" color="text.secondary">Total Registered</Typography>
-                    <Typography variant="h4" sx={{ color: 'primary.main', fontWeight: 600, mt: 1 }}>
-                      {salesSummary.totalRegisteredAttendees}
-                    </Typography>
-                  </CardContent>
-                </Card>
-              </Grid>
-            </Grid>
+              
+              {/* Sort Controls for Sales Report */}
+              <Box sx={{ display: 'flex', justifyContent: 'flex-end', mt: 2 }}>
+                <TextField
+                  select
+                  value={salesSortBy}
+                  onChange={e => setSalesSortBy(e.target.value as any)}
+                  label="Sort By Revenue"
+                  variant="outlined"
+                  size="small"
+                  sx={{ minWidth: 200 }}
+                >
+                  <MenuItem value="">Default</MenuItem>
+                  <MenuItem value="revenue:asc">Revenue ↑ (lowest first)</MenuItem>
+                  <MenuItem value="revenue:desc">Revenue ↓ (highest first)</MenuItem>
+                </TextField>
+              </Box>
+            </>
           )}
 
           {/* Banner with Search and Filters */}
@@ -1832,7 +1852,16 @@ export default function Events() {
                   </thead>
                   <tbody>
                     {reportView === 'sales' ? (
-                      salesData.map((sale) => (
+                      [...salesData]
+                        .sort((a, b) => {
+                          if (salesSortBy === 'revenue:asc') {
+                            return a.revenue - b.revenue
+                          } else if (salesSortBy === 'revenue:desc') {
+                            return b.revenue - a.revenue
+                          }
+                          return 0
+                        })
+                        .map((sale) => (
                         <tr key={sale.eventId}>
                           <td>
                             <Box>

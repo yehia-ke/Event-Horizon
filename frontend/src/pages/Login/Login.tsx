@@ -133,9 +133,6 @@ function InspirationContent() {
         <Box sx={{ display: { xs: 'none', md: 'flex' } }}>
           <SitemarkIcon />
         </Box>
-        <Typography variant="overline" sx={{ letterSpacing: 2, opacity: 0.9 }}>
-          Event Horizon
-        </Typography>
         <Typography variant="h4" sx={{ fontWeight: 700 }}>
           Build unforgettable student experiences.
         </Typography>
