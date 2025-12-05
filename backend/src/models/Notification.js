@@ -28,6 +28,7 @@ const notificationSchema = new mongoose.Schema({
       'workshop_approved',
       'workshop_rejected',
       'workshop_published',
+      'workshop_certificates_sent',
       'edit_requested'
     ], 
     required: true 

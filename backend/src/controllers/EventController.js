@@ -803,6 +803,16 @@ export async function approveWorkshop(req, res, next) {
         'Event'
       );
       console.log(`✅ Approval notification sent to professor: ${professorName}`);
+      
+      // Send email notification to professor
+      const { sendProfessorWorkshopStatusEmail } = await import('../utils/mailer.js');
+      await sendProfessorWorkshopStatusEmail(
+        professor.email,
+        professorName,
+        event.eventName,
+        'approved'
+      );
+      console.log(`📧 Approval email sent to professor: ${professor.email}`);
     } catch (notificationError) {
       console.error('❌ Failed to send approval notification:', notificationError);
       // Don't fail the request if notification fails
@@ -851,6 +861,16 @@ export async function publishWorkshop(req, res, next) {
         'Event'
       );
       console.log(`✅ Published notification sent to professor: ${professorName}`);
+      
+      // Send email notification to professor
+      const { sendProfessorWorkshopStatusEmail } = await import('../utils/mailer.js');
+      await sendProfessorWorkshopStatusEmail(
+        professor.email,
+        professorName,
+        event.eventName,
+        'published'
+      );
+      console.log(`📧 Published email sent to professor: ${professor.email}`);
     } catch (notificationError) {
       console.error('❌ Failed to send published notification:', notificationError);
       // Don't fail the request if notification fails
@@ -904,6 +924,16 @@ export async function rejectWorkshop(req, res, next) {
         'Event'
       );
       console.log(`✅ Rejection notification sent to professor: ${professorName}`);
+      
+      // Send email notification to professor
+      const { sendProfessorWorkshopStatusEmail } = await import('../utils/mailer.js');
+      await sendProfessorWorkshopStatusEmail(
+        professor.email,
+        professorName,
+        event.eventName,
+        'rejected'
+      );
+      console.log(`📧 Rejection email sent to professor: ${professor.email}`);
     } catch (notificationError) {
       console.error('❌ Failed to send rejection notification:', notificationError);
       // Don't fail the request if notification fails

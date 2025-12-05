@@ -169,36 +169,255 @@ export async function getUnreadCount(req, res, next) {
   }
 }
 
-// Placeholder functions for vendor request notifications
+// Get vendor request notifications for admin and events office
 export async function getVendorRequestNotifications(req, res, next) {
   try {
-    res.json({ notifications: [] });
+    const userId = req.user.id;
+    const user = req.user;
+    
+    // Check if user is admin or events office
+    if (!['admin', 'events_office'].includes(user.role)) {
+      return res.status(403).json({ message: 'Access denied' });
+    }
+    
+    const { isRead } = req.query;
+    let query = {
+      user: userId,
+      type: { $in: ['vendor_request_pending', 'vendor_request_approved', 'vendor_request_rejected'] }
+    };
+    
+    if (isRead !== undefined) {
+      query.isRead = isRead === 'true';
+    }
+    
+    const notifications = await Notification.find(query)
+      .sort({ createdAt: -1 })
+      .limit(50);
+    
+    console.log(`📋 Found ${notifications.length} vendor request notifications for user ${userId}`);
+    
+    res.json({ notifications });
   } catch (error) {
+    console.error('Error getting vendor request notifications:', error);
     next(error);
   }
 }
 
 export async function getUnreadVendorRequestCount(req, res, next) {
   try {
-    res.json({ count: 0 });
+    const userId = req.user.id;
+    const user = req.user;
+    
+    // Check if user is admin or events office
+    if (!['admin', 'events_office'].includes(user.role)) {
+      return res.json({ count: 0 });
+    }
+    
+    const count = await Notification.countDocuments({
+      user: userId,
+      type: { $in: ['vendor_request_pending', 'vendor_request_approved', 'vendor_request_rejected'] },
+      isRead: false
+    });
+    
+    console.log(`📊 Vendor request unread count for user ${userId}: ${count}`);
+    
+    res.json({ count });
   } catch (error) {
+    console.error('Error getting vendor request unread count:', error);
     next(error);
   }
 }
 
 export async function getLoyaltyProgramNotifications(req, res, next) {
   try {
-    res.json({ notifications: [] });
+    const userId = req.user.id;
+    const user = req.user;
+    
+    // Check if user is admin or events office
+    if (!['admin', 'events_office'].includes(user.role)) {
+      return res.status(403).json({ message: 'Access denied' });
+    }
+    
+    const { isRead } = req.query;
+    let query = {
+      user: userId,
+      type: { $in: ['loyalty_program_pending', 'loyalty_program_approved', 'loyalty_program_rejected', 'new_loyalty_partner'] }
+    };
+    
+    if (isRead !== undefined) {
+      query.isRead = isRead === 'true';
+    }
+    
+    const notifications = await Notification.find(query)
+      .sort({ createdAt: -1 })
+      .limit(50);
+    
+    console.log(`💳 Found ${notifications.length} loyalty program notifications for user ${userId}`);
+    
+    res.json({ notifications });
   } catch (error) {
+    console.error('Error getting loyalty program notifications:', error);
     next(error);
   }
 }
 
 export async function getUnreadLoyaltyProgramCount(req, res, next) {
   try {
-    res.json({ count: 0 });
+    const userId = req.user.id;
+    const user = req.user;
+    
+    // Check if user is admin or events office
+    if (!['admin', 'events_office'].includes(user.role)) {
+      return res.json({ count: 0 });
+    }
+    
+    const count = await Notification.countDocuments({
+      user: userId,
+      type: { $in: ['loyalty_program_pending', 'loyalty_program_approved', 'loyalty_program_rejected', 'new_loyalty_partner'] },
+      isRead: false
+    });
+    
+    console.log(`💳 Loyalty program unread count for user ${userId}: ${count}`);
+    
+    res.json({ count });
   } catch (error) {
+    console.error('Error getting all unread count:', error);
     next(error);
+  }
+}
+
+// Create notification for vendor registration
+export async function createVendorNotification(vendorData, status = 'pending') {
+  try {
+    const { companyName, contactPerson } = vendorData;
+    let notificationType, message, actionRequired;
+    
+    switch (status) {
+      case 'pending':
+        notificationType = 'vendor_request_pending';
+        message = `New vendor registration: ${companyName} (Contact: ${contactPerson})`;
+        actionRequired = 'review_vendor_request';
+        break;
+      case 'approved':
+        notificationType = 'vendor_request_approved';
+        message = `Vendor approved: ${companyName}`;
+        actionRequired = 'none';
+        break;
+      case 'rejected':
+        notificationType = 'vendor_request_rejected';
+        message = `Vendor rejected: ${companyName}`;
+        actionRequired = 'none';
+        break;
+    }
+    
+    // Get all admin and events office users
+    const adminUsers = await User.find({ role: { $in: ['admin', 'events_office'] } });
+    
+    // Create notifications for all admin and events office users
+    const notifications = await Promise.all(
+      adminUsers.map(admin => {
+        return Notification.create({
+          user: admin._id,
+          type: notificationType,
+          message,
+          actionRequired,
+          metadata: {
+            companyName,
+            contactPerson,
+            vendorData: JSON.stringify(vendorData)
+          }
+        });
+      })
+    );
+    
+    console.log(`📧 Created ${notifications.length} vendor notifications for status: ${status}`);
+    
+    return notifications;
+  } catch (error) {
+    console.error('Error creating vendor notification:', error);
+    throw error;
+  }
+}
+
+// Create notification for loyalty program requests
+export async function createLoyaltyProgramNotification(partnerData, status = 'pending') {
+  try {
+    const { partnerName, contactPerson } = partnerData;
+    let notificationType, message, actionRequired;
+    
+    switch (status) {
+      case 'pending':
+        notificationType = 'loyalty_program_pending';
+        message = `New loyalty partner request: ${partnerName} (Contact: ${contactPerson})`;
+        actionRequired = 'review_loyalty_request';
+        break;
+      case 'approved':
+        notificationType = 'loyalty_program_approved';
+        message = `Loyalty partner approved: ${partnerName}`;
+        actionRequired = 'none';
+        break;
+      case 'rejected':
+        notificationType = 'loyalty_program_rejected';
+        message = `Loyalty partner rejected: ${partnerName}`;
+        actionRequired = 'none';
+        break;
+      case 'new_partner':
+        notificationType = 'new_loyalty_partner';
+        message = `New loyalty partner available: ${partnerName}`;
+        actionRequired = 'none';
+        break;
+    }
+    
+    // Get all admin and events office users for approval notifications
+    if (status === 'pending' || status === 'approved' || status === 'rejected') {
+      const adminUsers = await User.find({ role: { $in: ['admin', 'events_office'] } });
+      
+      const notifications = await Promise.all(
+        adminUsers.map(admin => {
+          return Notification.create({
+            user: admin._id,
+            type: notificationType,
+            message,
+            actionRequired,
+            metadata: {
+              partnerName,
+              contactPerson,
+              partnerData: JSON.stringify(partnerData)
+            }
+          });
+        })
+      );
+      
+      console.log(`💳 Created ${notifications.length} loyalty program notifications for status: ${status}`);
+      return notifications;
+    }
+    
+    // For new partner announcements, notify students and staff
+    if (status === 'new_partner') {
+      const users = await User.find({ role: { $in: ['student', 'staff'] } });
+      
+      const notifications = await Promise.all(
+        users.map(user => {
+          return Notification.create({
+            user: user._id,
+            type: notificationType,
+            message,
+            actionRequired,
+            metadata: {
+              partnerName,
+              partnerData: JSON.stringify(partnerData)
+            }
+          });
+        })
+      );
+      
+      console.log(`💳 Created ${notifications.length} new loyalty partner announcements`);
+      return notifications;
+    }
+    
+  } catch (error) {
+    console.error('Error creating loyalty program notification:', error);
+    throw error;
   }
 }
 
@@ -313,5 +532,117 @@ export async function createEventReminders() {
     }
   } catch (error) {
     console.error('❌ Error creating event reminders:', error);
+  }
+}
+
+// Automatically send certificates for workshops that have just finished
+export async function sendAutomaticWorkshopCertificates() {
+  try {
+    const now = new Date();
+    const fiveMinutesAgo = new Date(now.getTime() - 5 * 60 * 1000); // 5 minutes ago
+    
+    // Import Event model properly
+    const { default: Event } = await import('../models/Event.js');
+    
+    const completedWorkshops = await Event.find({
+      eventType: 'workshop',
+      status: 'published', // Only published workshops
+      endTime: {
+        $gte: fiveMinutesAgo,
+        $lte: now
+      },
+      certificatesSent: { $ne: true } // Certificates not sent yet
+    }).populate('participants').populate('professorParticipants');
+    
+    if (completedWorkshops.length > 0) {
+      console.log(`🔍 Checking for completed workshops... Found ${completedWorkshops.length} workshops to process`);
+    }
+    
+    for (const workshop of completedWorkshops) {
+      try {
+        console.log(`📧 Auto-sending certificates for workshop: ${workshop.eventName}`);
+        
+        const workshopDetails = {
+          workshopName: workshop.eventName,
+          startTime: workshop.startTime,
+          endTime: workshop.endTime,
+          location: workshop.location
+        };
+        
+        const emailsSent = [];
+        const emailsFailed = [];
+        
+        // Import sendCertificateEmail function
+        const { sendCertificateEmail } = await import('../utils/mailer.js');
+        
+        // Send certificates to regular participants (students, staff, TAs)
+        if (workshop.participants && workshop.participants.length > 0) {
+          for (const participant of workshop.participants) {
+            try {
+              const userDetails = {
+                firstName: participant.firstName,
+                lastName: participant.lastName,
+                name: participant.name
+              };
+              
+              await sendCertificateEmail(participant.email, userDetails, workshopDetails);
+              emailsSent.push(participant.email);
+              console.log(`✅ Certificate sent to participant: ${participant.email}`);
+            } catch (err) {
+              console.error(`❌ Failed to send certificate to ${participant.email}:`, err);
+              emailsFailed.push(participant.email);
+            }
+          }
+        }
+        
+        // Send certificates to professor participants
+        if (workshop.professorParticipants && workshop.professorParticipants.length > 0) {
+          for (const professor of workshop.professorParticipants) {
+            try {
+              const userDetails = {
+                firstName: professor.firstName,
+                lastName: professor.lastName,
+                name: professor.name
+              };
+              
+              await sendCertificateEmail(professor.email, userDetails, workshopDetails);
+              emailsSent.push(professor.email);
+              console.log(`✅ Certificate sent to professor: ${professor.email}`);
+            } catch (err) {
+              console.error(`❌ Failed to send certificate to ${professor.email}:`, err);
+              emailsFailed.push(professor.email);
+            }
+          }
+        }
+        
+        // Mark certificates as sent
+        workshop.certificatesSent = true;
+        await workshop.save();
+        
+        console.log(`🎓 Auto-certificates sent for "${workshop.eventName}": ${emailsSent.length} success, ${emailsFailed.length} failed`);
+        
+        // Create notification for the workshop owner (professor who created it)
+        if (workshop.ownerId) {
+          try {
+            await createNotification(
+              workshop.ownerId,
+              'workshop_certificates_sent',
+              'Workshop Certificates Sent 🎓',
+              `Certificates have been automatically sent to all ${emailsSent.length} participants of your workshop "${workshop.eventName}".`,
+              workshop._id,
+              'Event'
+            );
+          } catch (notificationError) {
+            console.error('❌ Failed to send certificate notification to professor:', notificationError);
+          }
+        }
+        
+      } catch (error) {
+        console.error(`❌ Error processing workshop ${workshop._id}:`, error);
+      }
+    }
+    
+  } catch (error) {
+    console.error('❌ Error in automatic certificate sending:', error);
   }
 }

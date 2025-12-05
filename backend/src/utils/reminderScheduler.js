@@ -1,4 +1,4 @@
-import { createEventReminders } from '../controllers/notificationController.js';
+import { createEventReminders, sendAutomaticWorkshopCertificates } from '../controllers/notificationController.js';
 
 // Run every 1 minute
 const INTERVAL_MS = 60 * 1000;
@@ -12,10 +12,12 @@ export function startReminderScheduler() {
   
   // Run immediately on startup
   createEventReminders();
+  sendAutomaticWorkshopCertificates();
   
   // Then run every minute
   reminderInterval = setInterval(() => {
     createEventReminders();
+    sendAutomaticWorkshopCertificates();
   }, INTERVAL_MS);
 }
 

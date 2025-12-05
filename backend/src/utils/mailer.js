@@ -210,7 +210,7 @@ If you believe this was done in error, please contact support.
   }
 }
 
-export async function sendStatusEmail(to, subject, text) {
+export async function sendStatusEmail(to, subject, text, html = null) {
   if (!transporter) {
     console.log('[mailer] SMTP not configured; logging status email instead')
     console.log('[mailer] status email to', to, 'subject:', subject, 'text:', text)
@@ -224,11 +224,154 @@ export async function sendStatusEmail(to, subject, text) {
       subject,
       text
     }
+    
+    // Add HTML if provided
+    if (html) {
+      mailOptions.html = html
+    }
+    
     console.log('[mailer] sending status mail', { to: mailOptions.to, from: mailOptions.from })
     const info = await transporter.sendMail(mailOptions)
     console.log('[mailer] sendMail result:', info && (info.messageId || info.response) ? (info.messageId || info.response) : info)
   } catch (err) {
     console.error('[mailer] smtp send failed when sending status email:')
+    if (err && err.stack) console.error(err.stack)
+    else console.error(err)
+  }
+}
+
+// Enhanced vendor application status email with HTML formatting
+export async function sendVendorStatusEmail(to, status, vendorData) {
+  if (!transporter) {
+    console.log('[mailer] SMTP not configured; logging vendor status email instead')
+    console.log('[mailer] vendor status email to', to, 'status:', status, 'data:', vendorData)
+    return
+  }
+
+  const { contactPerson, eventName, eventType, responseMessage, feeAmount, paymentDeadline } = vendorData
+  
+  let subject, html, text
+  
+  if (status === 'accepted') {
+    subject = `✅ Your ${eventType} application has been approved!`
+    const deadline = paymentDeadline ? new Date(paymentDeadline).toLocaleDateString() : 'Within 3 days'
+    
+    html = `
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; background-color: #f9f9f9;">
+        <div style="background-color: #059669; color: white; padding: 25px; border-radius: 8px 8px 0 0;">
+          <h2 style="margin: 0; font-size: 24px;">🎉 Application Approved!</h2>
+        </div>
+        <div style="background-color: white; padding: 30px; border-radius: 0 0 8px 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
+          <p style="font-size: 16px; color: #333;">Hello ${contactPerson || 'Vendor'},</p>
+          
+          <p style="font-size: 16px; color: #333; line-height: 1.6;">Congratulations! Your application for <strong style="color: #a78bfa;">${eventName || 'the event'}</strong> has been <strong style="color: #059669;">approved</strong>.</p>
+          
+          ${responseMessage ? `<div style="background-color: #f0f9ff; border-left: 4px solid: #0ea5e9; padding: 15px; margin: 20px 0; border-radius: 4px;"><p style="margin: 0; color: #0369a1;"><strong>Message from Events Office:</strong><br/>${responseMessage}</p></div>` : ''}
+          
+          <div style="background-color: #fef3c7; border-left: 4px solid #f59e0b; padding: 20px; margin: 25px 0; border-radius: 4px;">
+            <h3 style="margin-top: 0; color: #92400e; font-size: 18px;">📋 Next Steps:</h3>
+            ${feeAmount ? `<p style="margin: 10px 0; color: #92400e;"><strong>Participation Fee:</strong> $${feeAmount}</p>` : ''}
+            <p style="margin: 10px 0; color: #92400e;"><strong>Payment Deadline:</strong> ${deadline}</p>
+            <p style="margin: 10px 0; color: #92400e;">Please complete your payment to confirm your participation. You will receive QR codes for your attendees after payment is processed.</p>
+          </div>
+          
+          <div style="text-align: center; margin: 30px 0;">
+            <a href="${process.env.FRONTEND_URL || 'http://localhost:5173'}/vendor/applications" 
+               style="background-color: #a78bfa; color: white; padding: 12px 30px; text-decoration: none; border-radius: 6px; display: inline-block; font-weight: bold;">View My Applications</a>
+          </div>
+          
+          <p style="color: #666; font-size: 14px; margin-top: 30px;">If you have any questions, please contact the Events Office.</p>
+          <p style="color: #666; font-size: 14px; margin-bottom: 0;">Best regards,<br/>Event Horizon Team</p>
+        </div>
+      </div>
+    `
+    
+    text = `Hello ${contactPerson || 'Vendor'},\n\nCongratulations! Your application for ${eventName || 'the event'} has been approved.\n\n${responseMessage ? `Message from Events Office: ${responseMessage}\n\n` : ''}Next Steps:\n${feeAmount ? `- Participation Fee: $${feeAmount}\n` : ''}- Payment Deadline: ${deadline}\n- Complete payment to confirm participation\n- QR codes will be sent after payment\n\nRegards,\nEvent Horizon Team`
+    
+  } else if (status === 'rejected') {
+    subject = `❌ Your ${eventType} application status update`
+    
+    html = `
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; background-color: #f9f9f9;">
+        <div style="background-color: #dc2626; color: white; padding: 25px; border-radius: 8px 8px 0 0;">
+          <h2 style="margin: 0; font-size: 24px;">📋 Application Update</h2>
+        </div>
+        <div style="background-color: white; padding: 30px; border-radius: 0 0 8px 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
+          <p style="font-size: 16px; color: #333;">Hello ${contactPerson || 'Vendor'},</p>
+          
+          <p style="font-size: 16px; color: #333; line-height: 1.6;">We regret to inform you that your application for <strong>${eventName || 'the event'}</strong> has been declined.</p>
+          
+          ${responseMessage ? `<div style="background-color: #fef2f2; border-left: 4px solid #dc2626; padding: 15px; margin: 20px 0; border-radius: 4px;"><p style="margin: 0; color: #991b1b;"><strong>Feedback:</strong><br/>${responseMessage}</p></div>` : ''}
+          
+          <div style="background-color: #f0f9ff; border-left: 4px solid #0ea5e9; padding: 20px; margin: 25px 0; border-radius: 4px;">
+            <h3 style="margin-top: 0; color: #0369a1; font-size: 16px;">💡 What's Next?</h3>
+            <p style="margin: 5px 0; color: #0369a1;">• Check our upcoming events for other opportunities</p>
+            <p style="margin: 5px 0; color: #0369a1;">• Review the feedback and consider reapplying</p>
+            <p style="margin: 5px 0; color: #0369a1;">• Contact the Events Office for guidance</p>
+          </div>
+          
+          <div style="text-align: center; margin: 30px 0;">
+            <a href="${process.env.FRONTEND_URL || 'http://localhost:5173'}/vendor/bazaars" 
+               style="background-color: #a78bfa; color: white; padding: 12px 30px; text-decoration: none; border-radius: 6px; display: inline-block; font-weight: bold;">View Available Events</a>
+          </div>
+          
+          <p style="color: #666; font-size: 14px; margin-top: 30px;">If you have any questions or need guidance for future applications, please don't hesitate to contact the Events Office.</p>
+          <p style="color: #666; font-size: 14px; margin-bottom: 0;">Best regards,<br/>Event Horizon Team</p>
+        </div>
+      </div>
+    `
+    
+    text = `Hello ${contactPerson || 'Vendor'},\n\nWe regret to inform you that your application for ${eventName || 'the event'} has been declined.\n\n${responseMessage ? `Feedback: ${responseMessage}\n\n` : ''}What's Next:\n- Check our upcoming events for other opportunities\n- Review the feedback and consider reapplying\n- Contact the Events Office for guidance\n\nRegards,\nEvent Horizon Team`
+    
+  } else { // pending
+    subject = `📋 Your ${eventType} application status update`
+    
+    html = `
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; background-color: #f9f9f9;">
+        <div style="background-color: #f59e0b; color: white; padding: 25px; border-radius: 8px 8px 0 0;">
+          <h2 style="margin: 0; font-size: 24px;">⏳ Application Update</h2>
+        </div>
+        <div style="background-color: white; padding: 30px; border-radius: 0 0 8px 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
+          <p style="font-size: 16px; color: #333;">Hello ${contactPerson || 'Vendor'},</p>
+          
+          <p style="font-size: 16px; color: #333; line-height: 1.6;">Your application for <strong style="color: #a78bfa;">${eventName || 'the event'}</strong> is currently <strong style="color: #f59e0b;">under review</strong>.</p>
+          
+          ${responseMessage ? `<div style="background-color: #fffbeb; border-left: 4px solid #f59e0b; padding: 15px; margin: 20px 0; border-radius: 4px;"><p style="margin: 0; color: #92400e;"><strong>Update from Events Office:</strong><br/>${responseMessage}</p></div>` : ''}
+          
+          <div style="background-color: #f0f9ff; border-left: 4px solid #0ea5e9; padding: 20px; margin: 25px 0; border-radius: 4px;">
+            <h3 style="margin-top: 0; color: #0369a1; font-size: 16px;">📌 What to Expect:</h3>
+            <p style="margin: 5px 0; color: #0369a1;">• We'll review your application thoroughly</p>
+            <p style="margin: 5px 0; color: #0369a1;">• You'll receive an email notification when status changes</p>
+            <p style="margin: 5px 0; color: #0369a1;">• Check your application status anytime in your dashboard</p>
+          </div>
+          
+          <div style="text-align: center; margin: 30px 0;">
+            <a href="${process.env.FRONTEND_URL || 'http://localhost:5173'}/vendor/applications" 
+               style="background-color: #a78bfa; color: white; padding: 12px 30px; text-decoration: none; border-radius: 6px; display: inline-block; font-weight: bold;">Check Application Status</a>
+          </div>
+          
+          <p style="color: #666; font-size: 14px; margin-top: 30px;">Thank you for your patience. If you have any questions, please contact the Events Office.</p>
+          <p style="color: #666; font-size: 14px; margin-bottom: 0;">Best regards,<br/>Event Horizon Team</p>
+        </div>
+      </div>
+    `
+    
+    text = `Hello ${contactPerson || 'Vendor'},\n\nYour application for ${eventName || 'the event'} is currently under review.\n\n${responseMessage ? `Update from Events Office: ${responseMessage}\n\n` : ''}What to Expect:\n- We'll review your application thoroughly\n- You'll receive email notifications for status changes\n- Check your dashboard for real-time status updates\n\nRegards,\nEvent Horizon Team`
+  }
+
+  try {
+    const mailOptions = {
+      from: process.env.SMTP_FROM || smtpUser,
+      to,
+      subject,
+      html,
+      text // Fallback for email clients that don't support HTML
+    }
+    console.log('[mailer] sending vendor status email', { to: mailOptions.to, from: mailOptions.from, status })
+    const info = await transporter.sendMail(mailOptions)
+    console.log('[mailer] vendor email result:', info && (info.messageId || info.response) ? (info.messageId || info.response) : info)
+  } catch (err) {
+    console.error('[mailer] smtp send failed when sending vendor status email:')
     if (err && err.stack) console.error(err.stack)
     else console.error(err)
   }
@@ -734,6 +877,222 @@ Events Office`;
     console.log('[mailer] sendMail result:', info && (info.messageId || info.response) ? (info.messageId || info.response) : info);
   } catch (err) {
     console.error('[mailer] smtp send failed when sending QR codes email:');
+    if (err && err.stack) console.error(err.stack)
+    else console.error(err)
+  }
+}
+
+/**
+ * Send workshop status notification email to professor
+ */
+export async function sendProfessorWorkshopStatusEmail(to, professorName, workshopName, status, reason = null) {
+  if (!transporter) {
+    console.log('[mailer] no transporter configured, skipping professor workshop status email')
+    return
+  }
+
+  try {
+    let statusText, statusColor, statusIcon, subject, actionText;
+    
+    switch (status) {
+      case 'approved':
+        statusText = 'Approved';
+        statusColor = '#4CAF50';
+        statusIcon = '🎉';
+        subject = `Workshop Approved: ${workshopName}`;
+        actionText = 'Your workshop has been approved and can now be published by the Events Office.';
+        break;
+      case 'rejected':
+        statusText = 'Rejected';
+        statusColor = '#f44336';
+        statusIcon = '❌';
+        subject = `Workshop Rejected: ${workshopName}`;
+        actionText = 'Your workshop has been rejected. Please review the feedback and resubmit if needed.';
+        break;
+      case 'published':
+        statusText = 'Published';
+        statusColor = '#2196F3';
+        statusIcon = '🎊';
+        subject = `Workshop Published: ${workshopName}`;
+        actionText = 'Your workshop is now live and open for registrations!';
+        break;
+      default:
+        statusText = 'Updated';
+        statusColor = '#757575';
+        statusIcon = '📝';
+        subject = `Workshop Status Update: ${workshopName}`;
+        actionText = 'Your workshop status has been updated.';
+    }
+
+    const html = `
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <title>Workshop Status Update</title>
+        <style>
+          body { 
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
+            margin: 0; 
+            padding: 20px; 
+            background-color: #f5f5f5; 
+            line-height: 1.6;
+          }
+          .container { 
+            max-width: 600px; 
+            margin: 0 auto; 
+            background: white; 
+            border-radius: 12px; 
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1); 
+            overflow: hidden;
+          }
+          .header { 
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); 
+            color: white; 
+            padding: 30px; 
+            text-align: center; 
+          }
+          .header h1 { 
+            margin: 0; 
+            font-size: 28px; 
+            font-weight: 600; 
+          }
+          .content { 
+            padding: 30px; 
+          }
+          .status-badge { 
+            display: inline-block; 
+            padding: 12px 24px; 
+            background-color: ${statusColor}; 
+            color: white; 
+            border-radius: 25px; 
+            font-weight: bold; 
+            font-size: 16px; 
+            margin: 20px 0;
+          }
+          .workshop-info { 
+            background: #f8f9fa; 
+            padding: 20px; 
+            border-radius: 8px; 
+            margin: 20px 0; 
+            border-left: 4px solid ${statusColor};
+          }
+          .workshop-name { 
+            font-size: 20px; 
+            color: #333; 
+            font-weight: bold; 
+            margin-bottom: 10px; 
+          }
+          .action-text { 
+            font-size: 16px; 
+            color: #666; 
+            margin: 20px 0; 
+          }
+          .reason-section { 
+            background: #fff3cd; 
+            border: 1px solid #ffeaa7; 
+            border-radius: 8px; 
+            padding: 15px; 
+            margin: 20px 0;
+          }
+          .reason-title { 
+            font-weight: bold; 
+            color: #856404; 
+            margin-bottom: 5px;
+          }
+          .reason-text { 
+            color: #856404; 
+          }
+          .footer { 
+            background: #f8f9fa; 
+            padding: 20px; 
+            text-align: center; 
+            color: #666; 
+            font-size: 14px; 
+            border-top: 1px solid #e9ecef;
+          }
+          .button {
+            display: inline-block;
+            background-color: ${statusColor};
+            color: white;
+            padding: 12px 24px;
+            text-decoration: none;
+            border-radius: 6px;
+            font-weight: bold;
+            margin: 20px 0;
+          }
+        </style>
+      </head>
+      <body>
+        <div class="container">
+          <div class="header">
+            <h1>${statusIcon} Workshop Status Update</h1>
+          </div>
+          <div class="content">
+            <p>Dear ${professorName},</p>
+            
+            <div class="status-badge">
+              ${statusIcon} Status: ${statusText}
+            </div>
+            
+            <div class="workshop-info">
+              <div class="workshop-name">${workshopName}</div>
+              <div class="action-text">${actionText}</div>
+            </div>
+            
+            ${reason ? `
+              <div class="reason-section">
+                <div class="reason-title">Additional Information:</div>
+                <div class="reason-text">${reason}</div>
+              </div>
+            ` : ''}
+            
+            <p>You can view your workshop details and manage your events by logging into your account.</p>
+            
+            <a href="${process.env.FRONTEND_URL || 'http://localhost:3000'}/events" class="button">
+              View Workshop Details
+            </a>
+          </div>
+          <div class="footer">
+            <p>This is an automated notification from the Event Horizon System.</p>
+            <p>If you have any questions, please contact the Events Office.</p>
+          </div>
+        </div>
+      </body>
+      </html>
+    `;
+
+    const text = `
+Workshop Status Update
+
+Dear ${professorName},
+
+Your workshop "${workshopName}" has been ${statusText.toLowerCase()}.
+
+${actionText}
+
+${reason ? `Additional Information: ${reason}` : ''}
+
+You can view your workshop details by visiting: ${process.env.FRONTEND_URL || 'http://localhost:3000'}/events
+
+Best regards,
+Event Horizon System
+    `;
+
+    const mailOptions = {
+      from: `"Event Horizon System" <${smtpUser}>`,
+      to,
+      subject,
+      html,
+      text
+    };
+
+    console.log(`[mailer] Sending workshop status email to professor: ${to} | Workshop: ${workshopName} | Status: ${status}`);
+    const info = await transporter.sendMail(mailOptions);
+    console.log('[mailer] Professor workshop status email sent:', info && (info.messageId || info.response) ? (info.messageId || info.response) : info);
+  } catch (err) {
+    console.error('[mailer] Failed to send professor workshop status email:');
     if (err && err.stack) console.error(err.stack)
     else console.error(err)
   }

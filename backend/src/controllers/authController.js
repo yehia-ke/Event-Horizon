@@ -6,6 +6,7 @@ import { User } from '../models/User.js';
 import { SignupRequest } from '../models/SignupRequest.js';
 import { sendVerificationEmail } from '../utils/mailer.js';
 import { saveBase64File } from '../utils/base64Upload.js';
+import { createVendorNotification } from './notificationController.js';
 
 const registerSchema = Joi.object({
   role: Joi.string().valid('student','staff','professor','ta','admin','events_office','vendor').required(),
@@ -121,6 +122,25 @@ export async function register(req, res, next) {
     }
 
     const user = await User.create(createData);
+    
+    // For vendors, create notifications for admin/events office
+    if (value.role === 'vendor') {
+      try {
+        await createVendorNotification({
+          companyName: value.companyName,
+          contactPerson: value.firstName && value.lastName 
+            ? `${value.firstName} ${value.lastName}`
+            : 'Unknown',
+          email: value.email,
+          contactPhone: value.contactPhone,
+          businessDescription: value.businessDescription
+        }, 'pending');
+        console.log('✅ Vendor notification created for new registration');
+      } catch (notificationError) {
+        console.error('Failed to create vendor notification:', notificationError);
+        // Don't fail the registration if notification fails
+      }
+    }
     
     // For students, use SignupRequest flow (like staff/professor/TA) for email verification
     if (value.role === 'student') {

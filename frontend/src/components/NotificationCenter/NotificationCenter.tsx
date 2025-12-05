@@ -254,6 +254,22 @@ export default function NotificationCenter() {
         const bg = resolvePaletteColor(theme.palette.secondary)
         return { background: bg, color: theme.palette.getContrastText(bg) }
       }
+      case 'workshop_approved': {
+        const bg = resolvePaletteColor(theme.palette.success)
+        return { background: bg, color: theme.palette.getContrastText(bg) }
+      }
+      case 'workshop_rejected': {
+        const bg = resolvePaletteColor(theme.palette.error)
+        return { background: bg, color: theme.palette.getContrastText(bg) }
+      }
+      case 'workshop_published': {
+        const bg = resolvePaletteColor(theme.palette.primary)
+        return { background: bg, color: theme.palette.getContrastText(bg) }
+      }
+      case 'workshop_certificates_sent': {
+        const bg = resolvePaletteColor(theme.palette.success)
+        return { background: bg, color: theme.palette.getContrastText(bg) }
+      }
       default: {
         const bg = theme.palette.mode === 'dark' ? theme.palette.grey[900] : theme.palette.grey[700]
         return { background: bg, color: theme.palette.getContrastText(bg) }
@@ -402,6 +418,22 @@ export default function NotificationCenter() {
                             ) : notification.type === 'new_loyalty_partner' ? (
                               <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium" style={{ ...getBadgeStyle('new_loyalty_partner') }}>
                                 ✨ New Partner
+                              </span>
+                            ) : notification.type === 'workshop_approved' ? (
+                              <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium" style={{ ...getBadgeStyle('workshop_approved') }}>
+                                🎉 Workshop Approved
+                              </span>
+                            ) : notification.type === 'workshop_rejected' ? (
+                              <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium" style={{ ...getBadgeStyle('workshop_rejected') }}>
+                                ❌ Workshop Rejected
+                              </span>
+                            ) : notification.type === 'workshop_published' ? (
+                              <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium" style={{ ...getBadgeStyle('workshop_published') }}>
+                                🎊 Workshop Published
+                              </span>
+                            ) : notification.type === 'workshop_certificates_sent' ? (
+                              <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium" style={{ ...getBadgeStyle('workshop_certificates_sent') }}>
+                                🎓 Certificates Sent
                               </span>
                             ) : (
                               <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium" style={{ background: theme.palette.grey[900], color: theme.palette.getContrastText(theme.palette.grey[900]) }}>

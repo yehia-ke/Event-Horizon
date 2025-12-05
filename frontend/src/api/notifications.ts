@@ -3,7 +3,7 @@ import { api } from './client'
 export interface Notification {
   _id: string
   user: string
-  type: 'workshop_submitted' | 'workshop_approved' | 'workshop_rejected' | 'workshop_published' | 'edit_requested' | 'event_reminder_1day' | 'event_reminder_1hour' | 'vendor_request_pending' | 'vendor_request_approved' | 'vendor_request_rejected' | 'loyalty_program_pending' | 'loyalty_program_approved' | 'loyalty_program_rejected' | 'new_loyalty_partner' | 'new_event_created'
+  type: 'workshop_submitted' | 'workshop_approved' | 'workshop_rejected' | 'workshop_published' | 'workshop_certificates_sent' | 'edit_requested' | 'event_reminder_1day' | 'event_reminder_1hour' | 'vendor_request_pending' | 'vendor_request_approved' | 'vendor_request_rejected' | 'loyalty_program_pending' | 'loyalty_program_approved' | 'loyalty_program_rejected' | 'new_loyalty_partner' | 'new_event_created'
   title?: string
   message: string
   relatedId?: string

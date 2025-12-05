@@ -1,6 +1,6 @@
 import { VendorApplicationRequest } from '../models/VendorApplicationRequest.js';
 import { Event } from '../models/Event.js';
-import { sendStatusEmail, sendReceiptEmail, sendQrCodesEmail } from '../utils/mailer.js';
+import { sendStatusEmail, sendVendorStatusEmail, sendReceiptEmail, sendQrCodesEmail } from '../utils/mailer.js';
 import { Notification } from '../models/Notification.js';
 import { User } from '../models/User.js';
 
@@ -48,25 +48,62 @@ async function createVendorRequestNotification(vendorRequest, type = 'vendor_req
     const adminAndEventsOfficeUsers = await User.find({
       role: { $in: ['admin', 'events_office'] },
       status: 'active'
-    }).select('_id');
+    });
 
     // Create notification message based on type
     let message = '';
+    let emailSubject = '';
+    let emailText = '';
+    let emailHtml = '';
+    
+    const companyName = vendorRequest.companyName || vendorRequest.contactPerson || 'Unknown Vendor';
+    const eventName = vendorRequest.eventId?.eventName || 'Event';
+    
     switch (type) {
       case 'vendor_request_pending':
-        message = `New vendor participation request from ${vendorRequest.companyName || 'a vendor'} for ${vendorRequest.eventId?.eventName || 'an event'}`;
+        message = `New vendor participation request from ${companyName} for ${eventName}`;
+        emailSubject = `🔔 New Vendor Application - ${companyName}`;
+        emailText = `New vendor application received\n\nVendor: ${companyName}\nEvent: ${eventName}\nType: ${vendorRequest.eventType}\nContact: ${vendorRequest.contactEmail || 'N/A'}\n${vendorRequest.requestMessage ? `Message: ${vendorRequest.requestMessage}\n` : ''}\nStatus: Pending Review\n\nPlease review and approve/reject this application.`;
+        
+        emailHtml = `
+          <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
+            <div style="background-color: #0ea5e9; color: white; padding: 20px; border-radius: 8px 8px 0 0;">
+              <h2 style="margin: 0;">🔔 New Vendor Application</h2>
+            </div>
+            <div style="background-color: white; padding: 25px; border: 1px solid #e5e7eb; border-radius: 0 0 8px 8px;">
+              <p style="font-size: 16px; margin-bottom: 20px;">A new vendor application has been submitted and requires review:</p>
+              <div style="background-color: #f0f9ff; padding: 15px; border-radius: 6px; margin: 15px 0; border-left: 4px solid #0ea5e9;">
+                <p style="margin: 5px 0;"><strong>Vendor:</strong> ${companyName}</p>
+                <p style="margin: 5px 0;"><strong>Event:</strong> ${eventName}</p>
+                <p style="margin: 5px 0;"><strong>Type:</strong> ${vendorRequest.eventType}</p>
+                <p style="margin: 5px 0;"><strong>Contact:</strong> ${vendorRequest.contactEmail || 'N/A'}</p>
+                ${vendorRequest.requestMessage ? `<p style="margin: 5px 0;"><strong>Message:</strong> ${vendorRequest.requestMessage}</p>` : ''}
+                <p style="margin: 5px 0;"><strong>Status:</strong> <span style="color: #f59e0b; font-weight: bold;">Pending Review</span></p>
+              </div>
+              <div style="text-align: center; margin: 25px 0;">
+                <a href="${process.env.FRONTEND_URL || 'http://localhost:5173'}/admin/vendor-requests" 
+                   style="background-color: #a78bfa; color: white; padding: 12px 30px; text-decoration: none; border-radius: 6px; display: inline-block; font-weight: bold;">Review Application</a>
+              </div>
+              <p style="color: #666; font-size: 14px;">Please review and approve or reject this application promptly.</p>
+              <p style="color: #666; font-size: 14px; margin-bottom: 0;">Event Horizon Admin System</p>
+            </div>
+          </div>
+        `;
         break;
       case 'vendor_request_approved':
-        message = `Vendor request from ${vendorRequest.companyName} has been approved`;
+        message = `Vendor request from ${companyName} has been approved`;
+        emailSubject = `✅ Vendor Application Approved - ${companyName}`;
         break;
       case 'vendor_request_rejected':
-        message = `Vendor request from ${vendorRequest.companyName} has been rejected`;
+        message = `Vendor request from ${companyName} has been rejected`;
+        emailSubject = `❌ Vendor Application Rejected - ${companyName}`;
         break;
       default:
-        message = `Vendor request update from ${vendorRequest.companyName}`;
+        message = `Vendor request update from ${companyName}`;
+        emailSubject = `📋 Vendor Application Update - ${companyName}`;
     }
 
-    // Create notifications for each admin/events office user
+    // Create in-app notifications for each admin/events office user
     const notifications = adminAndEventsOfficeUsers.map(user => ({
       user: user._id,
       vendorRequest: vendorRequest._id,
@@ -79,8 +116,24 @@ async function createVendorRequestNotification(vendorRequest, type = 'vendor_req
 
     if (notifications.length > 0) {
       await Notification.insertMany(notifications);
-      console.log(`Created ${notifications.length} vendor request notifications for ${type}`);
+      console.log(`✅ Created ${notifications.length} vendor request notifications for ${type}`);
     }
+
+    // Send email notifications for new applications
+    if (type === 'vendor_request_pending' && emailSubject) {
+      for (const user of adminAndEventsOfficeUsers) {
+        if (user.email) {
+          try {
+            await sendStatusEmail(user.email, emailSubject, emailText, emailHtml);
+            console.log(`✅ Sent new application email to ${user.email}`);
+          } catch (emailError) {
+            console.error(`❌ Failed to send application email to ${user.email}:`, emailError);
+          }
+        }
+      }
+      console.log(`📧 Sent ${adminAndEventsOfficeUsers.filter(u => u.email).length} new application emails`);
+    }
+    
   } catch (error) {
     console.error('Error creating vendor request notifications:', error);
     // Don't throw - notifications are not critical to the main operation
@@ -249,13 +302,16 @@ export async function updateVendorRequestStatus(req, res, next) {
         .populate('vendorId', 'email vendorName companyName')
         .populate('reviewedBy', 'email role adminName');
 
-      // Send notification email to vendor
+      // Send enhanced notification email to vendor
       try {
         const vendorEmail = populatedRequest.vendorId?.email || populatedRequest.contactEmail;
         if (vendorEmail) {
-          const subj = `Your vendor application has been rejected`;
-          const body = `Hello ${populatedRequest.contactPerson || ''},\n\nYour application for ${populatedRequest.eventId?.eventName || 'the event'} has been rejected.\n\nResponse: ${populatedRequest.responseMessage || 'No message provided.'}\n\nIf you have questions, please contact the events office.`;
-          await sendStatusEmail(vendorEmail, subj, body);
+          await sendVendorStatusEmail(vendorEmail, 'rejected', {
+            contactPerson: populatedRequest.contactPerson,
+            eventName: populatedRequest.eventId?.eventName,
+            eventType: populatedRequest.eventId?.eventType,
+            responseMessage: populatedRequest.responseMessage
+          });
         } else {
           console.log('[vendor-notify] no vendor email to notify for rejected request', populatedRequest._id);
         }
@@ -430,21 +486,18 @@ export async function updateVendorRequestStatus(req, res, next) {
       'rejected': 'Vendor participation request rejected and deleted'
     };
 
-    // Send notification email for accepted/pending
+    // Send enhanced notification email for accepted/pending
     try {
       const vendorEmail = populatedRequest.vendorId?.email || populatedRequest.contactEmail;
       if (vendorEmail && (status === 'accepted' || status === 'pending')) {
-        if (status === 'accepted') {
-          // Ensure paymentDeadline is an actual date string in the populated request
-          const deadline = populatedRequest.paymentDeadline ? new Date(populatedRequest.paymentDeadline) : null;
-          const subj = `Your vendor application has been accepted, payment due`;
-          const body = `Hello ${populatedRequest.contactPerson || ''},\n\nCongratulations; your application for ${populatedRequest.eventId?.eventName || 'the event'} has been accepted.\n\nParticipation fee: ${populatedRequest.feeAmount || 'TBD'}\nPayment deadline: ${deadline ? deadline.toUTCString() : new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toUTCString()}\n\nPlease pay the fee within 3 days to confirm your participation. You will receive QR codes for your attendees after payment is completed.\n\nRegards,\nEvents Office`;
-          await sendStatusEmail(vendorEmail, subj, body);
-        } else {
-          const subj = `Your vendor application status updated`;
-          const body = `Hello ${populatedRequest.contactPerson || ''},\n\nYour application for ${populatedRequest.eventId?.eventName || 'the event'} has been set to '${status}'.\n\nResponse: ${populatedRequest.responseMessage || 'No message provided.'}\n\nRegards,\nEvents Office`;
-          await sendStatusEmail(vendorEmail, subj, body);
-        }
+        await sendVendorStatusEmail(vendorEmail, status, {
+          contactPerson: populatedRequest.contactPerson,
+          eventName: populatedRequest.eventId?.eventName,
+          eventType: populatedRequest.eventId?.eventType,
+          responseMessage: populatedRequest.responseMessage,
+          feeAmount: populatedRequest.feeAmount,
+          paymentDeadline: populatedRequest.paymentDeadline
+        });
       } else if (!vendorEmail) {
         console.log('[vendor-notify] no vendor email to notify for request', populatedRequest._id);
       }
@@ -452,31 +505,175 @@ export async function updateVendorRequestStatus(req, res, next) {
       console.error('[vendor-notify] failed to send status email:', err);
     }
 
-    // Create in-app notification for the vendor
+    // Send email notifications to admin and events office
+    try {
+      const { User } = await import('../models/User.js');
+      const adminUsers = await User.find({ role: { $in: ['admin', 'events_office'] } });
+      const reviewerName = populatedRequest.reviewedBy?.adminName || populatedRequest.reviewedBy?.email || 'Staff';
+      const companyName = populatedRequest.companyName || populatedRequest.contactPerson || 'Unknown Vendor';
+      const eventName = populatedRequest.eventId?.eventName || 'Event';
+
+      if (adminUsers.length > 0) {
+        let adminSubject, adminHtml, adminText;
+        
+        if (status === 'accepted') {
+          adminSubject = `✅ Vendor Application Approved - ${companyName}`;
+          adminText = `Vendor application approved by ${reviewerName}\n\nVendor: ${companyName}\nEvent: ${eventName}\nType: ${populatedRequest.eventId?.eventType}\n${populatedRequest.feeAmount ? `Fee: $${populatedRequest.feeAmount}\n` : ''}${populatedRequest.responseMessage ? `Message: ${populatedRequest.responseMessage}\n` : ''}\nReviewed by: ${reviewerName}`;
+          
+          adminHtml = `
+            <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
+              <div style="background-color: #059669; color: white; padding: 20px; border-radius: 8px 8px 0 0;">
+                <h2 style="margin: 0;">✅ Vendor Application Approved</h2>
+              </div>
+              <div style="background-color: white; padding: 25px; border: 1px solid #e5e7eb; border-radius: 0 0 8px 8px;">
+                <p style="font-size: 16px; margin-bottom: 20px;">A vendor application has been approved by <strong>${reviewerName}</strong>:</p>
+                <div style="background-color: #f9fafb; padding: 15px; border-radius: 6px; margin: 15px 0;">
+                  <p style="margin: 5px 0;"><strong>Vendor:</strong> ${companyName}</p>
+                  <p style="margin: 5px 0;"><strong>Event:</strong> ${eventName}</p>
+                  <p style="margin: 5px 0;"><strong>Type:</strong> ${populatedRequest.eventId?.eventType || 'N/A'}</p>
+                  ${populatedRequest.feeAmount ? `<p style="margin: 5px 0;"><strong>Fee:</strong> $${populatedRequest.feeAmount}</p>` : ''}
+                  ${populatedRequest.responseMessage ? `<p style="margin: 5px 0;"><strong>Message:</strong> ${populatedRequest.responseMessage}</p>` : ''}
+                  <p style="margin: 5px 0;"><strong>Reviewed by:</strong> ${reviewerName}</p>
+                </div>
+                <p style="color: #666; font-size: 14px;">Event Horizon Admin System</p>
+              </div>
+            </div>
+          `;
+        } else if (status === 'rejected') {
+          adminSubject = `❌ Vendor Application Rejected - ${companyName}`;
+          adminText = `Vendor application rejected by ${reviewerName}\n\nVendor: ${companyName}\nEvent: ${eventName}\nType: ${populatedRequest.eventId?.eventType}\n${populatedRequest.responseMessage ? `Reason: ${populatedRequest.responseMessage}\n` : ''}\nReviewed by: ${reviewerName}`;
+          
+          adminHtml = `
+            <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
+              <div style="background-color: #dc2626; color: white; padding: 20px; border-radius: 8px 8px 0 0;">
+                <h2 style="margin: 0;">❌ Vendor Application Rejected</h2>
+              </div>
+              <div style="background-color: white; padding: 25px; border: 1px solid #e5e7eb; border-radius: 0 0 8px 8px;">
+                <p style="font-size: 16px; margin-bottom: 20px;">A vendor application has been rejected by <strong>${reviewerName}</strong>:</p>
+                <div style="background-color: #f9fafb; padding: 15px; border-radius: 6px; margin: 15px 0;">
+                  <p style="margin: 5px 0;"><strong>Vendor:</strong> ${companyName}</p>
+                  <p style="margin: 5px 0;"><strong>Event:</strong> ${eventName}</p>
+                  <p style="margin: 5px 0;"><strong>Type:</strong> ${populatedRequest.eventId?.eventType || 'N/A'}</p>
+                  ${populatedRequest.responseMessage ? `<p style="margin: 5px 0;"><strong>Reason:</strong> ${populatedRequest.responseMessage}</p>` : ''}
+                  <p style="margin: 5px 0;"><strong>Reviewed by:</strong> ${reviewerName}</p>
+                </div>
+                <p style="color: #666; font-size: 14px;">Event Horizon Admin System</p>
+              </div>
+            </div>
+          `;
+        } else {
+          adminSubject = `📋 Vendor Application Status Update - ${companyName}`;
+          adminText = `Vendor application status updated by ${reviewerName}\n\nVendor: ${companyName}\nEvent: ${eventName}\nType: ${populatedRequest.eventId?.eventType}\nStatus: ${status}\n${populatedRequest.responseMessage ? `Message: ${populatedRequest.responseMessage}\n` : ''}\nReviewed by: ${reviewerName}`;
+          
+          adminHtml = `
+            <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
+              <div style="background-color: #f59e0b; color: white; padding: 20px; border-radius: 8px 8px 0 0;">
+                <h2 style="margin: 0;">📋 Vendor Application Update</h2>
+              </div>
+              <div style="background-color: white; padding: 25px; border: 1px solid #e5e7eb; border-radius: 0 0 8px 8px;">
+                <p style="font-size: 16px; margin-bottom: 20px;">A vendor application status has been updated by <strong>${reviewerName}</strong>:</p>
+                <div style="background-color: #f9fafb; padding: 15px; border-radius: 6px; margin: 15px 0;">
+                  <p style="margin: 5px 0;"><strong>Vendor:</strong> ${companyName}</p>
+                  <p style="margin: 5px 0;"><strong>Event:</strong> ${eventName}</p>
+                  <p style="margin: 5px 0;"><strong>Type:</strong> ${populatedRequest.eventId?.eventType || 'N/A'}</p>
+                  <p style="margin: 5px 0;"><strong>Status:</strong> ${status}</p>
+                  ${populatedRequest.responseMessage ? `<p style="margin: 5px 0;"><strong>Message:</strong> ${populatedRequest.responseMessage}</p>` : ''}
+                  <p style="margin: 5px 0;"><strong>Reviewed by:</strong> ${reviewerName}</p>
+                </div>
+                <p style="color: #666; font-size: 14px;">Event Horizon Admin System</p>
+              </div>
+            </div>
+          `;
+        }
+
+        // Send emails to all admin and events office users
+        for (const adminUser of adminUsers) {
+          if (adminUser.email) {
+            try {
+              await sendStatusEmail(adminUser.email, adminSubject, adminText, adminHtml);
+              console.log(`✅ Sent admin notification email to ${adminUser.email}`);
+            } catch (emailError) {
+              console.error(`❌ Failed to send admin email to ${adminUser.email}:`, emailError);
+            }
+          }
+        }
+        
+        console.log(`📧 Sent ${adminUsers.length} admin/events office emails for ${status} status`);
+      }
+    } catch (err) {
+      console.error('[admin-notify] failed to send admin notification emails:', err);
+    }
+
+    // Create in-app notifications for vendor, admin, and events office
     try {
       const { Notification } = await import('../models/Notification.js');
-      const noteType = status === 'accepted' ? 'vendor_request_approved' : (status === 'rejected' ? 'vendor_request_rejected' : 'vendor_request_pending');
-      const message = status === 'accepted'
-        ? `Your vendor application for '${populatedRequest.eventId?.eventName || 'the event'}' has been accepted.`
+      const { User } = await import('../models/User.js');
+      
+      // Notification for vendor
+      const vendorNoteType = status === 'accepted' ? 'vendor_request_approved' : (status === 'rejected' ? 'vendor_request_rejected' : 'vendor_request_pending');
+      const vendorMessage = status === 'accepted'
+        ? `Your vendor application for '${populatedRequest.eventId?.eventName || 'the event'}' has been accepted. ${populatedRequest.feeAmount ? `Payment required: $${populatedRequest.feeAmount}` : 'Check your email for next steps.'}`
         : status === 'rejected'
-          ? `Your vendor application for '${populatedRequest.eventId?.eventName || 'the event'}' has been rejected.`
-          : `Your vendor application for '${populatedRequest.eventId?.eventName || 'the event'}' is pending.`;
+          ? `Your vendor application for '${populatedRequest.eventId?.eventName || 'the event'}' has been rejected. ${populatedRequest.responseMessage ? `Reason: ${populatedRequest.responseMessage}` : 'Check your email for details.'}`
+          : `Your vendor application for '${populatedRequest.eventId?.eventName || 'the event'}' is pending review.`;
 
-      await Notification.create({
-        user: populatedRequest.vendorId?._id,
-        event: populatedRequest.eventId?._id,
-        vendorRequest: populatedRequest._id,
-        eventName: populatedRequest.eventId?.eventName,
-        eventType: populatedRequest.eventId?.eventType,
-        eventStartTime: populatedRequest.eventId?.startTime,
-        type: noteType,
-        message,
-        title: 'Vendor Application Update',
-        relatedId: populatedRequest._id,
-        relatedModel: 'VendorApplicationRequest'
-      });
+      // Create notification for vendor
+      if (populatedRequest.vendorId?._id) {
+        await Notification.create({
+          user: populatedRequest.vendorId._id,
+          event: populatedRequest.eventId?._id,
+          vendorRequest: populatedRequest._id,
+          eventName: populatedRequest.eventId?.eventName,
+          eventType: populatedRequest.eventId?.eventType,
+          eventStartTime: populatedRequest.eventId?.startTime,
+          type: vendorNoteType,
+          message: vendorMessage,
+          title: 'Vendor Application Update',
+          relatedId: populatedRequest._id,
+          relatedModel: 'VendorApplicationRequest'
+        });
+        console.log(`✅ Created vendor notification for ${populatedRequest.vendorId._id}`);
+      }
+
+      // Notifications for admin and events office
+      const adminUsers = await User.find({ role: { $in: ['admin', 'events_office'] } });
+      const reviewerName = populatedRequest.reviewedBy?.adminName || populatedRequest.reviewedBy?.email || 'Staff';
+      
+      const adminNoteType = status === 'accepted' ? 'vendor_request_approved' : (status === 'rejected' ? 'vendor_request_rejected' : 'vendor_request_pending');
+      const adminMessage = status === 'accepted'
+        ? `Vendor application from ${populatedRequest.companyName || populatedRequest.contactPerson || 'Unknown'} for '${populatedRequest.eventId?.eventName || 'the event'}' has been approved by ${reviewerName}. ${populatedRequest.feeAmount ? `Fee: $${populatedRequest.feeAmount}` : ''}`
+        : status === 'rejected'
+          ? `Vendor application from ${populatedRequest.companyName || populatedRequest.contactPerson || 'Unknown'} for '${populatedRequest.eventId?.eventName || 'the event'}' has been rejected by ${reviewerName}.`
+          : `Vendor application from ${populatedRequest.companyName || populatedRequest.contactPerson || 'Unknown'} for '${populatedRequest.eventId?.eventName || 'the event'}' has been set to pending by ${reviewerName}.`;
+
+      // Create notifications for all admin and events office users
+      const adminNotifications = await Promise.all(
+        adminUsers.map(adminUser => {
+          return Notification.create({
+            user: adminUser._id,
+            event: populatedRequest.eventId?._id,
+            vendorRequest: populatedRequest._id,
+            eventName: populatedRequest.eventId?.eventName,
+            eventType: populatedRequest.eventId?.eventType,
+            eventStartTime: populatedRequest.eventId?.startTime,
+            type: adminNoteType,
+            message: adminMessage,
+            title: 'Vendor Application Status Updated',
+            relatedId: populatedRequest._id,
+            relatedModel: 'VendorApplicationRequest',
+            metadata: {
+              reviewedBy: reviewerName,
+              companyName: populatedRequest.companyName,
+              status: status,
+              feeAmount: populatedRequest.feeAmount
+            }
+          });
+        })
+      );
+      
+      console.log(`✅ Created ${adminNotifications.length} admin/events office notifications for status change`);
     } catch (err) {
-      console.error('[vendor-notify] failed to create in-app notification:', err);
+      console.error('[vendor-notify] failed to create in-app notifications:', err);
     }
 
     res.json({ 
