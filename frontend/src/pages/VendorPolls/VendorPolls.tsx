@@ -1,34 +1,29 @@
-import React, { useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../../api/client'
 import { useNavigate } from 'react-router-dom'
 import { getCurrentUser } from '../../api/auth'
 import DashboardLayout from '../Student/components/DashboardLayout'
-import {
-  Box,
-  Stack,
-  Typography,
-  Button,
-  Checkbox,
-  Card,
-  CardContent,
-  CardHeader,
-  Grid,
-  Avatar,
-  List,
-  ListItem,
-  ListItemAvatar,
-  ListItemText,
-  IconButton,
-  LinearProgress,
-  Tooltip,
-  CircularProgress,
-  useTheme,
-} from '@mui/material'
-import RefreshIcon from '@mui/icons-material/Refresh'
-import ArrowBackIcon from '@mui/icons-material/ArrowBack'
-import MailOutlineIcon from '@mui/icons-material/MailOutline'
-import PhoneIcon from '@mui/icons-material/Phone'
-import LanguageIcon from '@mui/icons-material/Language'
+import Button from '@mui/material/Button'
+import { useTheme } from '@mui/material/styles'
+import Box from '@mui/material/Box'
+import Container from '@mui/material/Container'
+import Typography from '@mui/material/Typography'
+import Stack from '@mui/material/Stack'
+import Card from '@mui/material/Card'
+import CardContent from '@mui/material/CardContent'
+import Chip from '@mui/material/Chip'
+import Switch from '@mui/material/Switch'
+import Grid2 from '@mui/material/Grid2'
+import Divider from '@mui/material/Divider'
+import CircularProgress from '@mui/material/CircularProgress'
+import LinearProgress from '@mui/material/LinearProgress'
+import Avatar from '@mui/material/Avatar'
+import Tooltip from '@mui/material/Tooltip'
+import HowToVoteIcon from '@mui/icons-material/HowToVote'
+import AutorenewIcon from '@mui/icons-material/Autorenew'
+import PlaceOutlinedIcon from '@mui/icons-material/PlaceOutlined'
+import AccessTimeOutlinedIcon from '@mui/icons-material/AccessTimeOutlined'
+import PeopleAltOutlinedIcon from '@mui/icons-material/PeopleAltOutlined'
 
 interface Poll {
   _id: string
@@ -45,56 +40,150 @@ interface Poll {
   myVote?: string | null
 }
 
+type UserSummary = { id?: string; role?: string } | null
+type CurrentUserResponse = { user?: UserSummary } | UserSummary | null | undefined
+
+function isUserEnvelope(payload: CurrentUserResponse): payload is { user?: UserSummary } {
+  return Boolean(payload && typeof payload === 'object' && 'user' in payload)
+}
+
 export default function VendorPolls() {
   const theme = useTheme()
+  const isLight = theme.palette.mode === 'light'
   const [polls, setPolls] = useState<Poll[]>([])
   const [loading, setLoading] = useState(false)
   const [autoRefresh, setAutoRefresh] = useState(true)
-  const [user, setUser] = useState<{ id?: string; role?: string } | null>(null)
+  const [user, setUser] = useState<UserSummary>(null)
   const navigate = useNavigate()
+  const isMountedRef = useRef(true)
+
+  const tokens = {
+    pageBg: isLight ? '#f7f9fc' : theme.palette.background.default,
+    heroBg: isLight
+      ? 'linear-gradient(135deg, #ffffff 0%, #eef2ff 100%)'
+      : 'linear-gradient(135deg, rgba(10, 10, 22, 0.85) 0%, rgba(32, 25, 58, 0.9) 100%)',
+    cardBg: isLight ? '#ffffff' : 'rgba(5, 7, 10, 0.85)',
+    border: isLight ? 'rgba(15,23,42,0.08)' : 'rgba(107, 89, 170, 0.4)',
+    muted: isLight ? '#475569' : 'rgba(226, 222, 255, 0.78)',
+    statBg: isLight ? '#f8fafc' : 'rgba(15,23,42,0.5)',
+    optionBg: isLight ? '#fdfcfb' : 'rgba(15,23,42,0.4)',
+    optionHoverBg: isLight ? '#f5f3ff' : 'rgba(99,102,241,0.18)',
+    selectedBg: isLight ? 'rgba(16,185,129,0.08)' : 'rgba(16,185,129,0.18)',
+    selectedBorder: isLight ? 'rgba(16,185,129,0.5)' : 'rgba(74, 222, 128, 0.6)',
+    chipBorder: isLight ? 'rgba(15,23,42,0.1)' : 'rgba(255,255,255,0.15)',
+    shadow: isLight ? '0 24px 55px rgba(15,23,42,0.08)' : '0 25px 50px rgba(5,5,15,0.75)'
+  }
+
+  const vendorColors = ['#7c3aed', '#06b6d4', '#f97316', '#ef4444', '#10b981', '#f43f5e', '#60a5fa']
+
+  const getStatusVisuals = (status?: string) => {
+    const key = (status || 'unknown').toLowerCase()
+    switch (key) {
+      case 'open':
+        return {
+          label: 'Open',
+          color: isLight ? '#166534' : '#bbf7d0',
+          bg: isLight ? 'rgba(22, 101, 52, 0.12)' : 'rgba(22, 163, 74, 0.25)',
+          border: isLight ? 'rgba(74, 222, 128, 0.35)' : 'rgba(74, 222, 128, 0.45)'
+        }
+      case 'closed':
+        return {
+          label: 'Closed',
+          color: isLight ? '#9a3412' : '#fed7aa',
+          bg: isLight ? 'rgba(251, 146, 60, 0.12)' : 'rgba(251, 146, 60, 0.25)',
+          border: isLight ? 'rgba(251, 146, 60, 0.35)' : 'rgba(251, 146, 60, 0.45)'
+        }
+      case 'upcoming':
+        return {
+          label: 'Upcoming',
+          color: isLight ? '#1d4ed8' : '#bfdbfe',
+          bg: isLight ? 'rgba(59,130,246,0.12)' : 'rgba(59,130,246,0.25)',
+          border: isLight ? 'rgba(59,130,246,0.3)' : 'rgba(59,130,246,0.4)'
+        }
+      default:
+        return {
+          label: status || 'Unknown',
+          color: isLight ? '#475569' : '#cbd5f5',
+          bg: isLight ? 'rgba(148,163,184,0.15)' : 'rgba(148,163,184,0.25)',
+          border: isLight ? 'rgba(148,163,184,0.35)' : 'rgba(148,163,184,0.45)'
+        }
+    }
+  }
+
+  const isVotingRole = useMemo(() => {
+    const role = (user?.role || '').toLowerCase()
+    return ['student', 'staff', 'professor', 'ta'].includes(role)
+  }, [user])
+
+  const pollStats = useMemo(() => {
+    const totalPolls = polls.length
+    const openPolls = polls.filter(p => (p.status || '').toLowerCase() === 'open').length
+    const totalVendors = polls.reduce((sum, poll) => sum + (poll.vendorRequests?.length || 0), 0)
+    const totalVotes = polls.reduce((sum, poll) => {
+      const counts = Object.values(poll.voteCounts || {})
+      return sum + counts.reduce((inner, value) => inner + value, 0)
+    }, 0)
+    return { totalPolls, openPolls, totalVendors, totalVotes }
+  }, [polls])
 
   useEffect(() => {
     let mounted = true
     getCurrentUser()
-      .then(res => { if (!mounted) return; const maybeUser = (res as any)?.user || res; setUser(maybeUser as any) })
+      .then(res => {
+        if (!mounted) return
+        const payload = (res as CurrentUserResponse) ?? null
+        let extracted: UserSummary = null
+        if (isUserEnvelope(payload)) {
+          extracted = payload.user ?? null
+        } else {
+          extracted = (payload ?? null) as UserSummary
+        }
+        setUser(extracted)
+      })
       .catch(() => { if (mounted) setUser(null) })
     return () => { mounted = false }
   }, [])
 
   useEffect(() => {
-    let id: number | undefined
-    const fetch = async () => {
-      try {
-        setLoading(true)
-        const data = (await api('/api/polls')) as Poll[]
-        setPolls(data)
-      } catch (err) {
-        console.error('Error loading polls', err)
-      } finally {
-        setLoading(false)
-      }
+    isMountedRef.current = true
+    return () => {
+      isMountedRef.current = false
     }
+  }, [])
 
-    fetch()
-
-    if (autoRefresh) {
-      id = window.setInterval(() => fetch(), 10000)
-    }
-
-    return () => { if (id) clearInterval(id) }
-  }, [autoRefresh])
-
-  async function refreshNow() {
+  const loadPolls = useCallback(async (options?: { silent?: boolean }) => {
+    const silent = options?.silent ?? false
+    if (!isMountedRef.current) return
+    if (!silent) setLoading(true)
     try {
-      setLoading(true)
-      const data = (await api('/api/polls')) as Poll[]
-      setPolls(data)
+      const data = await api('/api/polls') as Poll[]
+      if (isMountedRef.current) {
+        setPolls(data)
+      }
     } catch (err) {
       console.error('Error loading polls', err)
     } finally {
-      setLoading(false)
+      if (!silent && isMountedRef.current) {
+        setLoading(false)
+      }
     }
-  }
+  }, [isMountedRef])
+
+  useEffect(() => {
+    loadPolls()
+  }, [loadPolls])
+
+  useEffect(() => {
+    if (!autoRefresh) return
+    const intervalId = window.setInterval(() => {
+      loadPolls({ silent: true })
+    }, 10000)
+    return () => clearInterval(intervalId)
+  }, [autoRefresh, loadPolls])
+
+  const refreshNow = useCallback(async (options?: { silent?: boolean }) => {
+    await loadPolls(options)
+  }, [loadPolls])
 
   async function vote(pollId: string, vendorRequestId: string | null) {
     try {
@@ -113,7 +202,8 @@ export default function VendorPolls() {
       }))
 
       await api(`/api/polls/${pollId}/vote`, { method: 'POST', body: { vendorRequestId } })
-      await refreshNow()
+      // re-sync with server to ensure counts match authoritative source
+      await refreshNow({ silent: true })
     } catch (err) {
       console.error('Vote failed', err)
       alert('Vote failed: ' + (err as Error).message)
@@ -145,154 +235,304 @@ export default function VendorPolls() {
 
   return (
     <DashboardLayout>
-      <Box maxWidth="lg" mx="auto" p={3}>
-        <Stack direction="row" justifyContent="space-between" alignItems="center" mb={3}>
-          <Typography variant="h4" fontWeight={700} color="text.primary">Vendor Polls</Typography>
+      <Box sx={{ bgcolor: tokens.pageBg, minHeight: '100vh', py: { xs: 3, md: 5 } }}>
+        <Container maxWidth="xl">
+          <Stack spacing={4}>
+            <Card
+              sx={{
+                borderRadius: 4,
+                background: tokens.heroBg,
+                border: `1px solid ${tokens.border}`,
+                boxShadow: tokens.shadow
+              }}
+            >
+              <CardContent sx={{ p: { xs: 3, md: 0 } }}>
+                <Stack direction={{ xs: 'column', md: 'row' }} spacing={3} justifyContent="space-between" alignItems={{ xs: 'flex-start', md: 'center' }}>
+                  <Stack direction="row" spacing={2} alignItems="center">
+                    <Box
+                      sx={{
+                        width: 60,
+                        height: 60,
+                        borderRadius: 3,
+                        backgroundColor: isLight ? 'rgba(59,130,246,0.15)' : 'rgba(99,102,241,0.25)',
+                        border: `1px solid ${tokens.border}`,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center'
+                      }}
+                    >
+                      <HowToVoteIcon sx={{ fontSize: 32, color: theme.palette.primary.light }} />
+                    </Box>
+                    <Box>
+                      <Typography variant="h4" sx={{ fontWeight: 700 }}>
+                        Vendor Polls
+                      </Typography>
+                      <Typography variant="body1" sx={{ color: tokens.muted }}>
+                        Help select upcoming vendors with live community voting.
+                      </Typography>
+                    </Box>
+                  </Stack>
 
-          <Stack direction="row" spacing={1} alignItems="center">
-            <Button startIcon={<ArrowBackIcon />} variant="outlined" onClick={() => navigate(-1)}>Back</Button>
-            <Button startIcon={<RefreshIcon />} variant="contained" onClick={refreshNow} color="primary">Refresh</Button>
-            <Stack direction="row" alignItems="center" spacing={1}>
-              <Checkbox checked={autoRefresh} onChange={(e) => setAutoRefresh(e.target.checked)} />
-              <Typography variant="body2" color="text.secondary">Auto-refresh</Typography>
-            </Stack>
-          </Stack>
-        </Stack>
+                  <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} alignItems={{ xs: 'flex-start', sm: 'center' }}>
+                    <Stack direction="row" spacing={1.5} alignItems="center" sx={{ border: `1px solid ${tokens.border}`, borderRadius: 999, px: 2, py: 0.5 }}>
+                      <Switch size="small" checked={autoRefresh} onChange={(_event, checked) => setAutoRefresh(checked)} inputProps={{ 'aria-label': 'Toggle auto refresh' }} />
+                      <Typography variant="body2" sx={{ fontWeight: 600 }}>Auto-refresh</Typography>
+                    </Stack>
+                    <Button variant="outlined" color="primary" onClick={() => navigate(-1)}>
+                      Back
+                    </Button>
+                    <Button variant="contained" color="primary" startIcon={<AutorenewIcon />} onClick={() => refreshNow()} disabled={loading}>
+                      Refresh
+                    </Button>
+                  </Stack>
+                </Stack>
+                <Grid2 container spacing={2} sx={{ mt: 3 }}>
+                  {[
+                    { label: 'Active Polls', value: pollStats.openPolls, sub: 'Open for voting now' },
+                    { label: 'Total Polls', value: pollStats.totalPolls, sub: 'Published and archived' },
+                    { label: 'Vendor Options', value: pollStats.totalVendors, sub: 'Choices under review' },
+                    { label: 'Votes Cast', value: pollStats.totalVotes, sub: 'Across all polls' }
+                  ].map(stat => (
+                      <Grid2 size={{ xs: 6, md: 3 }} key={stat.label}>
+                      <Box
+                        sx={{
+                          borderRadius: 3,
+                          border: `1px solid ${tokens.border}`,
+                          backgroundColor: tokens.statBg,
+                          p: 2.5
+                        }}
+                      >
+                        <Typography variant="overline" sx={{ color: tokens.muted, letterSpacing: 1 }}>
+                          {stat.label}
+                        </Typography>
+                        <Typography variant="h4" sx={{ fontWeight: 800 }}>
+                          {stat.value}
+                        </Typography>
+                        <Typography variant="body2" sx={{ color: tokens.muted }}>
+                          {stat.sub}
+                        </Typography>
+                      </Box>
+                        </Grid2>
+                      ))}
+                      </Grid2>
+              </CardContent>
+            </Card>
 
-        <Card sx={{ borderRadius: 3, boxShadow: theme.shadows[2], background: theme.palette.background.paper }}>
-          <CardContent>
             {loading ? (
-              <Stack alignItems="center" py={6}>
-                <CircularProgress />
-                <Typography mt={2} color="text.secondary">Loading...</Typography>
-              </Stack>
+              <Card sx={{ borderRadius: 4, border: `1px solid ${tokens.border}`, backgroundColor: tokens.cardBg }}>
+                <CardContent sx={{ py: 6 }}>
+                  <Stack spacing={2} alignItems="center">
+                    <CircularProgress color="primary" />
+                    <Typography variant="body2" sx={{ color: tokens.muted }}>Loading polls...</Typography>
+                  </Stack>
+                </CardContent>
+              </Card>
             ) : polls.length === 0 ? (
-              <Stack alignItems="center" py={6}>
-                <Typography color="text.secondary">No polls found.</Typography>
-              </Stack>
+              <Card sx={{ borderRadius: 4, border: `1px solid ${tokens.border}`, backgroundColor: tokens.cardBg }}>
+                <CardContent sx={{ py: 5 }}>
+                  <Stack spacing={1.5} alignItems="center">
+                    <PeopleAltOutlinedIcon sx={{ fontSize: 42, color: tokens.muted }} />
+                    <Typography variant="h6" sx={{ fontWeight: 600 }}>No polls available</Typography>
+                    <Typography variant="body2" sx={{ color: tokens.muted, maxWidth: 460, textAlign: 'center' }}>
+                      Once the events office publishes new vendor polls, they will appear here so you can cast your vote.
+                    </Typography>
+                  </Stack>
+                </CardContent>
+              </Card>
             ) : (
-              <Stack spacing={3}>
+              <Grid2 container spacing={3}>
                 {polls.map(p => {
-                  const { totals, totalVotes, stats } = computeVoteStats(p)
+                  const statusVisual = getStatusVisuals(p.status)
+                  const totalVotes = Object.values(p.voteCounts || {}).reduce((sum, value) => sum + value, 0)
+                  const isOpen = (p.status || '').toLowerCase() === 'open'
                   return (
-                    <Card key={p._id} variant="outlined" sx={{ borderRadius: 2, background: theme.palette.background.default }}>
-                      <CardContent>
-                        <Grid container spacing={2} alignItems="center">
-                          <Grid item xs={12} md={8}>
-                            <Typography variant="h6" fontWeight={600} color="text.primary">{p.title}</Typography>
-                            <Typography variant="body2" color="text.secondary">Status: {p.status || 'unknown'}</Typography>
-                            {p.location && <Typography variant="body2" color="text.secondary">Location: {p.location}</Typography>}
-                            {p.durationWeeks && <Typography variant="body2" color="text.secondary">Duration: {p.durationWeeks} weeks</Typography>}
-                          </Grid>
-
-                          <Grid item xs={12} md={4}>
-                            <Typography variant="body2" color="text.secondary" textAlign={{ xs: 'left', md: 'right' }}>Options: {p.vendorRequests?.length || 0}</Typography>
-                            <Typography variant="body2" color="text.secondary" textAlign={{ xs: 'left', md: 'right' }}>Total votes: {totalVotes}</Typography>
-                          </Grid>
-                        </Grid>
-
-                        {/* proportional vote bar */}
-                        <Box mt={2} borderRadius={2} overflow="hidden" sx={{ border: `1px solid ${theme.palette.divider}` }}>
-                          <Box display="flex" height={36}>
-                            {stats.map((s, idx) => {
-                              const color = SEGMENT_COLORS[idx % SEGMENT_COLORS.length]
-                              const opacity = totalVotes === 0 ? 0.15 : 1
-                              return (
-                                <Tooltip key={s.id} title={`${s.name}: ${s.count} vote${s.count !== 1 ? 's' : ''} (${s.percent.toFixed(1)}%)`}>
-                                  <Box
-                                    sx={{
-                                      width: `${s.percent}%`,
-                                      minWidth: '2%', // keeps tiny segments visible
-                                      backgroundColor: color,
-                                      opacity,
-                                      display: 'flex',
-                                      alignItems: 'center',
-                                      justifyContent: 'center',
-                                      color: theme.palette.getContrastText(color),
-                                      fontWeight: 600,
-                                      fontSize: '0.9rem',
-                                      transition: 'width 400ms ease',
-                                    }}
-                                  >
-                                    {/* show initials when segment small to avoid overflow */}
-                                    <Box sx={{ px: 1, textAlign: 'center', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                                      {s.percent >= 8 ? `${s.name} (${s.count})` : `${s.name.split(' ').map(t => t[0]).slice(0,2).join('')}`}
-                                    </Box>
-                                  </Box>
-                                </Tooltip>
-                              )
-                            })}
-                          </Box>
-                        </Box>
-
-                        {/* content below: counts + vendor list */}
-                        {p.vendorRequests && p.vendorRequests.length > 0 && (
-                          <Grid container spacing={2} mt={2}>
-                            <Grid item xs={12} md={4}>
-                              <Stack spacing={1}>
-                                <Typography variant="body2" color="text.secondary">Total Options:</Typography>
-                                <Typography variant="h6" fontWeight={700}>{p.vendorRequests.length}</Typography>
+                    <Grid2 size={{ xs: 12 }} key={p._id}>
+                      <Card
+                        sx={{
+                          borderRadius: 4,
+                          border: `1px solid ${tokens.border}`,
+                          backgroundColor: tokens.cardBg,
+                          boxShadow: 'none'
+                        }}
+                      >
+                        <CardContent sx={{ p: { xs: 3, md: 4 } }}>
+                          <Stack direction={{ xs: 'column', md: 'row' }} spacing={2} justifyContent="space-between" alignItems={{ xs: 'flex-start', md: 'center' }}>
+                            <Box>
+                              <Typography variant="h6" sx={{ fontWeight: 700 }}>
+                                {p.title}
+                              </Typography>
+                              <Stack direction="row" spacing={1} flexWrap="wrap" sx={{ mt: 1 }}>
+                                {p.location && (
+                                  <Chip icon={<PlaceOutlinedIcon />} label={p.location} size="small" variant="outlined" sx={{ borderColor: tokens.chipBorder }} />
+                                )}
+                                {p.durationWeeks && (
+                                  <Chip icon={<AccessTimeOutlinedIcon />} label={`${p.durationWeeks} week${p.durationWeeks === 1 ? '' : 's'}`} size="small" variant="outlined" sx={{ borderColor: tokens.chipBorder }} />
+                                )}
+                                <Chip icon={<PeopleAltOutlinedIcon />} label={`${p.vendorRequests?.length || 0} option${(p.vendorRequests?.length || 0) === 1 ? '' : 's'}`} size="small" variant="outlined" sx={{ borderColor: tokens.chipBorder }} />
                               </Stack>
-                            </Grid>
+                            </Box>
+                            <Stack direction="row" spacing={1.5} alignItems="center">
+                              <Chip
+                                label={statusVisual.label}
+                                sx={{
+                                  backgroundColor: statusVisual.bg,
+                                  color: statusVisual.color,
+                                  border: `1px solid ${statusVisual.border}`,
+                                  fontWeight: 600
+                                }}
+                              />
+                              <Typography variant="body2" sx={{ color: tokens.muted }}>
+                                {totalVotes} vote{totalVotes === 1 ? '' : 's'} cast
+                              </Typography>
+                            </Stack>
+                          </Stack>
 
-                            <Grid item xs={12} md={8}>
-                              <List disablePadding>
+                          {p.vendorRequests && p.vendorRequests.length > 0 ? (
+                            <>
+                              <Divider sx={{ my: 3, borderColor: tokens.border }} />
+                              <Grid2 container spacing={2}>
                                 {p.vendorRequests.map((v, idx) => {
-                                  const count = (p.voteCounts && v._id) ? (p.voteCounts[v._id] || 0) : 0
-                                  const myVoted = p.myVote && v._id ? p.myVote === v._id : false
-                                  const baseRoleAllowed = user && ['student', 'staff', 'ta', 'professor'].includes((user.role || '').toLowerCase())
-                                  const canVote = !!(baseRoleAllowed && p.status === 'open')
-
-                                  const handleVoteClick = async (e: React.MouseEvent) => {
-                                    e.stopPropagation()
-                                    if (!user) return navigate('/login')
-                                    if (myVoted) return vote(p._id, null)
-                                    if (!baseRoleAllowed || p.status !== 'open') return
-                                    vote(p._id, v._id)
+                                  const vendorId = v._id
+                                  const count = vendorId && p.voteCounts ? (p.voteCounts[vendorId] || 0) : 0
+                                  const myVoted = vendorId ? p.myVote === vendorId : false
+                                  const percent = totalVotes > 0 ? Math.round((count / totalVotes) * 100) : 0
+                                  const vendorName = v.companyName || v.vendorId?.companyName || 'Vendor'
+                                  const initialsFromWords = vendorName
+                                    .split(' ')
+                                    .filter(Boolean)
+                                    .map(word => word[0])
+                                    .slice(0, 2)
+                                    .join('')
+                                    .toUpperCase()
+                                  const initials = initialsFromWords || vendorName.slice(0, 2).toUpperCase() || 'VN'
+                                  const vendorColor = vendorColors[idx % vendorColors.length]
+                                  const canVote = Boolean(isVotingRole && isOpen)
+                                  const handleKeyDown = (e: React.KeyboardEvent) => {
+                                    if (!canVote) return
+                                    if (e.key === 'Enter' || e.key === ' ') {
+                                      e.preventDefault()
+                                      vote(p._id, vendorId)
+                                    }
                                   }
-
                                   return (
-                                    <ListItem key={v._id} sx={{ background: theme.palette.background.paper, borderRadius: 1, mb: 1 }} secondaryAction={
-                                      <Stack direction="row" spacing={1} alignItems="center">
-                                        <Typography variant="body2" color="text.secondary">Votes: <Box component="span" fontWeight={700} color="text.primary">{count}</Box></Typography>
-                                        <Button
-                                          variant={myVoted ? 'contained' : 'outlined'}
-                                          color={myVoted ? 'success' : 'primary'}
-                                          size="small"
-                                          onClick={handleVoteClick}
-                                          disabled={!canVote}
-                                        >
-                                          {myVoted ? 'Voted' : 'Vote'}
-                                        </Button>
-                                      </Stack>
-                                    }>
-                                      <ListItemAvatar>
-                                        <Avatar sx={{ bgcolor: SEGMENT_COLORS[idx % SEGMENT_COLORS.length] }}>
-                                          { (v.companyName || v.vendorId?.companyName || 'V').split(' ').map(s => s[0]).slice(0,2).join('') }
-                                        </Avatar>
-                                      </ListItemAvatar>
-
-                                      <ListItemText
-                                        primary={v.companyName || v.vendorId?.companyName || 'Vendor'}
-                                        secondary={v.vendorId?.contactEmail}
-                                      />
-                                    </ListItem>
+                                    <Grid2 size={{ xs: 12, md: 6 }} key={vendorId}>
+                                      <Box
+                                        role={canVote ? 'button' : undefined}
+                                        tabIndex={canVote ? 0 : -1}
+                                        onKeyDown={handleKeyDown}
+                                        onClick={() => {
+                                          if (canVote) {
+                                            vote(p._id, vendorId)
+                                          }
+                                        }}
+                                        sx={{
+                                          borderRadius: 3,
+                                          border: `1px solid ${myVoted ? tokens.selectedBorder : tokens.border}`,
+                                          backgroundColor: myVoted ? tokens.selectedBg : tokens.optionBg,
+                                          p: 2.5,
+                                          display: 'flex',
+                                          flexDirection: 'column',
+                                          gap: 1.5,
+                                          transition: 'all 0.2s ease',
+                                          cursor: canVote ? 'pointer' : 'default',
+                                          '&:hover': {
+                                            borderColor: myVoted ? tokens.selectedBorder : tokens.optionHoverBg,
+                                            backgroundColor: myVoted ? tokens.selectedBg : tokens.optionHoverBg
+                                          }
+                                        }}
+                                      >
+                                        <Stack direction="row" spacing={2} alignItems="center">
+                                          <Avatar sx={{ bgcolor: vendorColor, color: '#fff', fontWeight: 600 }}>
+                                            {initials}
+                                          </Avatar>
+                                          <Box sx={{ flexGrow: 1 }}>
+                                            <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
+                                              {vendorName}
+                                            </Typography>
+                                            <Typography variant="body2" sx={{ color: tokens.muted }}>
+                                              {v.vendorId?.contactEmail || 'No contact email'}
+                                            </Typography>
+                                          </Box>
+                                          <Stack spacing={0.3} textAlign="right">
+                                            <Typography variant="h6" sx={{ fontWeight: 700 }}>
+                                              {count}
+                                            </Typography>
+                                            <Typography variant="caption" sx={{ color: tokens.muted }}>
+                                              {percent}%
+                                            </Typography>
+                                          </Stack>
+                                        </Stack>
+                                        <LinearProgress
+                                          variant="determinate"
+                                          value={percent}
+                                          sx={{
+                                            height: 6,
+                                            borderRadius: 999,
+                                            backgroundColor: isLight ? 'rgba(148,163,184,0.2)' : 'rgba(148,163,184,0.25)',
+                                            '& .MuiLinearProgress-bar': {
+                                              backgroundColor: vendorColor
+                                            }
+                                          }}
+                                        />
+                                        <Stack direction="row" spacing={1.5} alignItems="center" justifyContent="space-between">
+                                          {myVoted && (
+                                            <Chip label="Your vote" size="small" color="success" variant="outlined" />
+                                          )}
+                                          <Tooltip
+                                            title={
+                                              !user
+                                                ? 'Login to vote'
+                                                : !isVotingRole
+                                                  ? 'Your role is view-only'
+                                                  : !isOpen
+                                                    ? 'Poll is closed'
+                                                    : myVoted
+                                                      ? 'Remove your vote'
+                                                      : 'Vote for this vendor'
+                                            }
+                                          >
+                                            <span>
+                                              <Button
+                                                size="small"
+                                                variant={myVoted ? 'contained' : 'outlined'}
+                                                color={myVoted ? 'success' : 'primary'}
+                                                onClick={e => {
+                                                  e.stopPropagation()
+                                                  if (!user) return navigate('/login')
+                                                  if (!isVotingRole || !isOpen) return
+                                                  if (myVoted) {
+                                                    vote(p._id, null)
+                                                    return
+                                                  }
+                                                  vote(p._id, vendorId)
+                                                }}
+                                                disabled={!isOpen || (!!user && !isVotingRole)}
+                                              >
+                                                {myVoted ? 'Remove Vote' : 'Vote'}
+                                              </Button>
+                                            </span>
+                                          </Tooltip>
+                                        </Stack>
+                                      </Box>
+                                    </Grid2>
                                   )
                                 })}
-                              </List>
-                            </Grid>
-
-                          </Grid>
-                        )}
-
-                      </CardContent>
-                    </Card>
+                              </Grid2>
+                            </>
+                          ) : (
+                            <Typography variant="body2" sx={{ color: tokens.muted, mt: 3 }}>
+                              No vendor submissions yet for this poll.
+                            </Typography>
+                          )}
+                        </CardContent>
+                      </Card>
+                    </Grid2>
                   )
                 })}
-              </Stack>
+              </Grid2>
             )}
-          </CardContent>
-        </Card>
+          </Stack>
+        </Container>
       </Box>
     </DashboardLayout>
   )

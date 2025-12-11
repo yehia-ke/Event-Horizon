@@ -1,7 +1,34 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useState, useMemo, useCallback, useRef } from 'react'
 import { api } from '../../api/client'
 import { useNavigate } from 'react-router-dom'
 import { getCurrentUser } from '../../api/auth'
+import PageContainer from './components/PageContainer'
+import { useTheme } from '@mui/material/styles'
+import Box from '@mui/material/Box'
+import Typography from '@mui/material/Typography'
+import Stack from '@mui/material/Stack'
+import Card from '@mui/material/Card'
+import CardContent from '@mui/material/CardContent'
+import Chip from '@mui/material/Chip'
+import Switch from '@mui/material/Switch'
+import Grid2 from '@mui/material/Grid2'
+import Divider from '@mui/material/Divider'
+import CircularProgress from '@mui/material/CircularProgress'
+import LinearProgress from '@mui/material/LinearProgress'
+import Avatar from '@mui/material/Avatar'
+import Tooltip from '@mui/material/Tooltip'
+import Button from '@mui/material/Button'
+import IconButton from '@mui/material/IconButton'
+
+// Icons
+import HowToVoteIcon from '@mui/icons-material/HowToVote'
+import AutorenewIcon from '@mui/icons-material/Autorenew'
+import PlaceOutlinedIcon from '@mui/icons-material/PlaceOutlined'
+import AccessTimeOutlinedIcon from '@mui/icons-material/AccessTimeOutlined'
+import PeopleAltOutlinedIcon from '@mui/icons-material/PeopleAltOutlined'
+import AddIcon from '@mui/icons-material/Add'
+import BarChartIcon from '@mui/icons-material/BarChart'
+import DeleteIcon from '@mui/icons-material/Delete'
 
 interface Poll {
   _id: string
@@ -21,56 +48,118 @@ interface Poll {
 }
 
 export default function Polls() {
+  const theme = useTheme()
+  const isLight = theme.palette.mode === 'light'
   const [polls, setPolls] = useState<Poll[]>([])
   const [loading, setLoading] = useState(false)
-  const [autoRefresh, setAutoRefresh] = useState(true)
   const [showAggregate, setShowAggregate] = useState(false)
   const [creating, setCreating] = useState(false)
-  const [user, setUser] = useState<{ id?: string; role?: string } | null>(null)
   const navigate = useNavigate()
+  const isMountedRef = useRef(true)
+
+  const tokens = {
+    pageBg: isLight ? '#ffffff' : theme.palette.background.default,
+    heroBg: isLight
+      ? 'linear-gradient(135deg, #ffffff 0%, #eef2ff 100%)'
+      : 'linear-gradient(135deg, rgba(10, 10, 22, 0.85) 0%, rgba(32, 25, 58, 0.9) 100%)',
+    cardBg: isLight ? '#ffffff' : 'rgba(5, 7, 10, 0.85)',
+    border: isLight ? 'rgba(15,23,42,0.08)' : 'rgba(107, 89, 170, 0.4)',
+    muted: isLight ? '#475569' : 'rgba(226, 222, 255, 0.78)',
+    statBg: isLight ? '#f8fafc' : 'rgba(15,23,42,0.5)',
+    optionBg: isLight ? '#fdfcfb' : 'rgba(15,23,42,0.4)',
+    optionHoverBg: isLight ? '#f5f3ff' : 'rgba(99,102,241,0.18)',
+    selectedBg: isLight ? 'rgba(16,185,129,0.08)' : 'rgba(16,185,129,0.18)',
+    selectedBorder: isLight ? 'rgba(16,185,129,0.5)' : 'rgba(74, 222, 128, 0.6)',
+    chipBorder: isLight ? 'rgba(15,23,42,0.1)' : 'rgba(255,255,255,0.15)',
+    shadow: isLight ? '0 24px 55px rgba(15,23,42,0.08)' : '0 25px 50px rgba(5,5,15,0.75)'
+  }
+
+  const vendorColors = ['#7c3aed', '#06b6d4', '#f97316', '#ef4444', '#10b981', '#f43f5e', '#60a5fa']
+
+  const getStatusVisuals = (status?: string) => {
+    const key = (status || 'unknown').toLowerCase()
+    switch (key) {
+      case 'open':
+        return {
+          label: 'Open',
+          color: isLight ? '#166534' : '#bbf7d0',
+          bg: isLight ? 'rgba(22, 101, 52, 0.12)' : 'rgba(22, 163, 74, 0.25)',
+          border: isLight ? 'rgba(74, 222, 128, 0.35)' : 'rgba(74, 222, 128, 0.45)'
+        }
+      case 'closed':
+        return {
+          label: 'Closed',
+          color: isLight ? '#9a3412' : '#fed7aa',
+          bg: isLight ? 'rgba(251, 146, 60, 0.12)' : 'rgba(251, 146, 60, 0.25)',
+          border: isLight ? 'rgba(251, 146, 60, 0.35)' : 'rgba(251, 146, 60, 0.45)'
+        }
+      case 'upcoming':
+        return {
+          label: 'Upcoming',
+          color: isLight ? '#1d4ed8' : '#bfdbfe',
+          bg: isLight ? 'rgba(59,130,246,0.12)' : 'rgba(59,130,246,0.25)',
+          border: isLight ? 'rgba(59,130,246,0.3)' : 'rgba(59,130,246,0.4)'
+        }
+      default:
+        return {
+          label: status || 'Unknown',
+          color: isLight ? '#475569' : '#cbd5f5',
+          bg: isLight ? 'rgba(148,163,184,0.15)' : 'rgba(148,163,184,0.25)',
+          border: isLight ? 'rgba(148,163,184,0.35)' : 'rgba(148,163,184,0.45)'
+        }
+    }
+  }
+
+  const pollStats = useMemo(() => {
+    const totalPolls = polls.length
+    const openPolls = polls.filter(p => (p.status || '').toLowerCase() === 'open').length
+    const totalVendors = polls.reduce((sum, poll) => sum + (poll.vendorRequests?.length || 0), 0)
+    const totalVotes = polls.reduce((sum, poll) => {
+      const counts = Object.values(poll.voteCounts || {})
+      return sum + counts.reduce((inner, value) => inner + value, 0)
+    }, 0)
+    return { totalPolls, openPolls, totalVendors, totalVotes }
+  }, [polls])
 
   useEffect(() => {
-    let mounted = true
-    getCurrentUser()
-      .then(res => { if (!mounted) return; const maybeUser = (res as any)?.user || res; setUser(maybeUser as any) })
-      .catch(() => { if (mounted) setUser(null) })
-    return () => { mounted = false }
+    isMountedRef.current = true
+    return () => {
+      isMountedRef.current = false
+    }
   }, [])
 
-  useEffect(() => {
-    const fetch = async () => {
-      try {
-        setLoading(true)
-        const data = await api('/api/polls') as Poll[]
-        setPolls(data)
-      } catch (err) {
-        console.error('Error loading polls', err)
-      } finally {
-        setLoading(false)
-      }
-    }
-    fetch()
-
-    // Auto-refresh interval
-    let id: number | undefined
-    if (autoRefresh) {
-      id = window.setInterval(() => fetch(), 10000) // every 10s
-    }
-
-    return () => { if (id) clearInterval(id) }
-  }, [autoRefresh])
-
-  async function refreshNow() {
+  const loadPolls = useCallback(async (options?: { silent?: boolean }) => {
+    const silent = options?.silent ?? false
+    if (!isMountedRef.current) return
+    if (!silent) setLoading(true)
     try {
-      setLoading(true)
       const data = await api('/api/polls') as Poll[]
-      setPolls(data)
+      if (isMountedRef.current) {
+        setPolls(data)
+      }
     } catch (err) {
       console.error('Error loading polls', err)
     } finally {
-      setLoading(false)
+      if (!silent && isMountedRef.current) {
+        setLoading(false)
+      }
     }
-  }
+  }, [isMountedRef])
+
+  useEffect(() => {
+    loadPolls()
+  }, [loadPolls])
+
+  useEffect(() => {
+    const intervalId = window.setInterval(() => {
+      loadPolls({ silent: true })
+    }, 30000)
+    return () => clearInterval(intervalId)
+  }, [loadPolls])
+
+  const refreshNow = useCallback(async (options?: { silent?: boolean }) => {
+    await loadPolls(options)
+  }, [loadPolls])
 
   async function handleDelete(pollId: string) {
     if (!confirm('Delete this poll? This cannot be undone.')) return
@@ -80,6 +169,20 @@ export default function Polls() {
     } catch (err) {
       console.error('Error deleting poll', err)
       alert('Failed to delete poll: ' + (err as Error).message)
+    }
+  }
+
+  async function createPolls() {
+    try {
+      setCreating(true)
+      await api('/api/polls/create-from-apps', { method: 'POST' })
+      navigate('/events-office/polls')
+      await refreshNow()
+    } catch (err) {
+      console.error('Error creating polls', err)
+      alert('Error creating polls: ' + (err as Error).message)
+    } finally {
+      setCreating(false)
     }
   }
 
@@ -93,218 +196,374 @@ export default function Polls() {
     }
     return Array.from(map.entries()).map(([location, count]) => ({ location, count }))
   }
-  async function createPolls() {
-    try {
-      setCreating(true)
-      await api('/api/polls/create-from-apps', { method: 'POST' })
-      navigate('/events-office/polls')
-      // Refresh list after creation
-      await refreshNow()
-    } catch (err) {
-      console.error('Error creating polls', err)
-      alert('Error creating polls: ' + (err as Error).message)
-    } finally {
-      setCreating(false)
-    }
-  }
-
-  async function vote(pollId: string, vendorRequestId: string | null) {
-    // optimistic update: update UI immediately while request runs
-    try {
-      setPolls(prev => prev.map(p => {
-        if (p._id !== pollId) return p
-        const prevMy = p.myVote || null
-        const counts = { ...(p.voteCounts || {}) }
-        if (vendorRequestId === null) {
-          if (prevMy) counts[prevMy] = Math.max(0, (counts[prevMy] || 1) - 1)
-          return { ...p, voteCounts: counts, myVote: null }
-        }
-        if (prevMy) counts[prevMy] = Math.max(0, (counts[prevMy] || 1) - 1)
-        counts[vendorRequestId] = (counts[vendorRequestId] || 0) + 1
-        return { ...p, voteCounts: counts, myVote: vendorRequestId }
-      }))
-
-      await api(`/api/polls/${pollId}/vote`, { method: 'POST', body: { vendorRequestId } })
-      await refreshNow()
-    } catch (err) {
-      console.error('Vote failed', err)
-      alert('Vote failed: ' + (err as Error).message)
-      await refreshNow()
-    }
-  }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-[#271E37] to-[#1a1629] p-6">
-      <div className="max-w-7xl mx-auto">
-        <div className="flex justify-between items-center mb-8">
-          <h1 className="text-3xl font-bold text-[#a78bfa]">Vendor Polls</h1>
-          <button onClick={() => navigate('/events-office')} className="px-4 py-2 bg-gray-700 text-white rounded">Back</button>
-        </div>
+    <PageContainer
+      title="Polls"
+    >
+      <Box sx={{ bgcolor: tokens.pageBg, minHeight: '100vh', pb: 5 }}>
+        <Stack spacing={4} sx={{ bgcolor: tokens.pageBg }}>
+          <Card
+            sx={{
+              borderRadius: 4,
+              background: tokens.heroBg,
+              border: '1px solid ' + tokens.border,
+              boxShadow: tokens.shadow
+            }}
+          >
+            <CardContent sx={{ p: { xs: 3, md: 4 } }}>
+              <Stack direction={{ xs: 'column', md: 'row' }} spacing={3} justifyContent="space-between" alignItems={{ xs: 'flex-start', md: 'center' }}>
+                <Stack direction="row" spacing={2} alignItems="center">
+                  <Box
+                    sx={{
+                      width: 60,
+                      height: 60,
+                      borderRadius: 3,
+                      backgroundColor: isLight ? 'rgba(59,130,246,0.15)' : 'rgba(99,102,241,0.25)',
+                      border: '1px solid ' + tokens.border,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center'
+                    }}
+                  >
+                    <HowToVoteIcon sx={{ fontSize: 32, color: theme.palette.primary.light }} />
+                  </Box>
+                  <Box>
+                    <Typography variant="h4" sx={{ fontWeight: 700 }}>
+                      Vendor Polls
+                    </Typography>
+                    <Typography variant="body1" sx={{ color: tokens.muted }}>
+                      Manage and monitor vendor polls.
+                    </Typography>
+                  </Box>
+                </Stack>
+              </Stack>
 
-        <div className="bg-[#1a1629] bg-opacity-95 rounded-xl shadow-xl p-6 border border-[#271E37]">
-          <div className="flex items-center justify-between mb-4">
-            <div className="flex items-center gap-3">
-              <button onClick={createPolls} className="px-3 py-1 bg-[#10b981] text-white rounded" disabled={creating}>{creating ? 'Creating...' : 'Create Polls'}</button>
-              <button onClick={() => setShowAggregate(s => !s)} className="px-3 py-1 bg-[#271E37] text-white rounded">{showAggregate ? 'Show Polls' : 'Show Aggregate'}</button>
-              <button onClick={refreshNow} className="px-3 py-1 bg-[#7c3aed] text-white rounded">Refresh</button>
-              <label className="text-sm text-gray-300 ml-3 items-center inline-flex gap-2"><input type="checkbox" checked={autoRefresh} onChange={e => setAutoRefresh(e.target.checked)} /> Auto-refresh</label>
-            </div>
-            <div className="text-sm text-gray-400">Updated: {new Date().toLocaleTimeString()}</div>
-          </div>
+              <Divider sx={{ my: 3, borderColor: tokens.border }} />
+
+              <Stack direction="row" spacing={2} flexWrap="wrap">
+                <Button
+                  variant="contained"
+                  color="success"
+                  startIcon={<AddIcon />}
+                  onClick={createPolls}
+                  disabled={creating}
+                >
+                  {creating ? 'Creating...' : 'Create Polls'}
+                </Button>
+                <Button
+                  variant="outlined"
+                  color="secondary"
+                  startIcon={<BarChartIcon />}
+                  onClick={() => setShowAggregate(s => !s)}
+                >
+                  {showAggregate ? 'Show Polls' : 'Show Aggregate'}
+                </Button>
+              </Stack>
+
+              <Grid2 container spacing={2} sx={{ mt: 3 }}>
+                {[
+                  { label: 'Active Polls', value: pollStats.openPolls, sub: 'Open for voting now' },
+                  { label: 'Total Polls', value: pollStats.totalPolls, sub: 'Published and archived' },
+                  { label: 'Vendor Options', value: pollStats.totalVendors, sub: 'Choices under review' },
+                  { label: 'Votes Cast', value: pollStats.totalVotes, sub: 'Across all polls' }
+                ].map(stat => (
+                  <Grid2 size={{ xs: 6, md: 3 }} key={stat.label}>
+                    <Box
+                      sx={{
+                        borderRadius: 3,
+                        border: '1px solid ' + tokens.border,
+                        backgroundColor: tokens.statBg,
+                        p: 2.5
+                      }}
+                    >
+                      <Typography variant="overline" sx={{ color: tokens.muted, letterSpacing: 1 }}>
+                        {stat.label}
+                      </Typography>
+                      <Typography variant="h4" sx={{ fontWeight: 800 }}>
+                        {stat.value}
+                      </Typography>
+                      <Typography variant="body2" sx={{ color: tokens.muted }}>
+                        {stat.sub}
+                      </Typography>
+                    </Box>
+                  </Grid2>
+                ))}
+              </Grid2>
+            </CardContent>
+          </Card>
 
           {loading ? (
-            <p className="text-gray-300">Loading...</p>
+            <Card sx={{ borderRadius: 4, border: '1px solid ' + tokens.border, backgroundColor: tokens.cardBg }}>
+              <CardContent sx={{ py: 6 }}>
+                <Stack spacing={2} alignItems="center">
+                  <CircularProgress color="primary" />
+                  <Typography variant="body2" sx={{ color: tokens.muted }}>Loading polls...</Typography>
+                </Stack>
+              </CardContent>
+            </Card>
           ) : polls.length === 0 ? (
-            <p className="text-gray-300">No polls found.</p>
+            <Card sx={{ borderRadius: 4, border: '1px solid ' + tokens.border, backgroundColor: tokens.cardBg }}>
+              <CardContent sx={{ py: 5 }}>
+                <Stack spacing={1.5} alignItems="center">
+                  <PeopleAltOutlinedIcon sx={{ fontSize: 42, color: tokens.muted }} />
+                  <Typography variant="h6" sx={{ fontWeight: 600 }}>No polls available</Typography>
+                  <Typography variant="body2" sx={{ color: tokens.muted, maxWidth: 460, textAlign: 'center' }}>
+                    Create new polls to start gathering votes.
+                  </Typography>
+                </Stack>
+              </CardContent>
+            </Card>
           ) : (
-            <div>
+            <Box>
               {showAggregate ? (
-                <AggregateChart data={aggregateByLocation()} />
+                <Card sx={{ borderRadius: 4, border: '1px solid ' + tokens.border, backgroundColor: tokens.cardBg }}>
+                  <CardContent>
+                    <AggregateChart data={aggregateByLocation()} tokens={tokens} colors={vendorColors} />
+                  </CardContent>
+                </Card>
               ) : (
-                <div className="space-y-4">
-                  {polls.map(p => (
-                    <div key={p._id} className="bg-[#271E37] p-4 rounded">
-                      <div className="flex justify-between items-center">
-                        <div>
-                          <h3 className="text-lg text-[#a78bfa] font-semibold">{p.title}</h3>
-                          <p className="text-sm text-gray-400">Status: {p.status}</p>
-                          {p.location && <p className="text-sm text-gray-400">Location: {p.location}</p>}
-                          {p.durationWeeks && <p className="text-sm text-gray-400">Duration: {p.durationWeeks} weeks</p>}
-                        </div>
-                        <div className="text-right">
-                          <p className="text-sm text-gray-400">Options: {p.vendorRequests?.length || 0}</p>
-                          <div className="mt-2 flex gap-2 justify-end">
-                            <button onClick={() => handleDelete(p._id)} className="px-3 py-1 bg-red-600 text-white rounded">Delete</button>
-                          </div>
-                        </div>
-                      </div>
+                <Grid2 container spacing={3}>
+                  {polls.map(p => {
+                    const statusVisual = getStatusVisuals(p.status)
+                    const totalVotes = Object.values(p.voteCounts || {}).reduce((sum, value) => sum + value, 0)
+                    return (
+                      <Grid2 size={{ xs: 12 }} key={p._id}>
+                        <Card
+                          sx={{
+                            borderRadius: 4,
+                            border: '1px solid ' + tokens.border,
+                            backgroundColor: tokens.cardBg,
+                            boxShadow: 'none'
+                          }}
+                        >
+                          <CardContent sx={{ p: { xs: 3, md: 4 } }}>
+                            <Stack direction={{ xs: 'column', md: 'row' }} spacing={2} justifyContent="space-between" alignItems={{ xs: 'flex-start', md: 'center' }}>
+                              <Box>
+                                <Typography variant="h6" sx={{ fontWeight: 700 }}>
+                                  {p.title}
+                                </Typography>
+                                <Stack direction="row" spacing={1} flexWrap="wrap" sx={{ mt: 1 }}>
+                                  {p.location && (
+                                    <Chip icon={<PlaceOutlinedIcon />} label={p.location} size="small" variant="outlined" sx={{ borderColor: tokens.chipBorder }} />
+                                  )}
+                                  {p.durationWeeks && (
+                                    <Chip icon={<AccessTimeOutlinedIcon />} label={`${p.durationWeeks} week${p.durationWeeks === 1 ? '' : 's'}`} size="small" variant="outlined" sx={{ borderColor: tokens.chipBorder }} />
+                                  )}
+                                  <Chip icon={<PeopleAltOutlinedIcon />} label={`${p.vendorRequests?.length || 0} option${(p.vendorRequests?.length || 0) === 1 ? '' : 's'}`} size="small" variant="outlined" sx={{ borderColor: tokens.chipBorder }} />
+                                </Stack>
+                              </Box>
+                              <Stack direction="row" spacing={1.5} alignItems="center">
+                                <Chip
+                                  label={statusVisual.label}
+                                  sx={{
+                                    backgroundColor: statusVisual.bg,
+                                    color: statusVisual.color,
+                                    border: '1px solid ' + statusVisual.border,
+                                    fontWeight: 600
+                                  }}
+                                />
+                                <IconButton onClick={() => handleDelete(p._id)} color="error" size="small">
+                                  <DeleteIcon />
+                                </IconButton>
+                              </Stack>
+                            </Stack>
 
-                      {p.vendorRequests && p.vendorRequests.length > 0 && (
-                        <div className="mt-3">
-                          <div className="w-full bg-[#0f0c12] rounded overflow-hidden border border-[#2f2542] p-1">
-                            <div className="flex h-12 rounded" style={{ gap: '2px' }}>
-                              {p.vendorRequests.map((v, idx) => {
-                                const total = p.vendorRequests ? p.vendorRequests.length : 1
-                                const widthPercent = `${100 / total}%`
-                                const colors = ['#7c3aed', '#06b6d4', '#f97316', '#ef4444', '#10b981', '#f43f5e', '#60a5fa']
-                                const bg = colors[idx % colors.length]
-                                const name = v.companyName || v.vendorId?.companyName || 'Vendor'
-                                const initials = name.split(' ').map(s => s[0]).slice(0,2).join('').toUpperCase()
-                                return (
-                                  <div key={v._id} title={name}
-                                    style={{ flexBasis: widthPercent, background: bg }}
-                                    className="flex items-center justify-center text-sm font-semibold text-white">
-                                    {initials}
-                                  </div>
-                                )
-                              })}
-                            </div>
-                          </div>
+                            {p.vendorRequests && p.vendorRequests.length > 0 ? (
+                              <>
+                                <Divider sx={{ my: 3, borderColor: tokens.border }} />
+                                <Grid2 container spacing={2}>
+                                  {p.vendorRequests.map((v, idx) => {
+                                    const vendorId = v._id
+                                    const count = vendorId && p.voteCounts ? (p.voteCounts[vendorId] || 0) : 0
+                                    const percent = totalVotes > 0 ? Math.round((count / totalVotes) * 100) : 0
+                                    const vendorName = v.companyName || v.vendorId?.companyName || 'Vendor'
+                                    const initialsFromWords = vendorName
+                                      .split(' ')
+                                      .filter(Boolean)
+                                      .map(word => word[0])
+                                      .slice(0, 2)
+                                      .join('')
+                                      .toUpperCase()
+                                    const initials = initialsFromWords || vendorName.slice(0, 2).toUpperCase() || 'VN'
+                                    const vendorColor = vendorColors[idx % vendorColors.length]
 
-                          <div className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-3">
-                            <div className="flex items-center space-x-3">
-                              <p className="text-gray-300">Total Options:</p>
-                              <p className="text-white font-bold text-lg">{p.vendorRequests.length}</p>
-                            </div>
-
-                            <div>
-                              <p className="text-gray-400 mb-2">Vendors:</p>
-                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                                {p.vendorRequests.map(v => {
-                                  const count = p.voteCounts && v._id ? (p.voteCounts[v._id] || 0) : 0
-                                  const myVoted = p.myVote && v._id ? p.myVote === v._id : false
-                                  const baseRoleAllowed = user && ['student', 'staff', 'ta', 'professor'].includes((user.role || '').toLowerCase())
-                                  const canVote = !!(baseRoleAllowed && p.status === 'open')
-                                  const handleKeyDown = (e: React.KeyboardEvent) => {
-                                    if (!canVote) return
-                                    if (e.key === 'Enter' || e.key === ' ') {
-                                      e.preventDefault()
-                                      vote(p._id, v._id)
-                                    }
-                                  }
-                                  return (
-                                    <div
-                                      key={v._id}
-                                      role={canVote ? 'button' : undefined}
-                                      tabIndex={canVote ? 0 : -1}
-                                      onKeyDown={handleKeyDown}
-                                      onClick={() => { if (canVote) vote(p._id, v._id) }}
-                                      className="bg-[#1a1629] p-2 rounded border border-[#3b2a5e] flex items-center justify-between hover:bg-opacity-80"
-                                      style={{ cursor: canVote ? 'pointer' : 'default' }}
-                                    >
-                                      <div>
-                                        <p className="text-white font-medium">{v.companyName || v.vendorId?.companyName || 'Vendor'}</p>
-                                        <p className="text-sm text-gray-400">{v.vendorId?.contactEmail || ''}</p>
-                                      </div>
-                                      <div className="ml-4 text-right">
-                                        <p className="text-sm text-gray-300">Votes: <span className="font-bold text-white">{count}</span></p>
-                                        <button
-                                          onClick={(e) => { e.stopPropagation(); if (!user) return navigate('/login'); if (myVoted) return vote(p._id, null); if (!baseRoleAllowed || p.status !== 'open') return; vote(p._id, v._id) }}
-                                          disabled={!baseRoleAllowed || p.status !== 'open'}
-                                          title={!user ? 'Login to vote' : (!baseRoleAllowed ? 'Your role cannot vote' : (p.status !== 'open' ? 'Poll is closed' : 'Vote for this vendor'))}
-                                          className={`mt-0 px-2 py-1 rounded text-white text-sm ${myVoted ? 'bg-green-600' : (baseRoleAllowed && p.status === 'open' ? 'bg-blue-600' : 'bg-gray-500 cursor-not-allowed')}`}
+                                    return (
+                                      <Grid2 size={{ xs: 12, md: 6 }} key={vendorId}>
+                                        <Box
+                                          sx={{
+                                            borderRadius: 3,
+                                            border: `1px solid ${tokens.border}`,
+                                            backgroundColor: tokens.optionBg,
+                                            p: 2.5,
+                                            display: 'flex',
+                                            flexDirection: 'column',
+                                            gap: 1.5,
+                                            transition: 'all 0.2s ease'
+                                          }}
                                         >
-                                          {myVoted ? 'Voted' : 'Vote'}
-                                        </button>
-                                      </div>
-                                    </div>
-                                  )
-                                })}
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  ))}
-                </div>
+                                          <Stack direction="row" spacing={2} alignItems="center">
+                                            <Avatar sx={{ bgcolor: vendorColor, color: '#fff', fontWeight: 600 }}>
+                                              {initials}
+                                            </Avatar>
+                                            <Box sx={{ flexGrow: 1 }}>
+                                              <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
+                                                {vendorName}
+                                              </Typography>
+                                              <Typography variant="body2" sx={{ color: tokens.muted }}>
+                                                {v.vendorId?.contactEmail || 'No contact email'}
+                                              </Typography>
+                                            </Box>
+                                            <Stack spacing={0.3} textAlign="right">
+                                              <Typography variant="h6" sx={{ fontWeight: 700 }}>
+                                                {count}
+                                              </Typography>
+                                              <Typography variant="caption" sx={{ color: tokens.muted }}>
+                                                {percent}%
+                                              </Typography>
+                                            </Stack>
+                                          </Stack>
+                                          <LinearProgress
+                                            variant="determinate"
+                                            value={percent}
+                                            sx={{
+                                              height: 6,
+                                              borderRadius: 999,
+                                              backgroundColor: isLight ? 'rgba(148,163,184,0.2)' : 'rgba(148,163,184,0.25)',
+                                              '& .MuiLinearProgress-bar': {
+                                                backgroundColor: vendorColor
+                                              }
+                                            }}
+                                          />
+                                        </Box>
+                                      </Grid2>
+                                    )
+                                  })}
+                                </Grid2>
+                              </>
+                            ) : (
+                              <Typography variant="body2" sx={{ color: tokens.muted, mt: 3 }}>
+                                No vendor submissions yet for this poll.
+                              </Typography>
+                            )}
+                          </CardContent>
+                        </Card>
+                      </Grid2>
+                    )
+                  })}
+                </Grid2>
               )}
-            </div>
+            </Box>
           )}
-        </div>
-      </div>
-    </div>
+        </Stack>
+      </Box>
+    </PageContainer>
   )
 }
 
-function AggregateChart({ data }: { data: Array<{ location: string; count: number }> }) {
-  const width = 800
-  const height = 300
-  const padding = 40
+function AggregateChart({ data, tokens, colors }: { data: Array<{ location: string; count: number }>, tokens: any, colors: string[] }) {
   const max = Math.max(...data.map(d => d.count), 1)
-  const barWidth = data.length > 0 ? (width - padding * 2) / data.length : 0
 
   return (
-    <div className="bg-[#271E37] p-4 rounded">
-      <h3 className="text-lg text-[#a78bfa] font-semibold mb-2">Aggregate: Vendors per Station</h3>
-      <svg width={width} height={height}>
-        {[0, 0.25, 0.5, 0.75, 1].map((t, i) => {
-          const y = padding + (1 - t) * (height - padding * 2)
-          const val = Math.round(t * max)
-          return (
-            <g key={i}>
-              <text x={8} y={y + 4} fill="#9ca3af" fontSize={12}>{val}</text>
-              <line x1={padding} x2={width - padding} y1={y} y2={y} stroke="#2b2736" strokeWidth={1} />
-            </g>
-          )
-        })}
+    <Box>
+      <Stack direction="row" justifyContent="space-between" alignItems="center" mb={4}>
+        <Box>
+          <Typography variant="h5" sx={{ fontWeight: 700, mb: 1 }}>Aggregate Statistics</Typography>
+          <Typography variant="body2" sx={{ color: tokens.muted }}>Distribution of vendors across different event locations</Typography>
+        </Box>
+      </Stack>
+
+      <Box sx={{
+        height: 400,
+        display: 'flex',
+        alignItems: 'flex-end',
+        gap: 2,
+        px: 2,
+        borderBottom: '2px solid ' + tokens.border,
+        position: 'relative'
+      }}>
+        {/* Y-axis grid lines */}
+        {[0, 0.25, 0.5, 0.75, 1].map((tick) => (
+          <Box
+            key={tick}
+            sx={{
+              position: 'absolute',
+              left: 0,
+              right: 0,
+              bottom: `${tick * 100}%`,
+              borderTop: '1px dashed ' + tokens.border,
+              opacity: 0.5,
+              zIndex: 0
+            }}
+          />
+        ))}
 
         {data.map((d, i) => {
-          const x = padding + i * barWidth + 8
-          const h = (d.count / max) * (height - padding * 2)
-          const y = padding + (height - padding * 2 - h)
-          const colors = ['#7c3aed', '#06b6d4', '#f97316', '#ef4444', '#10b981', '#f43f5e', '#60a5fa']
+          const heightPercent = (d.count / max) * 100
           const color = colors[i % colors.length]
+
           return (
-            <g key={d.location}>
-              <rect x={x} y={y} width={barWidth - 16} height={h} fill={color} rx={4} />
-              <text x={x + (barWidth - 16) / 2} y={height - padding + 16} fill="#e5e7eb" fontSize={12} textAnchor="middle">{d.location}</text>
-              <text x={x + (barWidth - 16) / 2} y={y - 6} fill="#fff" fontSize={12} textAnchor="middle">{d.count}</text>
-            </g>
+            <Box key={d.location} sx={{ flex: 1, height: '100%', display: 'flex', alignItems: 'flex-end', justifyContent: 'center', zIndex: 1 }}>
+              <Tooltip title={<Typography variant="body2">{d.location}: <b>{d.count} vendors</b></Typography>} arrow placement="top">
+                <Box
+                  sx={{
+                    width: '100%',
+                    maxWidth: 80,
+                    height: `${heightPercent}%`,
+                    background: `linear-gradient(180deg, ${color} 0%, ${color}99 100%)`,
+                    borderRadius: '12px 12px 0 0',
+                    transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
+                    position: 'relative',
+                    cursor: 'pointer',
+                    '&:hover': {
+                      opacity: 0.9,
+                      transform: 'scaleY(1.02)',
+                      boxShadow: `0 0 20px ${color}40`
+                    }
+                  }}
+                >
+                  {heightPercent > 15 && (
+                    <Typography
+                      variant="h6"
+                      sx={{
+                        color: '#fff',
+                        fontWeight: 700,
+                        textAlign: 'center',
+                        mt: 2,
+                        textShadow: '0 2px 4px rgba(0,0,0,0.2)'
+                      }}
+                    >
+                      {d.count}
+                    </Typography>
+                  )}
+                </Box>
+              </Tooltip>
+            </Box>
           )
         })}
-      </svg>
-    </div>
+      </Box>
+
+      {/* Labels Area */}
+      <Box sx={{ display: 'flex', gap: 2, px: 2, mt: 2 }}>
+        {data.map((d) => (
+          <Box key={d.location} sx={{ flex: 1, textAlign: 'center' }}>
+            <Typography
+              variant="caption"
+              sx={{
+                color: tokens.muted,
+                fontWeight: 600,
+                display: 'block',
+                maxWidth: '100%',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap'
+              }}
+            >
+              {d.location}
+            </Typography>
+          </Box>
+        ))}
+      </Box>
+    </Box>
   )
 }
-

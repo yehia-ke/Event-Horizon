@@ -8,8 +8,12 @@ export async function publishWorkshop(eventId: string) {
   return api(`/api/events/${eventId}/publish`, { method: 'POST' })
 }
 
-export async function rejectWorkshop(eventId: string) {
-  return api(`/api/events/${eventId}/reject`, { method: 'POST' })
+export async function rejectWorkshop(eventId: string, reason?: string) {
+  return api(`/api/events/${eventId}/reject`, { 
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ reason })
+  })
 }
 
 export async function makePendingWorkshop(eventId: string) {
@@ -34,6 +38,18 @@ export async function deleteEvent(eventId: string) {
 
 export async function archiveEvent(eventId: string) {
   return api(`/api/events/${eventId}/archive`, { method: 'PATCH' })
+}
+
+export async function updateEventRestrictions(eventId: string, excludedUserTypes: string[]) {
+  return api(`/api/events/${eventId}/restrictions`, { 
+    method: 'PATCH',
+    body: JSON.stringify({ excludedUserTypes }),
+    headers: { 'Content-Type': 'application/json' }
+  })
+}
+
+export async function generateEventQRCode(eventId: string) {
+  return api(`/api/events/${eventId}/qr-code`, { method: 'GET' })
 }
 
 export interface BaseEvent {
@@ -184,11 +200,21 @@ export const updateTrip = (id: string, tripData: Partial<Trip>) =>
     body: JSON.stringify(tripData) 
   });
 
-export async function createEvent(eventData: Omit<Trip, '_id' | 'eventType'>) {
+export async function createEvent(eventData: {
+  eventType: 'trip' | 'workshop' | 'bazaar' | 'booth' | 'conference' | 'awg_event';
+  eventName: string;
+  description: string;
+  startTime: string;
+  endTime: string;
+  registrationDeadline: string;
+  location?: string;
+  capacity?: number;
+  [key: string]: unknown;
+}) {
   return api('/api/events', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ ...eventData, eventType: 'trip' })
+    body: JSON.stringify(eventData)
   });
 }
   
@@ -288,12 +314,108 @@ export async function getRegisteredUsersForExport(eventId: string) {
   }
 }
 
+export interface WorkshopParticipant {
+  _id: string;
+  name: string;
+  email: string;
+  role: string;
+  gucId: string;
+  registeredAt?: string;
+}
+
+export async function getWorkshopParticipants(eventId: string) {
+  try {
+    return api<{ 
+      eventId: string; 
+      eventName: string; 
+      capacity: number; 
+      currentParticipants: number; 
+      remainingSpots: number; 
+      participants: WorkshopParticipant[] 
+    }>(`/api/events/${eventId}/participants`, { method: 'GET' })
+  } catch (error) {
+    console.error('Error fetching workshop participants:', error)
+    throw error
+  }
+}
+
 export async function getBazaarQRCode(bazaarId: string): Promise<{ qrDataUrl: string; targetUrl?: string }> {
   try {
     const response = await api<{ success: boolean; qrDataUrl: string; targetUrl?: string }>(`/api/bazaars/${bazaarId}/qr`, { method: 'POST' })
     return { qrDataUrl: response.qrDataUrl, targetUrl: response.targetUrl }
   } catch (error) {
     console.error('Error fetching bazaar QR code:', error)
+    throw error
+  }
+}
+
+// Workshop CRUD operations for Professors
+export interface CreateWorkshopData {
+  workshopName: string
+  location: string
+  startDate: string
+  endDate: string
+  shortDescription: string
+  fullAgenda: string
+  facultyResponsible: string
+  professorParticipants: string[]
+  requiredBudget: number
+  fundingSource: string
+  extraResources?: string
+  capacity: number
+  registrationDeadline: string
+  price?: number
+  ownerId: string
+}
+
+export interface UpdateWorkshopData {
+  eventName?: string
+  location?: string
+  startTime?: string
+  endTime?: string
+  description?: string
+  fullAgenda?: string
+  faculty?: string
+  professorParticipants?: string[]
+  budget?: number
+  fundingSource?: string
+  extraResources?: string
+  capacity?: number
+  registrationDeadline?: string
+  price?: number
+}
+
+export async function createWorkshop(data: CreateWorkshopData) {
+  try {
+    return api<Workshop>('/api/events', {
+      method: 'POST',
+      body: JSON.stringify(data)
+    })
+  } catch (error) {
+    console.error('Error creating workshop:', error)
+    throw error
+  }
+}
+
+export async function updateWorkshop(workshopId: string, data: UpdateWorkshopData) {
+  try {
+    return api<Workshop>(`/api/events/workshops/${workshopId}`, {
+      method: 'PUT',
+      body: JSON.stringify(data)
+    })
+  } catch (error) {
+    console.error('Error updating workshop:', error)
+    throw error
+  }
+}
+
+export async function getMyWorkshops(professorId: string) {
+  try {
+    return api<Workshop[]>(`/api/users/professors/${professorId}/workshops`, {
+      method: 'GET'
+    })
+  } catch (error) {
+    console.error('Error fetching my workshops:', error)
     throw error
   }
 }

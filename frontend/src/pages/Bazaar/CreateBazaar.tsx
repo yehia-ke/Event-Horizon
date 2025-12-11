@@ -1,6 +1,21 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { jwtDecode } from "jwt-decode";
+import PageContainer from "../EventsOffice/components/PageContainer";
+import {
+  Box,
+  Card,
+  CardContent,
+  TextField,
+  Chip,
+  Stack,
+  Typography,
+  Divider,
+  Alert,
+  Snackbar,
+  Button,
+} from "@mui/material";
+import Grid from '@mui/material/Grid2';
 
 interface TokenPayload {
   id: string;
@@ -17,8 +32,9 @@ export default function CreateBazaarPage() {
   const [description, setDescription] = useState("");
   const [registrationDeadline, setRegistrationDeadline] = useState("");
   const [excludedUserTypes, setExcludedUserTypes] = useState<string[]>([]);
-  const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
+  const [showSnack, setShowSnack] = useState(false);
 
   // 🔒 Only allow "events_office" role
   useEffect(() => {
@@ -43,8 +59,8 @@ export default function CreateBazaarPage() {
   // 📝 Handle form submit
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    setError("");
-    setSuccess("");
+    setError(null);
+    setSuccess(null);
 
     const token = localStorage.getItem("token");
     if (!token) {
@@ -79,119 +95,156 @@ export default function CreateBazaarPage() {
         throw new Error(data.message || "Error creating bazaar");
       }
 
-      setSuccess("✅ Bazaar created successfully!");
-      setTimeout(() => navigate("/events-office"), 1200);
+      setSuccess("Bazaar created successfully");
+      setShowSnack(true);
+      setTimeout(() => navigate("/events-office"), 1000);
     } catch (err: unknown) {
       console.error(err);
-      setError("❌ Error creating bazaar. Please try again.");
+      setError("Error creating bazaar. Please try again.");
+      setShowSnack(true);
     }
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-[#271E37] to-[#1a1629] p-6">
-      <div className="max-w-3xl mx-auto bg-[#1a1629] bg-opacity-95 rounded-xl shadow-xl p-8 border border-[#271E37]">
-        <h1 className="text-3xl font-bold text-[#a78bfa] mb-6 text-center">
-          🛍️ Create New Bazaar
-        </h1>
-
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <input
-            type="text"
-            placeholder="Bazaar Name"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            className="w-full p-3 rounded-lg bg-[#271E37] text-white border border-[#3b2a5e] focus:ring-2 focus:ring-[#a78bfa]"
-            required
-          />
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-gray-300 mb-1">Start Date & Time</label>
-              <input
-                type="datetime-local"
-                value={startDate}
-                onChange={(e) => setStartDate(e.target.value)}
-                className="w-full p-3 rounded-lg bg-[#271E37] text-white border border-[#3b2a5e] focus:ring-2 focus:ring-[#a78bfa]"
-                required
-              />
-            </div>
-
-            <div>
-              <label className="block text-gray-300 mb-1">End Date & Time</label>
-              <input
-                type="datetime-local"
-                value={endDate}
-                onChange={(e) => setEndDate(e.target.value)}
-                className="w-full p-3 rounded-lg bg-[#271E37] text-white border border-[#3b2a5e] focus:ring-2 focus:ring-[#a78bfa]"
-                required
-              />
-            </div>
-          </div>
-
-          <input
-            type="text"
-            placeholder="Location"
-            value={location}
-            onChange={(e) => setLocation(e.target.value)}
-            className="w-full p-3 rounded-lg bg-[#271E37] text-white border border-[#3b2a5e] focus:ring-2 focus:ring-[#a78bfa]"
-            required
-          />
-
-          <textarea
-            placeholder="Description"
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            className="w-full p-3 rounded-lg bg-[#271E37] text-white border border-[#3b2a5e] focus:ring-2 focus:ring-[#a78bfa]"
-            rows={3}
-          />
-
-          <div>
-            <label className="block text-gray-300 mb-1">Registration Deadline</label>
-            <input
-              type="datetime-local"
-              value={registrationDeadline}
-              onChange={(e) => setRegistrationDeadline(e.target.value)}
-              className="w-full p-3 rounded-lg bg-[#271E37] text-white border border-[#3b2a5e] focus:ring-2 focus:ring-[#a78bfa]"
-              required
-            />
-          </div>
-
-          <div>
-            <label className="block text-gray-300 mb-2">Exclude User Types (they won't see this bazaar)</label>
-            <div className="flex flex-wrap gap-3 mb-2">
-              {['student','staff','professor','ta','vendor','events_office','admin'].map(role => (
-                <label key={role} className="inline-flex items-center gap-2 bg-[#1a1629] px-3 py-2 rounded-md border border-[#271E37]">
-                  <input type="checkbox" checked={excludedUserTypes.includes(role)} onChange={() => {
-                    setExcludedUserTypes(prev => prev.includes(role) ? prev.filter(r=>r!==role) : [...prev, role])
-                  }} />
-                  <span className="text-gray-300 text-sm">{role}</span>
-                </label>
-              ))}
-            </div>
-            <p className="text-gray-400 text-sm">Selected roles will not see this bazaar in the events listings.</p>
-          </div>
-
-          {error && <p className="text-red-500 font-medium">{error}</p>}
-          {success && <p className="text-green-500 font-medium">{success}</p>}
-
-          <div className="flex justify-between mt-6">
-            <button
-              type="button"
-              onClick={() => navigate("/events-office")}
-              className="bg-gray-600 hover:bg-gray-700 text-white px-6 py-3 rounded-lg font-medium transition-colors duration-200"
-            >
-              ⬅ Back to Dashboard
-            </button>
-
-            <button
-              type="submit"
-              className="bg-[#a78bfa] hover:bg-[#8b5cf6] text-white px-6 py-3 rounded-lg font-medium transition-colors duration-200"
-            >
-              ➕ Create Bazaar
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+    <PageContainer
+      title="Create Bazaar"
+    >
+      <Box sx={{ maxWidth: 1000, mx: 'auto' }}>
+        <Card sx={{ backdropFilter: 'blur(10px)' }}>
+          <CardContent>
+            <form onSubmit={handleSubmit}>
+              <Grid container spacing={3}>
+                <Grid size={{ xs: 12, md: 6 }}>
+                  <TextField
+                    label="Bazaar Name"
+                    fullWidth
+                    required
+                    value={name}
+                    variant="outlined"
+                    size="small"
+                    onChange={(e) => setName(e.target.value)}
+                  />
+                </Grid>
+                <Grid size={{ xs: 12, md: 6 }}>
+                  <TextField
+                    label="Location"
+                    fullWidth
+                    required
+                    value={location}
+                    variant="outlined"
+                    size="small"
+                    onChange={(e) => setLocation(e.target.value)}
+                  />
+                </Grid>
+                <Grid size={{ xs: 12, md: 4 }}>
+                  <TextField
+                    label="Start Date & Time"
+                    type="datetime-local"
+                    fullWidth
+                    required
+                    value={startDate}
+                    InputLabelProps={{ shrink: true }}
+                    size="small"
+                    onChange={(e) => setStartDate(e.target.value)}
+                  />
+                </Grid>
+                <Grid size={{ xs: 12, md: 4 }}>
+                  <TextField
+                    label="End Date & Time"
+                    type="datetime-local"
+                    fullWidth
+                    required
+                    value={endDate}
+                    InputLabelProps={{ shrink: true }}
+                    size="small"
+                    onChange={(e) => setEndDate(e.target.value)}
+                  />
+                </Grid>
+                <Grid size={{ xs: 12, md: 4 }}>
+                  <TextField
+                    label="Registration Deadline"
+                    type="datetime-local"
+                    fullWidth
+                    required
+                    value={registrationDeadline}
+                    InputLabelProps={{ shrink: true }}
+                    size="small"
+                    onChange={(e) => setRegistrationDeadline(e.target.value)}
+                  />
+                </Grid>
+                <Grid size={12}>
+                  <TextField
+                    label="Description"
+                    fullWidth
+                    required
+                    multiline
+                    maxRows={8}
+                    value={description}
+                    onChange={(e) => setDescription(e.target.value)}
+                    placeholder="Describe purpose, target audience, and special notes"
+                    size="small"
+                  />
+                </Grid>
+                
+                <Grid size={12}>
+                  <Divider sx={{ my: 2 }} />
+                  <Typography variant="subtitle2" color="primary.light" gutterBottom>
+                    Exclude User Types
+                  </Typography>
+                  <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
+                    Selected roles will not see this bazaar
+                  </Typography>
+                  <Stack direction="row" flexWrap="wrap" gap={1.2}>
+                    {['student','staff','professor','ta','vendor','events_office','admin'].map(role => {
+                      const selected = excludedUserTypes.includes(role);
+                      return (
+                        <Chip
+                          key={role}
+                          label={role}
+                          color={selected ? 'secondary' : 'default'}
+                          variant={selected ? 'filled' : 'outlined'}
+                          onClick={() => {
+                            setExcludedUserTypes(prev => prev.includes(role) ? prev.filter(r=>r!==role) : [...prev, role]);
+                          }}
+                          sx={{ borderRadius: 2 }}
+                        />
+                      );
+                    })}
+                  </Stack>
+                </Grid>
+                {error && (
+                  <Grid size={12}>
+                    <Alert severity="error" variant="outlined" sx={{ mt: 1 }}>{error}</Alert>
+                  </Grid>
+                )}
+                {success && (
+                  <Grid size={12}>
+                    <Alert severity="success" variant="outlined" sx={{ mt: 1 }}>{success}</Alert>
+                  </Grid>
+                )}
+                
+                <Grid size={12} display="flex" justifyContent="flex-end" sx={{ mt: 1.5 }}>
+                  <Button
+                    type="submit"
+                    variant="contained"
+                    color="primary"
+                    sx={{ px: 5, py: 1.3, textTransform: 'none', fontWeight: 600, boxShadow: 4 }}
+                  >
+                    Create Bazaar
+                  </Button>
+                </Grid>
+              </Grid>
+            </form>
+          </CardContent>
+        </Card>
+      </Box>
+      <Snackbar
+        open={showSnack}
+        autoHideDuration={3000}
+        onClose={() => setShowSnack(false)}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+        message={success ? success : error}
+      />
+    </PageContainer>
   );
 }

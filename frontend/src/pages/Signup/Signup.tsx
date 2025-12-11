@@ -12,10 +12,16 @@ import Stack from '@mui/material/Stack';
 import Alert from '@mui/material/Alert';
 import Select from '@mui/material/Select';
 import MenuItem from '@mui/material/MenuItem';
+import IconButton from '@mui/material/IconButton';
+import HomeRoundedIcon from '@mui/icons-material/HomeRounded';
+import AutoFixHighRoundedIcon from '@mui/icons-material/AutoFixHighRounded';
+import ConstructionRoundedIcon from '@mui/icons-material/ConstructionRounded';
+import SettingsSuggestRoundedIcon from '@mui/icons-material/SettingsSuggestRounded';
+import ThumbUpAltRoundedIcon from '@mui/icons-material/ThumbUpAltRounded';
 import { styled } from '@mui/material/styles';
 import { registerWithoutLogin } from '../../api/auth';
-import ColorModeSelect from '../../shared-theme/ColorModeSelect';
-import { SitemarkIcon } from '../../components/sign-up/CustomIcons';
+import ColorModeIconDropdown from '../../shared-theme/ColorModeIconDropdown';
+import { SitemarkIcon } from '../../components/sign-in/CustomIcons';
 
 const Card = styled(MuiCard)(({ theme }) => ({
   display: 'flex',
@@ -36,13 +42,12 @@ const Card = styled(MuiCard)(({ theme }) => ({
   }),
 }));
 
-const SignUpContainer = styled(Stack)(({ theme }) => ({
-  height: 'calc((1 - var(--template-frame-height, 0)) * 100dvh)',
-  minHeight: '100%',
-  padding: theme.spacing(3),
-  [theme.breakpoints.up('sm')]: {
-    padding: theme.spacing(3),
-  },
+const PageContainer = styled(Stack)(({ theme }) => ({
+  height: '100dvh',
+  minHeight: '100dvh',
+  marginTop: 0,
+  overflow: 'hidden',
+  position: 'relative',
   '&::before': {
     content: '""',
     display: 'block',
@@ -58,6 +63,102 @@ const SignUpContainer = styled(Stack)(({ theme }) => ({
     }),
   },
 }));
+
+const InspirationPanel = styled(Box)(({ theme }) => ({
+  position: 'relative',
+  flex: 1,
+  minHeight: '100%',
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  padding: theme.spacing(6),
+  color: theme.palette.common.white,
+  overflow: 'hidden',
+  '&::before': {
+    content: '""',
+    position: 'absolute',
+    inset: 0,
+    backgroundImage: 'url(/Graduation.png)',
+    backgroundSize: 'cover',
+    backgroundPosition: 'center',
+    filter: 'blur(10px)',
+    transform: 'scale(1.05)',
+    zIndex: 0,
+  },
+  '&::after': {
+    content: '""',
+    position: 'absolute',
+    inset: 0,
+    backgroundColor: 'rgba(15, 23, 42, 0.6)',
+    zIndex: 0,
+  },
+}));
+
+const featureItems = [
+  {
+    icon: <SettingsSuggestRoundedIcon sx={{ color: 'common.white' }} />,
+    title: 'Adaptable performance',
+    description:
+      'Stay efficient with tooling that adapts to every tournament and vendor workflow.',
+  },
+  {
+    icon: <ConstructionRoundedIcon sx={{ color: 'common.white' }} />,
+    title: 'Built to scale',
+    description:
+      'Handle new events, attendees, and partners without reworking your stack.',
+  },
+  {
+    icon: <ThumbUpAltRoundedIcon sx={{ color: 'common.white' }} />,
+    title: 'Clear communication',
+    description:
+      'Centralize notifications so organizers, vendors, and students stay aligned.',
+  },
+  {
+    icon: <AutoFixHighRoundedIcon sx={{ color: 'common.white' }} />,
+    title: 'Smart automation',
+    description:
+      'Automated reminders, loyalty perks, and analytics keep engagement high.',
+  },
+];
+
+function InspirationContent() {
+  return (
+    <InspirationPanel>
+      <Stack
+        sx={{
+          position: 'relative',
+          zIndex: 1,
+          gap: 2,
+          width: '100%',
+          maxWidth: 420,
+        }}
+      >
+        <Box sx={{ display: { xs: 'none', md: 'flex' } }}>
+          <SitemarkIcon />
+        </Box>
+        <Typography variant="h4" sx={{ fontWeight: 700 }}>
+          Build unforgettable student experiences.
+        </Typography>
+        <Typography variant="body1" sx={{ opacity: 0.9 }}>
+          Empower organizers with instant insights, automate reminders, and keep every attendee engaged at each milestone.
+        </Typography>
+        <Stack sx={{ gap: 2, mt: 2 }}>
+          {featureItems.map((item, index) => (
+            <Stack key={item.title + index} direction="row" sx={{ gap: 2 }}>
+              {item.icon}
+              <div>
+                <Typography sx={{ fontWeight: 'medium' }}>{item.title}</Typography>
+                <Typography variant="body2" sx={{ opacity: 0.85 }}>
+                  {item.description}
+                </Typography>
+              </div>
+            </Stack>
+          ))}
+        </Stack>
+      </Stack>
+    </InspirationPanel>
+  );
+}
 
 function Signup() {
   const navigate = useNavigate();
@@ -180,17 +281,45 @@ function Signup() {
   };
 
   return (
-    <SignUpContainer direction="column" justifyContent="space-between">
-      <ColorModeSelect sx={{ position: 'fixed', top: '1rem', right: '1rem' }} />
-      <Card variant="outlined">
-        <SitemarkIcon />
-        <Typography
-          component="h1"
-          variant="h4"
-          sx={{ width: '100%', fontSize: 'clamp(2rem, 10vw, 2.15rem)' }}
+    <PageContainer direction="row">
+      <Box sx={{ position: 'fixed', top: '1rem', right: '1rem', zIndex: 1000, display: 'flex', gap: 1 }}>
+        <IconButton
+          onClick={() => navigate('/')}
+          sx={{
+            backgroundColor: 'background.paper',
+            boxShadow: 1,
+            '&:hover': {
+              backgroundColor: 'action.hover',
+            },
+          }}
         >
-          Sign up
-        </Typography>
+          <HomeRoundedIcon />
+        </IconButton>
+        <ColorModeIconDropdown />
+      </Box>
+      
+      <Box sx={{ display: { xs: 'none', md: 'flex' }, width: '50%' }}>
+        <InspirationContent />
+      </Box>
+      
+      <Stack
+        sx={{
+          width: { xs: '100%', md: '50%' },
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: 2,
+          overflow: 'auto',
+        }}
+      >
+        <Card variant="outlined">
+          <SitemarkIcon />
+          <Typography
+            component="h1"
+            variant="h4"
+            sx={{ width: '100%', fontSize: 'clamp(2rem, 10vw, 2.15rem)' }}
+          >
+            Sign up
+          </Typography>
         
         {error && (
           <Alert severity="error" sx={{ mb: 2 }}>
@@ -381,7 +510,8 @@ function Signup() {
           </Link>
         </Typography>
       </Card>
-    </SignUpContainer>
+      </Stack>
+    </PageContainer>
   );
 }
 

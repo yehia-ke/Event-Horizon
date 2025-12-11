@@ -32,6 +32,53 @@ export async function authenticateToken(req, res, next) {
 }
 
 /**
+ * Optional authentication - attach user if token is present, but don't fail if missing
+ */
+export async function optionalAuth(req, res, next) {
+  const authHeader = req.headers.authorization || '';
+  const [, token] = authHeader.split(' '); // "Bearer <token>"
+  
+  console.log('[optionalAuth] Auth header:', authHeader ? 'present' : 'missing');
+  console.log('[optionalAuth] Token:', token ? 'present' : 'missing');
+  
+  if (!token) {
+    // No token provided, continue without user
+    req.user = null;
+    return next();
+  }
+
+  try {
+    const payload = jwt.verify(token, process.env.JWT_SECRET);
+    console.log('[optionalAuth] Token payload:', payload);
+    
+    // Fetch current user from DB
+    const user = await User.findById(payload.id);
+    if (!user) {
+      console.log('[optionalAuth] User not found in DB for id:', payload.id);
+      req.user = null;
+      return next();
+    }
+
+    console.log('[optionalAuth] User authenticated:', { id: user._id.toString(), role: user.role, email: user.email });
+
+    // Attach user info to req
+    req.user = {
+      id: user._id,
+      email: user.email,
+      role: user.role,
+      emailVerified: user.emailVerified,
+    };
+
+    next();
+  } catch (err) {
+    // Invalid token, continue without user
+    console.log('[optionalAuth] Token verification failed:', err.message);
+    req.user = null;
+    next();
+  }
+}
+
+/**
  * Ensure the user is an admin
  */
 export function requireAdmin(req, res, next) {
@@ -56,8 +103,8 @@ export function requireAdminOrEventsOffice(req, res, next) {
 }
 
 export function requireProfessorOrEventsOffice(req, res, next) {
-  if (req.user.role !== 'professor' && req.user.role !== 'events_office') {
-    return res.status(403).json({ message: 'Professor or Events Office access required' });
+  if (req.user.role !== 'professor' && req.user.role !== 'events_office' && req.user.role !== 'awg') {
+    return res.status(403).json({ message: 'Professor, Events Office, or AWG access required' });
   }
   next();
 }

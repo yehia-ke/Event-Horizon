@@ -89,20 +89,32 @@ export const applyToLoyaltyProgram = async (req, res) => {
     await loyaltyProgram.save();
 
     // Create notifications for admin and events office users
-    const adminsAndEventsOffice = await User.find({
-      role: { $in: ['admin', 'events_office'] }
-    });
+    try {
+      const adminsAndEventsOffice = await User.find({
+        role: { $in: ['admin', 'events_office'] },
+        status: 'active'
+      });
 
-    const notifications = adminsAndEventsOffice.map(user => ({
-      user: user._id,
-      type: 'loyalty_program_pending',
-      message: `New loyalty program application from ${vendor.companyName}`,
-      loyaltyProgramId: loyaltyProgram._id,
-      isRead: false
-    }));
+      if (adminsAndEventsOffice.length > 0) {
+        const notifications = adminsAndEventsOffice.map(user => ({
+          user: user._id,
+          type: 'loyalty_program_pending',
+          message: `New loyalty program application from ${vendor.companyName}`,
+          loyaltyProgramId: loyaltyProgram._id,
+          title: 'New Loyalty Program Request',
+          relatedId: loyaltyProgram._id,
+          relatedModel: 'LoyaltyProgram',
+          isRead: false
+        }));
 
-    if (notifications.length > 0) {
-      await Notification.insertMany(notifications);
+        await Notification.insertMany(notifications);
+        console.log(`✓ Created ${notifications.length} notifications for admin/events office`);
+      } else {
+        console.warn('⚠ No admin or events office users found to notify');
+      }
+    } catch (err) {
+      console.error('Failed to create admin/events office notifications:', err);
+      // Don't fail the application, but log it
     }
 
     res.status(201).json({
@@ -148,8 +160,23 @@ export const cancelLoyaltyProgram = async (req, res) => {
       });
     }
 
+    const programId = loyaltyProgram._id;
+    const programStatus = loyaltyProgram.status;
+
     // Delete the loyalty program from database
-    await LoyaltyProgram.findByIdAndDelete(loyaltyProgram._id);
+    await LoyaltyProgram.findByIdAndDelete(programId);
+    console.log(`✓ Deleted loyalty program ${programId} (status: ${programStatus}) for vendor ${vendorId}`);
+
+    // Clean up related notifications
+    try {
+      const deletedNotifications = await Notification.deleteMany({
+        loyaltyProgramId: programId
+      });
+      console.log(`✓ Deleted ${deletedNotifications.deletedCount} related notifications`);
+    } catch (err) {
+      console.error('Failed to delete related notifications:', err);
+      // Don't fail the whole operation
+    }
 
     res.json({
       message: 'Successfully cancelled and removed participation in GUC Loyalty Program'
@@ -387,30 +414,53 @@ export const approveLoyaltyProgram = async (req, res) => {
     loyaltyProgram.approvedAt = new Date();
     await loyaltyProgram.save();
 
-    // Notify the vendor
-    await Notification.create({
-      user: loyaltyProgram.vendorId._id,
-      type: 'loyalty_program_approved',
-      message: `Your loyalty program application has been approved!`,
-      loyaltyProgramId: loyaltyProgram._id,
-      isRead: false
-    });
+    // Get the vendor ID (handle both populated and unpopulated cases)
+    const vendorUserId = loyaltyProgram.vendorId?._id || loyaltyProgram.vendorId;
+
+    // Notify the vendor (critical - must succeed)
+    if (vendorUserId) {
+      try {
+        await Notification.create({
+          user: vendorUserId,
+          type: 'loyalty_program_approved',
+          message: `Your loyalty program application has been approved!`,
+          loyaltyProgramId: loyaltyProgram._id,
+          title: 'Loyalty Program Approved',
+          relatedId: loyaltyProgram._id,
+          relatedModel: 'LoyaltyProgram',
+          isRead: false
+        });
+        console.log(`✓ Sent approval notification to vendor ${vendorUserId}`);
+      } catch (err) {
+        console.error('Failed to send vendor notification:', err);
+        // Don't fail the whole operation, but log it
+      }
+    } else {
+      console.warn('⚠ No vendorId found for loyalty program', id);
+    }
 
     // Notify all students, staff, TAs, and professors about new loyalty partner
-    const eligibleUsers = await User.find({
-      role: { $in: ['student', 'staff', 'ta', 'professor'] }
-    });
+    try {
+      const eligibleUsers = await User.find({
+        role: { $in: ['student', 'staff', 'ta', 'professor'] },
+        status: 'active'
+      });
 
-    const notifications = eligibleUsers.map(user => ({
-      user: user._id,
-      type: 'new_loyalty_partner',
-      message: `New loyalty partner: ${loyaltyProgram.companyName} - Get ${loyaltyProgram.discountRate}% off with code ${loyaltyProgram.promoCode}`,
-      loyaltyProgramId: loyaltyProgram._id,
-      isRead: false
-    }));
+      if (eligibleUsers.length > 0) {
+        const notifications = eligibleUsers.map(user => ({
+          user: user._id,
+          type: 'new_loyalty_partner',
+          message: `New loyalty partner: ${loyaltyProgram.companyName} - Get ${loyaltyProgram.discountRate}% off with code ${loyaltyProgram.promoCode}`,
+          loyaltyProgramId: loyaltyProgram._id,
+          isRead: false
+        }));
 
-    if (notifications.length > 0) {
-      await Notification.insertMany(notifications);
+        await Notification.insertMany(notifications);
+        console.log(`✓ Sent ${notifications.length} loyalty partner notifications`);
+      }
+    } catch (err) {
+      console.error('Failed to send mass notifications:', err);
+      // Don't fail the whole operation
     }
 
     res.json({
@@ -419,9 +469,11 @@ export const approveLoyaltyProgram = async (req, res) => {
     });
   } catch (error) {
     console.error('Error approving loyalty program:', error);
+    console.error('Error stack:', error.stack);
     res.status(500).json({
       message: 'Server error while approving loyalty program',
-      error: error.message
+      error: error.message,
+      details: process.env.NODE_ENV === 'development' ? error.stack : undefined
     });
   }
 };
@@ -458,14 +510,30 @@ export const rejectLoyaltyProgram = async (req, res) => {
     loyaltyProgram.rejectionReason = reason;
     await loyaltyProgram.save();
 
+    // Get the vendor ID (handle both populated and unpopulated cases)
+    const vendorUserId = loyaltyProgram.vendorId?._id || loyaltyProgram.vendorId;
+
     // Notify the vendor
-    await Notification.create({
-      user: loyaltyProgram.vendorId._id,
-      type: 'loyalty_program_rejected',
-      message: `Your loyalty program application has been rejected. Reason: ${reason}`,
-      loyaltyProgramId: loyaltyProgram._id,
-      isRead: false
-    });
+    if (vendorUserId) {
+      try {
+        await Notification.create({
+          user: vendorUserId,
+          type: 'loyalty_program_rejected',
+          message: `Your loyalty program application has been rejected. Reason: ${reason}`,
+          loyaltyProgramId: loyaltyProgram._id,
+          title: 'Loyalty Program Rejected',
+          relatedId: loyaltyProgram._id,
+          relatedModel: 'LoyaltyProgram',
+          isRead: false
+        });
+        console.log(`✓ Sent rejection notification to vendor ${vendorUserId}`);
+      } catch (err) {
+        console.error('Failed to send rejection notification:', err);
+        // Don't fail the whole operation
+      }
+    } else {
+      console.warn('⚠ No vendorId found for loyalty program', id);
+    }
 
     res.json({
       message: 'Loyalty program rejected successfully',
@@ -473,9 +541,11 @@ export const rejectLoyaltyProgram = async (req, res) => {
     });
   } catch (error) {
     console.error('Error rejecting loyalty program:', error);
+    console.error('Error stack:', error.stack);
     res.status(500).json({
       message: 'Server error while rejecting loyalty program',
-      error: error.message
+      error: error.message,
+      details: process.env.NODE_ENV === 'development' ? error.stack : undefined
     });
   }
 };

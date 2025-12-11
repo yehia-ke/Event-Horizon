@@ -1,7 +1,22 @@
-import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { jwtDecode } from "jwt-decode";
-import type { JwtPayload } from "jwt-decode";
+import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { jwtDecode } from 'jwt-decode';
+import type { JwtPayload } from 'jwt-decode';
+import Box from '@mui/material/Box';
+import Grid from '@mui/material/Grid';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
+import Typography from '@mui/material/Typography';
+import Button from '@mui/material/Button';
+import Alert from '@mui/material/Alert';
+import Chip from '@mui/material/Chip';
+import Stack from '@mui/material/Stack';
+import { alpha } from '@mui/material/styles';
+import PlaceIcon from '@mui/icons-material/Place';
+import EventIcon from '@mui/icons-material/Event';
+import AccessTimeIcon from '@mui/icons-material/AccessTime';
+import StorefrontIcon from '@mui/icons-material/Storefront';
+import PageContainer from './components/PageContainer';
 
 // 👇 Extend default JwtPayload
 interface CustomJwtPayload extends JwtPayload {
@@ -26,6 +41,8 @@ export default function VendorBazaarsList() {
   const [bazaars, setBazaars] = useState<Bazaar[]>([]);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
+  const [appliedByBazaar, setAppliedByBazaar] = useState<Record<string, { applicationId: string; status: string }>>({});
+  const [actionMessage, setActionMessage] = useState<string>("");
 
   // 🔐 Check user role on mount - Only allow vendors
   useEffect(() => {
@@ -74,108 +91,260 @@ export default function VendorBazaarsList() {
     fetchBazaars();
   }, []);
 
+  // 📄 Fetch my applications to know which bazaars are already applied
+  useEffect(() => {
+    async function fetchMyApplications() {
+      try {
+        const token = localStorage.getItem("token");
+        if (!token) return;
+        const res = await fetch("http://localhost:4000/api/vendors/applications", {
+          headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        });
+        if (!res.ok) throw new Error("Failed to fetch applications");
+        const data = await res.json();
+        // Build map: bazaar eventId -> applicationId, status (only bazaar type)
+        const map: Record<string, { applicationId: string; status: string }> = {};
+        for (const app of data) {
+          if ((app.eventType === 'bazaar') && app.eventId) {
+            map[app.eventId] = { applicationId: app._id, status: app.status };
+          }
+        }
+        setAppliedByBazaar(map);
+      } catch (err) {
+        console.error("Failed to fetch my applications", err);
+      }
+    }
+    fetchMyApplications();
+  }, []);
+
   // 📝 Navigate to vendor application page
   function handleApply(bazaarId: string) {
     navigate(`/vendor/apply/${bazaarId}`);
   }
 
-  // 🏠 Navigate back to vendor dashboard
-  function handleBackToDashboard() {
-    navigate('/vendor');
+  // 🔄 Cancel (un-apply) an existing bazaar application
+  async function handleCancel(bazaarId: string) {
+    try {
+      const token = localStorage.getItem("token");
+      if (!token) {
+        setActionMessage("You must be logged in to cancel.");
+        return;
+      }
+      const info = appliedByBazaar[bazaarId];
+      if (!info?.applicationId) {
+        setActionMessage("No application found to cancel for this bazaar.");
+        return;
+      }
+      const res = await fetch(`http://localhost:4000/api/vendors/applications/${info.applicationId}/cancel`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      });
+      if (!res.ok) {
+        const text = await res.text();
+        throw new Error(text || 'Failed to cancel application');
+      }
+      setActionMessage("✅ Application cancelled successfully.");
+      // Refresh applications map
+      const appsRes = await fetch("http://localhost:4000/api/vendors/applications", {
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      });
+      if (appsRes.ok) {
+        const data = await appsRes.json();
+        const map: Record<string, { applicationId: string; status: string }> = {};
+        for (const app of data) {
+          if ((app.eventType === 'bazaar') && app.eventId) {
+            map[app.eventId] = { applicationId: app._id, status: app.status };
+          }
+        }
+        setAppliedByBazaar(map);
+      }
+    } catch (err) {
+      console.error(err);
+      setActionMessage("❌ Failed to cancel application.");
+    } finally {
+      setTimeout(() => setActionMessage(""), 3000);
+    }
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-[#271E37] to-[#1a1629] p-6 text-white">
-      <div className="max-w-7xl mx-auto">
-        {/* Header */}
-        <div className="flex justify-between items-center mb-8">
-          <h1 className="text-3xl font-bold text-[#a78bfa]">
-            🛍️ Upcoming Bazaars
-          </h1>
-          <button
-            onClick={handleBackToDashboard}
-            className="bg-[#4f46e5] hover:bg-[#4338ca] text-white px-4 py-2 rounded-lg transition-colors duration-200 font-medium"
-          >
-            ← Back to Dashboard
-          </button>
-        </div>
-
-        <div className="bg-[#1a1629] bg-opacity-95 rounded-xl shadow-xl p-6 border border-[#271E37]">
-          {loading ? (
-            <div className="text-center text-gray-300">
-              <p>Loading bazaars...</p>
-            </div>
-          ) : error ? (
-            <p className="text-red-500 font-semibold text-center mb-6">{error}</p>
-          ) : bazaars.length === 0 ? (
-            <div className="text-center text-gray-400">
-              <p>No upcoming bazaars found.</p>
-              <p className="text-sm mt-2">Check back later for new opportunities!</p>
-            </div>
-          ) : (
-            <>
-              <p className="text-gray-300 mb-6">
-                Discover upcoming bazaars and apply to showcase your products. Click on any bazaar to submit your application.
-              </p>
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {bazaars.map((bazaar) => (
-                  <div
-                    key={bazaar._id}
-                    className="bg-[#271E37] border border-[#3b2a5e] p-6 rounded-xl shadow-lg hover:shadow-[#a78bfa]/40 transition-all duration-300 hover:border-[#a78bfa]/50"
+    <PageContainer>
+      {loading ? (
+        <Alert severity="info">Loading bazaars...</Alert>
+      ) : error ? (
+        <Alert severity="error">{error}</Alert>
+      ) : bazaars.length === 0 ? (
+        <Alert severity="warning">No upcoming bazaars found. Check back later.</Alert>
+      ) : (
+        <Stack spacing={3}>
+          <Typography variant="body2" color="text.secondary">
+            Discover upcoming bazaars and apply to showcase your products.
+          </Typography>
+          <Grid container spacing={3}>
+            {bazaars.map((bazaar, index) => {
+              const deadlinePassed = new Date(bazaar.registrationDeadline) < new Date();
+              return (
+                <Grid key={bazaar._id} item xs={12} sm={6} md={4}>
+                  <Card
+                    sx={{
+                      height: '100%',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      backdropFilter: 'blur(16px)',
+                      background: (theme) => theme.palette.mode === 'dark'
+                        ? 'rgba(30, 20, 50, 0.45)'
+                        : 'rgba(255, 255, 255, 0.85)',
+                      border: (theme) => `1px solid ${theme.palette.mode === 'dark'
+                        ? 'rgba(167, 139, 250, 0.25)'
+                        : 'rgba(124, 58, 237, 0.2)'}`,
+                      borderRadius: 3,
+                      position: 'relative',
+                      overflow: 'hidden',
+                      transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
+                      boxShadow: (theme) => theme.palette.mode === 'dark'
+                        ? '0 8px 32px rgba(0,0,0,0.45)'
+                        : '0 8px 32px rgba(124,58,237,0.12)',
+                      '&:hover': {
+                        transform: 'translateY(-8px)',
+                        borderColor: 'primary.main',
+                        borderWidth: '2px',
+                        boxShadow: (theme) => theme.palette.mode === 'dark'
+                          ? `0 16px 56px ${alpha(theme.palette.primary.main, 0.5)}`
+                          : `0 16px 56px ${alpha(theme.palette.primary.main, 0.25)}`,
+                      },
+                    }}
                   >
-                    <h2 className="text-xl font-semibold text-[#a78bfa] mb-3">
-                      {bazaar.eventName}
-                    </h2>
-                    <p className="text-gray-300 mb-4 text-sm line-clamp-3">
-                      {bazaar.description}
-                    </p>
-                    
-                    <div className="space-y-2 mb-4">
-                      <p className="text-sm text-gray-400 flex items-center">
-                        <span className="text-[#a78bfa] mr-2">📍</span>
-                        <strong>Location:</strong> <span className="ml-1">{bazaar.location}</span>
-                      </p>
-                      <p className="text-sm text-gray-400 flex items-center">
-                        <span className="text-[#a78bfa] mr-2">🕓</span>
-                        <strong>Start:</strong> 
-                        <span className="ml-1">{new Date(bazaar.startTime).toLocaleDateString()}</span>
-                      </p>
-                      <p className="text-sm text-gray-400 flex items-center">
-                        <span className="text-[#a78bfa] mr-2">🕓</span>
-                        <strong>End:</strong> 
-                        <span className="ml-1">{new Date(bazaar.endTime).toLocaleDateString()}</span>
-                      </p>
-                      <p className="text-sm text-gray-400 flex items-center">
-                        <span className="text-[#a78bfa] mr-2">⏰</span>
-                        <strong>Application Deadline:</strong>
-                        <span className="ml-1 text-yellow-400">
-                          {new Date(bazaar.registrationDeadline).toLocaleDateString()}
-                        </span>
-                      </p>
-                    </div>
+                    <Box
+                      sx={{
+                        position: 'absolute',
+                        top: 0,
+                        right: 0,
+                        width: 120,
+                        height: 120,
+                        borderRadius: '0 0 0 100%',
+                        background: (theme) => `linear-gradient(135deg, ${alpha(theme.palette.primary.main, 0.15)}, ${alpha(theme.palette.primary.dark, 0.05)})`,
+                        zIndex: 0,
+                      }}
+                    />
+                    <CardContent sx={{ flexGrow: 1, position: 'relative', zIndex: 1 }}>
+                      <Stack spacing={2}>
+                        <Box sx={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 1 }}>
+                          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                            <StorefrontIcon sx={{ color: 'primary.main', fontSize: 28 }} />
+                            <Typography variant="h6" sx={{ fontWeight: 700, lineHeight: 1.2 }}>
+                              {bazaar.eventName}
+                            </Typography>
+                          </Box>
+                        </Box>
+                        
+                        <Typography variant="body2" color="text.secondary" sx={{ minHeight: 48, lineHeight: 1.6 }}>
+                          {bazaar.description}
+                        </Typography>
+                        
+                        <Stack spacing={1.2} sx={{ mt: 1.5 }}>
+                          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                            <PlaceIcon sx={{ fontSize: 18, color: 'text.secondary' }} />
+                            <Typography variant="body2" color="text.secondary">
+                              {bazaar.location}
+                            </Typography>
+                          </Box>
+                          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                            <EventIcon sx={{ fontSize: 18, color: 'text.secondary' }} />
+                            <Typography variant="body2" color="text.secondary">
+                              {new Date(bazaar.startTime).toLocaleDateString()} - {new Date(bazaar.endTime).toLocaleDateString()}
+                            </Typography>
+                          </Box>
+                          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                            <AccessTimeIcon sx={{ fontSize: 18, color: deadlinePassed ? 'error.main' : 'warning.main' }} />
+                            <Typography variant="body2" color={deadlinePassed ? 'error.main' : 'warning.main'} sx={{ fontWeight: 600 }}>
+                              Deadline: {new Date(bazaar.registrationDeadline).toLocaleDateString()}
+                            </Typography>
+                          </Box>
+                        </Stack>
+                        
+                        <Box sx={{ mt: 1.5, display: 'flex', gap: 1 }}>
+                          <Chip 
+                            size="small" 
+                            label={bazaar.eventType.toUpperCase()} 
+                            sx={{
+                              bgcolor: (theme) => alpha(theme.palette.primary.main, 0.15),
+                              color: 'primary.main',
+                              fontWeight: 600,
+                              borderRadius: 2,
+                            }}
+                          />
+                        </Box>
+                        
+                        {actionMessage && (
+                          <Alert severity={actionMessage.startsWith('✅') ? 'success' : 'error'} sx={{ mt: 1 }}>
+                            {actionMessage}
+                          </Alert>
+                        )}
 
-                    {/* Application Status Check */}
-                    {new Date(bazaar.registrationDeadline) < new Date() ? (
-                      <div className="text-center">
-                        <span className="inline-block px-4 py-2 bg-red-600/20 text-red-400 rounded-lg text-sm font-medium">
-                          Application Deadline Passed
-                        </span>
-                      </div>
-                    ) : (
-                      <button
-                        onClick={() => handleApply(bazaar._id)}
-                        className="w-full bg-[#a78bfa] hover:bg-[#8b5cf6] text-white px-4 py-2 rounded-lg transition-colors duration-200 font-medium"
-                      >
-                        📝 Apply Now
-                      </button>
-                    )}
-                  </div>
-                ))}
-              </div>
-            </>
-          )}
-        </div>
-      </div>
-    </div>
+                        {deadlinePassed ? (
+                          <Button 
+                            disabled 
+                            fullWidth 
+                            variant="outlined" 
+                            color="error" 
+                            sx={{ 
+                              mt: 2,
+                              py: 1.2,
+                              borderRadius: 2,
+                              fontWeight: 600,
+                            }}
+                          >
+                            Deadline Passed
+                          </Button>
+                        ) : (() => {
+                          const applied = appliedByBazaar[bazaar._id];
+                          if (applied && ['pending','accepted'].includes(applied.status)) {
+                            return (
+                              <Button
+                                fullWidth
+                                variant="outlined"
+                                color="warning"
+                                onClick={() => handleCancel(bazaar._id)}
+                                sx={{ 
+                                  mt: 2,
+                                  py: 1.2,
+                                  borderRadius: 2,
+                                  fontWeight: 600,
+                                }}
+                              >
+                                Cancel Application
+                              </Button>
+                            );
+                          }
+                          return (
+                            <Button
+                              fullWidth
+                              variant="contained"
+                              onClick={() => handleApply(bazaar._id)}
+                              sx={{ 
+                                mt: 2,
+                                py: 1.2,
+                                borderRadius: 2,
+                                fontWeight: 600,
+                                background: (theme) => `linear-gradient(135deg, ${theme.palette.primary.main}, ${theme.palette.primary.dark})`,
+                                boxShadow: 'none',
+                                '&:hover': {
+                                  boxShadow: (theme) => `0 4px 16px ${alpha(theme.palette.primary.main, 0.4)}`,
+                                },
+                              }}
+                            >
+                              Apply Now
+                            </Button>
+                          );
+                        })()}
+                      </Stack>
+                    </CardContent>
+                  </Card>
+                </Grid>
+              );
+            })}
+          </Grid>
+        </Stack>
+      )}
+    </PageContainer>
   );
 }

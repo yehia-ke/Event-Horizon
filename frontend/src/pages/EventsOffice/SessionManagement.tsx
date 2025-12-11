@@ -3,6 +3,27 @@ import { useNavigate } from 'react-router-dom'
 import { getCurrentUser } from '../../api/auth'
 import { getAllSessions, createSession, updateSession, deleteSession } from '../../api/sessions'
 import type { Session, CreateSessionData, UpdateSessionData } from '../../api/sessions'
+import PageContainer from './components/PageContainer'
+import { useTheme } from '@mui/material/styles'
+import {
+  Box,
+  Button,
+  Card,
+  CardContent,
+  TextField,
+  MenuItem,
+  Grid,
+  Typography,
+  Alert,
+  CircularProgress,
+  Chip,
+  Stack,
+  Tooltip,
+} from '@mui/material'
+import AddIcon from '@mui/icons-material/Add'
+import EditIcon from '@mui/icons-material/Edit'
+import DeleteIcon from '@mui/icons-material/Delete'
+import CalendarMonthIcon from '@mui/icons-material/CalendarMonth'
 
 interface User {
   id: string
@@ -21,8 +42,6 @@ export default function SessionManagement() {
   const [sessions, setSessions] = useState<Session[]>([])
   const [sessionsLoading, setSessionsLoading] = useState<boolean>(false)
   const [sessionsError, setSessionsError] = useState<string | null>(null)
-  const [autoRefresh, setAutoRefresh] = useState<boolean>(true)
-  const [lastRefresh, setLastRefresh] = useState<Date>(new Date())
   
   // Form State
   const [showCreateForm, setShowCreateForm] = useState<boolean>(false)
@@ -45,22 +64,68 @@ export default function SessionManagement() {
     { value: 'kickboxing', label: 'Kickboxing' }
   ]
 
+  const theme = useTheme()
+  const isLight = theme.palette.mode === 'light'
+  const lightPalette = {
+    background: '#ffffff',
+    surface: '#f7f9fc',
+    surfaceAlt: '#eff4fb',
+    card: '#ffffff',
+    cardMuted: '#f1f5f9',
+    border: '#e2e8f0',
+    borderStrong: '#cbd5e1',
+    heading: '#0f172a',
+    subheading: '#1e293b',
+    body: '#334155',
+    muted: '#64748b',
+    icon: '#1d4ed8',
+    accent: '#2563eb',
+    accentSoft: '#3b82f6',
+    success: '#16a34a',
+    warning: '#d97706',
+    danger: '#dc2626',
+    shadowXs: '0 1px 3px rgba(15,23,42,0.06)',
+    shadowSm: '0 2px 8px rgba(15,23,42,0.08)',
+    shadowMd: '0 12px 32px rgba(15,23,42,0.12)',
+    shadowLg: '0 18px 48px rgba(15,23,42,0.18)'
+  }
+  const darkPalette = {
+    background: '#05070a',
+    card: '#05070a',
+    border: 'rgba(107, 89, 170, 0.4)',
+    muted: 'rgba(226, 222, 255, 0.78)',
+    shadow: '0 25px 50px rgba(5, 5, 15, 0.65)'
+  }
+
+  function getSessionTypeEmoji(type: string): string {
+    switch(type) {
+      case 'yoga': return '🧘';
+      case 'pilates': return '🤸';
+      case 'zumba': return '💃';
+      case 'cross_circuit': return '🏃';
+      case 'aerobics': return '🕺';
+      case 'kickboxing': return '🥊';
+      default: return '💪';
+    }
+  }
+
+  function getSessionTypeColor(type: string): string {
+    const t = (type || '').toLowerCase();
+    switch(t) {
+      case 'yoga': return '#6b21a8';
+      case 'pilates': return '#f97316';
+      case 'zumba': return '#eab308';
+      case 'cross_circuit': return '#dc2626';
+      case 'aerobics': return '#1d4ed8';
+      case 'kickboxing': return '#15803d';
+      default: return '#4b5563';
+    }
+  }
+
   useEffect(() => {
     loadCurrentUser()
     loadSessions()
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
-
-  // Auto-refresh effect
-  useEffect(() => {
-    if (!autoRefresh) return
-
-    const refreshInterval = setInterval(() => {
-      loadSessions()
-      setLastRefresh(new Date())
-    }, 30000) // Refresh every 30 seconds
-
-    return () => clearInterval(refreshInterval)
-  }, [autoRefresh])
 
   async function loadCurrentUser() {
     try {
@@ -97,11 +162,6 @@ export default function SessionManagement() {
     }
   }
 
-  async function handleRefresh() {
-    await loadSessions()
-    setLastRefresh(new Date())
-  }
-
   function handleLogout() {
     localStorage.removeItem('token')
     navigate('/login')
@@ -116,6 +176,7 @@ export default function SessionManagement() {
     })
     setShowCreateForm(false)
     setEditingSession(null)
+    setFormError(null)
   }
 
   function startEdit(session: Session) {
@@ -205,256 +266,296 @@ export default function SessionManagement() {
 
   if (!currentUser) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-[#271E37] to-[#1a1629] p-6">
-        <div className="max-w-7xl mx-auto">
-          <div className="text-center py-12">
-            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#a78bfa] mx-auto"></div>
-            <p className="text-gray-300 mt-4">Loading...</p>
-          </div>
-        </div>
-      </div>
+      <PageContainer title="Gym Session Management" breadcrumbs={[{ title: 'Dashboard', href: '/events-office' }, { title: 'Sessions' }]}>
+        <Box display="flex" justifyContent="center" alignItems="center" minHeight="50vh">
+          <CircularProgress />
+        </Box>
+      </PageContainer>
     )
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-[#271E37] to-[#1a1629] p-6">
-      <div className="max-w-7xl mx-auto">
-        {/* Header */}
-        <div className="flex justify-between items-center mb-6">
-          <div>
-            <h1 className="text-3xl font-bold text-white mb-2">Gym Session Management</h1>
-            <p className="text-gray-400">Manage gym sessions and participants</p>
-          </div>
-          <div className="flex gap-4">
-            <button
-              onClick={handleLogout}
-              className="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg transition-colors"
-            >
-              Logout
-            </button>
-          </div>
-        </div>
-
-        {/* Navigation */}
-        <div className="mb-6 text-left">
-          <button
-            onClick={() => navigate('/events-office')}
-            className="text-[#a78bfa] hover:text-white transition-colors text-sm"
-          >
-            ← Back to Dashboard
-          </button>
-        </div>
-
+    <PageContainer
+      title="Gym Session Management"
+      actions={
+        <Button
+          variant="contained"
+          startIcon={<CalendarMonthIcon />}
+          onClick={() => navigate('/events-office/gym-schedule')}
+          sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 600 }}
+        >
+          View Gym Schedule
+        </Button>
+      }
+    >
+      <Box sx={{ maxWidth: 1400, mx: 'auto' }}>
         {/* Controls */}
-        <div className="bg-[#1a1629] bg-opacity-95 rounded-lg p-4 mb-6 border border-[#271E37]">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div className="flex flex-wrap items-center gap-4">
-              <button
-                onClick={() => setShowCreateForm(true)}
-                className="bg-[#a78bfa] hover:bg-[#9333ea] text-white px-4 py-2 rounded-lg transition-colors text-sm"
-              >
-                Create New Session
-              </button>
-            </div>
-
-            <div className="flex items-center gap-4">
-              {/* Auto-refresh controls */}
-              <div className="flex items-center gap-2 bg-[#1a1629] bg-opacity-95 px-3 py-2 rounded-lg border border-[#271E37]">
-                <button
-                  onClick={handleRefresh}
-                  disabled={sessionsLoading}
-                  className="text-[#a78bfa] hover:text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                  title="Refresh Now"
-                >
-                  <svg className={`w-4 h-4 ${sessionsLoading ? 'animate-spin' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-                  </svg>
-                </button>
-                <label className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    checked={autoRefresh}
-                    onChange={(e) => setAutoRefresh(e.target.checked)}
-                    className="rounded border-gray-600 bg-[#1a1629] text-[#a78bfa] focus:ring-[#a78bfa] focus:ring-offset-0"
-                  />
-                  <span className="text-white text-sm">Auto-refresh</span>
-                </label>
-                <span className="text-gray-400 text-xs">
-                  Last: {lastRefresh.toLocaleTimeString()}
-                </span>
-              </div>
-            </div>
-          </div>
-        </div>
+        <Card sx={{ 
+          mb: 3, 
+          bgcolor: isLight ? lightPalette.card : 'rgba(26,22,41,0.85)', 
+          border: isLight ? `1px solid ${lightPalette.border}` : '1px solid #33264d', 
+          boxShadow: isLight ? lightPalette.shadowSm : 4 
+        }}>
+          <CardContent>
+            <Button
+              variant="contained"
+              startIcon={<AddIcon />}
+              onClick={() => setShowCreateForm(true)}
+              sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 600 }}
+            >
+              Create New Session
+            </Button>
+          </CardContent>
+        </Card>
 
         {/* Create/Edit Form */}
         {showCreateForm && (
-          <div className="bg-[#1a1629] bg-opacity-95 rounded-lg border border-[#271E37] p-6 mb-6">
-            <h2 className="text-xl font-semibold text-white mb-4">
-              {editingSession ? 'Edit Session' : 'Create New Session'}
-            </h2>
-            
-            <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {formError && (
-                <div className="md:col-span-2 bg-red-700 text-white p-3 rounded mb-2">
-                  {formError}
-                </div>
-              )}
-              <div>
-                <label className="block text-white text-sm font-medium mb-2">
-                  Date & Time *
-                </label>
-                <input
-                  type="datetime-local"
-                  value={formData.startDate}
-                  onChange={(e) => setFormData({ ...formData, startDate: e.target.value })}
-                  className="w-full bg-[#271E37] border border-gray-600 rounded-lg px-3 py-2 text-white focus:outline-none focus:ring-2 focus:ring-[#a78bfa]"
-                  required
-                />
-              </div>
+          <Card sx={{ 
+            mb: 3, 
+            bgcolor: isLight ? lightPalette.card : 'rgba(26,22,41,0.85)', 
+            border: isLight ? `1px solid ${lightPalette.border}` : '1px solid #33264d', 
+            boxShadow: isLight ? lightPalette.shadowSm : 4 
+          }}>
+            <CardContent sx={{ p: 3 }}>
+              <Typography variant="h6" fontWeight={600} mb={3}>
+                {editingSession ? 'Edit Session' : 'Create New Session'}
+              </Typography>
+              
+              <form onSubmit={handleSubmit}>
+                <Grid container spacing={3}>
+                  {formError && (
+                    <Grid item xs={12}>
+                      <Alert severity="error" variant="outlined">{formError}</Alert>
+                    </Grid>
+                  )}
+                  
+                  <Grid item xs={12} md={6}>
+                    <TextField
+                      label="Date & Time"
+                      type="datetime-local"
+                      fullWidth
+                      required
+                      value={formData.startDate}
+                      onChange={(e) => setFormData({ ...formData, startDate: e.target.value })}
+                      InputLabelProps={{ shrink: true }}
+                    />
+                  </Grid>
 
-              <div>
-                <label className="block text-white text-sm font-medium mb-2">
-                  Duration (hours) *
-                </label>
-                <input
-                  type="number"
-                  min="0.5"
-                  max="8"
-                  step="0.5"
-                  value={formData.duration}
-                  onChange={(e) => setFormData({ ...formData, duration: parseFloat(e.target.value) })}
-                  className="w-full bg-[#271E37] border border-gray-600 rounded-lg px-3 py-2 text-white focus:outline-none focus:ring-2 focus:ring-[#a78bfa]"
-                  required
-                />
-              </div>
+                  <Grid item xs={12} md={6}>
+                    <TextField
+                      label="Duration (hours)"
+                      type="number"
+                      fullWidth
+                      required
+                      inputProps={{ min: 0.5, max: 8, step: 0.5 }}
+                      value={formData.duration}
+                      onChange={(e) => setFormData({ ...formData, duration: parseFloat(e.target.value) })}
+                    />
+                  </Grid>
 
-              <div>
-                <label className="block text-white text-sm font-medium mb-2">
-                  Session Type *
-                </label>
-                <select
-                  value={formData.sessionType}
-                  onChange={(e) => setFormData({ ...formData, sessionType: e.target.value })}
-                  className="w-full bg-[#271E37] border border-gray-600 rounded-lg px-3 py-2 text-white focus:outline-none focus:ring-2 focus:ring-[#a78bfa]"
-                  required
-                >
-                  {sessionTypes.map(type => (
-                    <option key={type.value} value={type.value}>
-                      {type.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
+                  <Grid item xs={12} md={6}>
+                    <TextField
+                      label="Session Type"
+                      select
+                      fullWidth
+                      required
+                      value={formData.sessionType}
+                      onChange={(e) => setFormData({ ...formData, sessionType: e.target.value })}
+                    >
+                      {sessionTypes.map(type => (
+                        <MenuItem key={type.value} value={type.value}>
+                          {type.label}
+                        </MenuItem>
+                      ))}
+                    </TextField>
+                  </Grid>
 
-              <div>
-                <label className="block text-white text-sm font-medium mb-2">
-                  Max Participants *
-                </label>
-                <input
-                  type="number"
-                  min="1"
-                  max="100"
-                  value={formData.maxParticipants}
-                  onChange={(e) => setFormData({ ...formData, maxParticipants: parseInt(e.target.value) })}
-                  className="w-full bg-[#271E37] border border-gray-600 rounded-lg px-3 py-2 text-white focus:outline-none focus:ring-2 focus:ring-[#a78bfa]"
-                  required
-                />
-              </div>
+                  <Grid item xs={12} md={6}>
+                    <TextField
+                      label="Max Participants"
+                      type="number"
+                      fullWidth
+                      required
+                      inputProps={{ min: 1, max: 100 }}
+                      value={formData.maxParticipants}
+                      onChange={(e) => setFormData({ ...formData, maxParticipants: parseInt(e.target.value) })}
+                    />
+                  </Grid>
 
-              <div className="md:col-span-2 flex gap-4 justify-end">
-                <button
-                  type="button"
-                  onClick={resetForm}
-                  className="px-6 py-2 text-gray-300 hover:text-white transition-colors"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={formLoading}
-                  className="bg-[#a78bfa] hover:bg-[#9333ea] text-white px-6 py-2 rounded-lg transition-colors disabled:opacity-50"
-                >
-                  {formLoading ? 'Saving...' : editingSession ? 'Update Session' : 'Create Session'}
-                </button>
-              </div>
-            </form>
-          </div>
+                  <Grid item xs={12}>
+                    <Stack direction="row" spacing={2} justifyContent="flex-end">
+                      <Button
+                        variant="outlined"
+                        onClick={resetForm}
+                        sx={{ textTransform: 'none' }}
+                      >
+                        Cancel
+                      </Button>
+                      <Button
+                        type="submit"
+                        variant="contained"
+                        disabled={formLoading}
+                        sx={{ textTransform: 'none', fontWeight: 600 }}
+                      >
+                        {formLoading ? 'Saving...' : editingSession ? 'Update Session' : 'Create Session'}
+                      </Button>
+                    </Stack>
+                  </Grid>
+                </Grid>
+              </form>
+            </CardContent>
+          </Card>
         )}
 
         {/* Sessions List */}
-        <div className="bg-[#1a1629] bg-opacity-95 rounded-lg border border-[#271E37] p-6">
-          <div className="flex justify-between items-center mb-4">
-            <h2 className="text-xl font-semibold text-white">All Sessions</h2>
-            <span className="text-gray-400 text-sm">
-              {sessions.length} session{sessions.length !== 1 ? 's' : ''} found
-            </span>
-          </div>
-          
-          {sessionsLoading ? (
-            <div className="text-center py-8">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#a78bfa] mx-auto"></div>
-              <p className="text-gray-300 mt-4">Loading sessions...</p>
-            </div>
-          ) : sessionsError ? (
-            <div className="text-center py-8">
-              <p className="text-red-400 mb-4">{sessionsError}</p>
-              <button
-                onClick={loadSessions}
-                className="bg-[#a78bfa] hover:bg-[#9333ea] text-white px-4 py-2 rounded-lg transition-colors"
-              >
-                Retry
-              </button>
-            </div>
-          ) : sessions.length === 0 ? (
-            <div className="text-center py-8">
-              <p className="text-gray-400">No sessions found. Create your first session!</p>
-            </div>
+        <Card sx={{ 
+          bgcolor: isLight ? lightPalette.card : 'rgba(26,22,41,0.85)', 
+          border: isLight ? `1px solid ${lightPalette.border}` : '1px solid #33264d', 
+          boxShadow: isLight ? lightPalette.shadowSm : 4 
+        }}>
+          <CardContent sx={{ p: 3 }}>
+            <Stack direction="row" justifyContent="space-between" alignItems="center" mb={3}>
+              <Typography variant="h6" fontWeight={600}>
+                All Sessions <Chip label={sessions.length} size="small" color="primary" sx={{ ml: 1 }} />
+              </Typography>
+              <Typography variant="body2" color="text.secondary">
+                {sessions.length} session{sessions.length !== 1 ? 's' : ''} found
+              </Typography>
+            </Stack>
+
+            {sessionsLoading ? (
+              <Box display="flex" flexDirection="column" alignItems="center" py={8}>
+                <CircularProgress />
+                <Typography variant="body2" color="text.secondary" mt={2}>Loading sessions...</Typography>
+              </Box>
+            ) : sessionsError ? (
+              <Box display="flex" flexDirection="column" alignItems="center" py={8}>
+                <Alert severity="error" variant="outlined" sx={{ mb: 2 }}>{sessionsError}</Alert>
+                <Button variant="contained" onClick={loadSessions} sx={{ textTransform: 'none' }}>
+                  Retry
+                </Button>
+              </Box>
+            ) : sessions.length === 0 ? (
+              <Box display="flex" justifyContent="center" py={8}>
+                <Typography variant="body2" color="text.secondary">No sessions found. Create your first session!</Typography>
+              </Box>
           ) : (
-            <div className="space-y-4">
-              {sessions.map((session) => (
-                <div key={session._id} className="bg-[#271E37] bg-opacity-60 rounded-lg p-4 border border-gray-600">
-                  <div className="flex justify-between items-start">
-                    <div className="flex-1">
-                      <div className="flex items-center gap-4 mb-2">
-                        <h3 className="text-lg font-semibold text-white">
-                          {getSessionTypeLabel(session.sessionType)}
-                        </h3>
-                        <span className="bg-[#a78bfa] bg-opacity-20 text-white px-2 py-1 rounded-full text-xs">
-                          {session.participants.length}/{session.maxParticipants} participants
-                        </span>
+            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+              {sessions.map((session) => {
+                const participantsCount = session.participants.length
+                const full = participantsCount >= session.maxParticipants
+                const color = getSessionTypeColor(session.sessionType)
+                const emoji = getSessionTypeEmoji(session.sessionType)
+                return (
+                  <div
+                    key={session._id}
+                    className="relative rounded-xl p-4 flex flex-col justify-between border transition-all"
+                    style={{
+                      background: isLight ? lightPalette.card : darkPalette.card,
+                      borderColor: isLight 
+                        ? (full ? lightPalette.danger : lightPalette.border)
+                        : (full ? 'rgba(220,38,38,0.4)' : 'rgba(167,139,250,0.35)'),
+                      boxShadow: isLight ? lightPalette.shadowMd : '0 6px 24px -8px rgba(0,0,0,0.4)'
+                    }}
+                  >
+                    <div className="flex items-start justify-between mb-3">
+                      <div className="flex items-center gap-3">
+                        <div
+                          className="w-12 h-12 rounded-lg flex items-center justify-center text-2xl"
+                          style={{
+                            backgroundColor: color,
+                            boxShadow: '0 4px 12px rgba(0,0,0,0.35)'
+                          }}
+                        >
+                          {emoji}
+                        </div>
+                        <div>
+                          <h3 style={{ color: isLight ? lightPalette.heading : '#ffffff' }} className="font-semibold text-sm tracking-wide">
+                            {getSessionTypeLabel(session.sessionType)}
+                          </h3>
+                          <p style={{ color: isLight ? lightPalette.muted : '#9ca3af' }} className="text-[11px] font-medium">
+                            {participantsCount}/{session.maxParticipants} participants
+                          </p>
+                        </div>
                       </div>
-                      
-                      <div className="text-gray-300 space-y-1">
-                        <p><strong>Date:</strong> {formatDate(session.startDate)}</p>
-                        <p><strong>Duration:</strong> {session.duration} hour{session.duration !== 1 ? 's' : ''}</p>
-                        {session.participants.length > 0 && (
-                          <p><strong>Participants:</strong> {session.participants.map(p => `${p.firstName || ''} ${p.lastName || ''} (${p.email})`).join(', ')}</p>
-                        )}
-                      </div>
+                      <span
+                        className="text-[10px] px-2 py-1 rounded-full font-semibold tracking-wide border"
+                        style={{
+                          backgroundColor: full 
+                            ? (isLight ? 'rgba(220,38,38,0.1)' : 'rgba(220,38,38,0.3)')
+                            : (isLight ? 'rgba(22,163,74,0.1)' : 'rgba(22,163,74,0.3)'),
+                          color: full
+                            ? (isLight ? lightPalette.danger : '#fca5a5')
+                            : (isLight ? lightPalette.success : '#86efac'),
+                          borderColor: full
+                            ? (isLight ? lightPalette.danger : 'rgba(185,28,28,0.4)')
+                            : (isLight ? lightPalette.success : 'rgba(21,128,61,0.4)')
+                        }}
+                      >
+                        {full ? 'Full' : 'Open'}
+                      </span>
                     </div>
-                    
-                    <div className="flex gap-2 ml-4">
-                      <button
-                        onClick={() => startEdit(session)}
-                        className="text-blue-400 hover:text-blue-300 hover:bg-blue-900 hover:bg-opacity-30 transition-colors px-3 py-1 rounded-lg border border-blue-800 border-opacity-30 text-sm"
-                      >
-                        Edit
-                      </button>
-                      <button
-                        onClick={() => handleDelete(session._id)}
-                        className="text-red-400 hover:text-red-300 hover:bg-red-900 hover:bg-opacity-30 transition-colors px-3 py-1 rounded-lg border border-red-800 border-opacity-30 text-sm"
-                      >
-                        Delete
-                      </button>
+
+                    <div className="space-y-1.5 text-xs" style={{ color: isLight ? lightPalette.body : '#d1d5db' }}>
+                      <p><span style={{ color: isLight ? lightPalette.muted : '#9ca3af' }} className="font-medium">Date:</span> {formatDate(session.startDate)}</p>
+                      <p><span style={{ color: isLight ? lightPalette.muted : '#9ca3af' }} className="font-medium">Duration:</span> {session.duration} hour{session.duration !== 1 ? 's' : ''}</p>
+                      {participantsCount > 0 && (
+                        <p className="line-clamp-3"><span style={{ color: isLight ? lightPalette.muted : '#9ca3af' }} className="font-medium">Participants:</span> {session.participants.map(p => `${p.firstName || ''} ${p.lastName || ''}`.trim()).join(', ')}</p>
+                      )}
+                    </div>
+
+                    <div className="flex gap-2 mt-4">
+                      <Tooltip title="Edit session">
+                        <button
+                          onClick={() => startEdit(session)}
+                          className="flex-1 transition-colors px-3 py-1.5 rounded-lg border text-xs font-medium flex items-center justify-center gap-1"
+                          style={{
+                            color: isLight ? lightPalette.accent : '#93c5fd',
+                            borderColor: isLight ? lightPalette.accent : 'rgba(59,130,246,0.4)',
+                            backgroundColor: 'transparent'
+                          }}
+                          onMouseEnter={(e) => {
+                            e.currentTarget.style.backgroundColor = isLight ? 'rgba(37,99,235,0.1)' : 'rgba(29,78,216,0.4)'
+                            e.currentTarget.style.color = isLight ? lightPalette.accent : '#ffffff'
+                          }}
+                          onMouseLeave={(e) => {
+                            e.currentTarget.style.backgroundColor = 'transparent'
+                            e.currentTarget.style.color = isLight ? lightPalette.accent : '#93c5fd'
+                          }}
+                        >
+                          <EditIcon sx={{ fontSize: 14 }} /> Edit
+                        </button>
+                      </Tooltip>
+                      <Tooltip title="Delete session">
+                        <button
+                          onClick={() => handleDelete(session._id)}
+                          className="flex-1 transition-colors px-3 py-1.5 rounded-lg border text-xs font-medium flex items-center justify-center gap-1"
+                          style={{
+                            color: isLight ? lightPalette.danger : '#fca5a5',
+                            borderColor: isLight ? lightPalette.danger : 'rgba(220,38,38,0.4)',
+                            backgroundColor: 'transparent'
+                          }}
+                          onMouseEnter={(e) => {
+                            e.currentTarget.style.backgroundColor = isLight ? 'rgba(220,38,38,0.1)' : 'rgba(185,28,28,0.4)'
+                            e.currentTarget.style.color = isLight ? lightPalette.danger : '#ffffff'
+                          }}
+                          onMouseLeave={(e) => {
+                            e.currentTarget.style.backgroundColor = 'transparent'
+                            e.currentTarget.style.color = isLight ? lightPalette.danger : '#fca5a5'
+                          }}
+                        >
+                          <DeleteIcon sx={{ fontSize: 14 }} /> Delete
+                        </button>
+                      </Tooltip>
                     </div>
                   </div>
-                </div>
-              ))}
+                )
+              })}
             </div>
           )}
-        </div>
-      </div>
-    </div>
+          </CardContent>
+        </Card>
+      </Box>
+    </PageContainer>
   )
 }

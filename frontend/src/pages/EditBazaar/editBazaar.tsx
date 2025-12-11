@@ -1,6 +1,43 @@
 import React, { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
+import { useTheme } from "@mui/material/styles";
 import axios, { AxiosError } from "axios";
+
+const lightPalette = {
+  pageBackground: "linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%)",
+  cardBackground: "rgba(255, 255, 255, 0.94)",
+  cardBorder: "1px solid rgba(16, 185, 129, 0.22)",
+  cardShadow: "0 28px 50px rgba(16, 185, 129, 0.16)",
+  heading: "#047857",
+  label: "#0f766e",
+  text: "#1f2937",
+  mutedText: "#4b5563",
+  feedback: "#0f172a",
+  inputBackground: "#ffffff",
+  inputBorder: "1px solid rgba(16, 185, 129, 0.28)",
+  inputShadow: "0 8px 24px rgba(16, 185, 129, 0.12)",
+  buttonGradient: "linear-gradient(135deg, #34d399 0%, #059669 100%)",
+  buttonHover: "linear-gradient(135deg, #22c55e 0%, #047857 100%)",
+  buttonText: "#ffffff"
+};
+
+const darkPalette = {
+  pageBackground: "linear-gradient(to bottom right, #271E37, #1a1629)",
+  cardBackground: "#1a1629",
+  cardBorder: "1px solid #271E37",
+  cardShadow: "0 24px 45px rgba(24, 16, 40, 0.55)",
+  heading: "#a78bfa",
+  label: "#d1d5db",
+  text: "#d1d5db",
+  mutedText: "#9ca3af",
+  feedback: "#e5e7eb",
+  inputBackground: "#271E37",
+  inputBorder: "1px solid #3b2f52",
+  inputShadow: "none",
+  buttonGradient: "linear-gradient(135deg, #a78bfa 0%, #8b6de2 100%)",
+  buttonHover: "linear-gradient(135deg, #8b6de2 0%, #6d4dd6 100%)",
+  buttonText: "#ffffff"
+};
 
 interface BazaarFormData {
   name: string;
@@ -14,6 +51,9 @@ interface BazaarFormData {
 export default function EditBazaar() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const theme = useTheme();
+  const isLight = theme.palette.mode === "light";
+  const palette = isLight ? lightPalette : darkPalette;
 
   const [formData, setFormData] = useState<BazaarFormData>({
     name: "",
@@ -120,91 +160,182 @@ export default function EditBazaar() {
     }
   }
 
-  if (loading) return <p className="text-white p-6">Loading...</p>;
+  if (loading) {
+    return (
+      <div
+        className="min-h-screen flex items-center justify-center p-6 transition-colors duration-300"
+        style={{ background: palette.pageBackground }}
+      >
+        <p style={{ color: palette.text, fontWeight: 600 }}>Loading...</p>
+      </div>
+    );
+  }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-[#271E37] to-[#1a1629] p-6">
-      <div className="max-w-3xl mx-auto bg-[#1a1629] bg-opacity-95 p-8 rounded-xl shadow-xl border border-[#271E37]">
-        <h1 className="text-3xl font-bold text-[#a78bfa] mb-6">Edit Bazaar</h1>
+    <div
+      className="min-h-screen p-6 transition-colors duration-300"
+      style={{ background: palette.pageBackground }}
+    >
+      <div
+        className="max-w-3xl mx-auto rounded-2xl p-8 transition-all duration-300"
+        style={{
+          background: palette.cardBackground,
+          border: palette.cardBorder,
+          boxShadow: palette.cardShadow
+        }}
+      >
+        <h1
+          className="text-3xl font-bold mb-6"
+          style={{ color: palette.heading }}
+        >
+          Edit Bazaar
+        </h1>
 
-        {message && <p className="text-gray-300 mb-4">{message}</p>}
+        {message && (
+          <p className="mb-4 text-sm font-medium" style={{ color: palette.feedback }}>
+            {message}
+          </p>
+        )}
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} className="space-y-5">
           <div>
-            <label className="block text-gray-300 mb-1">Name</label>
+            <label className="block mb-1 text-sm font-semibold" style={{ color: palette.label }}>
+              Name
+            </label>
             <input
               name="name"
               value={formData.name}
               onChange={handleChange}
-              className="w-full px-4 py-2 rounded-md bg-[#271E37] text-white"
+              className="w-full px-4 py-3 rounded-lg transition-all duration-200"
+              style={{
+                background: palette.inputBackground,
+                color: palette.text,
+                border: palette.inputBorder,
+                boxShadow: palette.inputShadow
+              }}
               required
             />
           </div>
 
           <div>
-            <label className="block text-gray-300 mb-1">Location</label>
+            <label className="block mb-1 text-sm font-semibold" style={{ color: palette.label }}>
+              Location
+            </label>
             <input
               name="location"
               value={formData.location}
               onChange={handleChange}
-              className="w-full px-4 py-2 rounded-md bg-[#271E37] text-white"
+              className="w-full px-4 py-3 rounded-lg transition-all duration-200"
+              style={{
+                background: palette.inputBackground,
+                color: palette.text,
+                border: palette.inputBorder,
+                boxShadow: palette.inputShadow
+              }}
               required
             />
           </div>
 
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-gray-300 mb-1">Start Date & Time</label>
+              <label className="block mb-1 text-sm font-semibold" style={{ color: palette.label }}>
+                Start Date & Time
+              </label>
               <input
                 type="datetime-local"
                 name="startDate"
                 value={formData.startDate ? new Date(formData.startDate).toISOString().slice(0, 16) : ""}
                 onChange={handleChange}
-                className="w-full px-4 py-2 rounded-md bg-[#271E37] text-white"
+                className="w-full px-4 py-3 rounded-lg transition-all duration-200"
+                style={{
+                  background: palette.inputBackground,
+                  color: palette.text,
+                  border: palette.inputBorder,
+                  boxShadow: palette.inputShadow
+                }}
                 required
               />
             </div>
 
             <div>
-              <label className="block text-gray-300 mb-1">End Date & Time</label>
+              <label className="block mb-1 text-sm font-semibold" style={{ color: palette.label }}>
+                End Date & Time
+              </label>
               <input
                 type="datetime-local"
                 name="endDate"
                 value={formData.endDate ? new Date(formData.endDate).toISOString().slice(0, 16) : ""}
                 onChange={handleChange}
-                className="w-full px-4 py-2 rounded-md bg-[#271E37] text-white"
+                className="w-full px-4 py-3 rounded-lg transition-all duration-200"
+                style={{
+                  background: palette.inputBackground,
+                  color: palette.text,
+                  border: palette.inputBorder,
+                  boxShadow: palette.inputShadow
+                }}
                 required
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-gray-300 mb-1">Registration Deadline</label>
+            <label className="block mb-1 text-sm font-semibold" style={{ color: palette.label }}>
+              Registration Deadline
+            </label>
             <input
               type="datetime-local"
               name="registrationDeadline"
               value={formData.registrationDeadline ? new Date(formData.registrationDeadline).toISOString().slice(0, 16) : ""}
               onChange={handleChange}
-              className="w-full px-4 py-2 rounded-md bg-[#271E37] text-white"
+              className="w-full px-4 py-3 rounded-lg transition-all duration-200"
+              style={{
+                background: palette.inputBackground,
+                color: palette.text,
+                border: palette.inputBorder,
+                boxShadow: palette.inputShadow
+              }}
               required
             />
           </div>
 
           <div>
-            <label className="block text-gray-300 mb-1">Description</label>
+            <label className="block mb-1 text-sm font-semibold" style={{ color: palette.label }}>
+              Description
+            </label>
             <textarea
               name="description"
               value={formData.description}
               onChange={handleChange}
               rows={4}
-              className="w-full px-4 py-2 rounded-md bg-[#271E37] text-white"
+              className="w-full px-4 py-3 rounded-lg transition-all duration-200"
+              style={{
+                background: palette.inputBackground,
+                color: palette.text,
+                border: palette.inputBorder,
+                boxShadow: palette.inputShadow
+              }}
             />
           </div>
 
           <div className="flex justify-end">
             <button
               type="submit"
-              className="bg-[#a78bfa] hover:bg-[#8b6de2] text-white px-6 py-2 rounded-md transition"
+              className="px-6 py-3 rounded-lg font-semibold tracking-wide transition-transform duration-200"
+              style={{
+                backgroundImage: palette.buttonGradient,
+                color: palette.buttonText,
+                boxShadow: isLight
+                  ? "0 14px 28px rgba(16, 185, 129, 0.18)"
+                  : "0 10px 24px rgba(67, 56, 202, 0.35)"
+              }}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.backgroundImage = palette.buttonHover;
+                e.currentTarget.style.transform = "translateY(-1px)";
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.backgroundImage = palette.buttonGradient;
+                e.currentTarget.style.transform = "translateY(0)";
+              }}
             >
               Save Changes
             </button>

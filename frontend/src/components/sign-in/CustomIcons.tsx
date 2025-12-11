@@ -1,6 +1,22 @@
-import SvgIcon from '@mui/material/SvgIcon';
+import Box from '@mui/material/Box';
+import { useColorScheme } from '@mui/material/styles';
 
 export function SitemarkIcon() {
+  const { mode } = useColorScheme();
+  const logoSrc = mode === 'dark' ? '/logodarktext.png' : '/logolighttext.png';
+  
+  return (
+    <Box
+      component="img"
+      src={logoSrc}
+      alt="Event Horizon"
+      sx={{ height: 40, width: 'auto', objectFit: 'contain' }}
+    />
+  );
+}
+
+/* Original SVG icon preserved below for reference
+function OriginalSitemarkIcon() {
   return (
     <SvgIcon sx={{ height: 21, width: 100 }}>
       <svg
@@ -50,6 +66,7 @@ export function SitemarkIcon() {
     </SvgIcon>
   );
 }
+*/
 
 export function FacebookIcon() {
   return (

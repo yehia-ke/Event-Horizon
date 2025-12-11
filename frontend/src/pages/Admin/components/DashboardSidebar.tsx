@@ -1,0 +1,439 @@
+import * as React from 'react';
+import { useTheme, alpha } from '@mui/material/styles';
+import useMediaQuery from '@mui/material/useMediaQuery';
+import Box from '@mui/material/Box';
+import Drawer from '@mui/material/Drawer';
+import List from '@mui/material/List';
+import Toolbar from '@mui/material/Toolbar';
+import ListItem from '@mui/material/ListItem';
+import ListItemButton from '@mui/material/ListItemButton';
+import ListItemIcon from '@mui/material/ListItemIcon';
+import ListItemText from '@mui/material/ListItemText';
+import Avatar from '@mui/material/Avatar';
+import IconButton from '@mui/material/IconButton';
+import Menu from '@mui/material/Menu';
+import MenuItem from '@mui/material/MenuItem';
+import Typography from '@mui/material/Typography';
+import Divider from '@mui/material/Divider';
+import HomeIcon from '@mui/icons-material/Home';
+import EventIcon from '@mui/icons-material/Event';
+import PersonIcon from '@mui/icons-material/Person';
+import StorefrontIcon from '@mui/icons-material/Storefront';
+import CardGiftcardIcon from '@mui/icons-material/CardGiftcard';
+import DescriptionIcon from '@mui/icons-material/Description';
+import LogoutIcon from '@mui/icons-material/Logout';
+import MoreVertIcon from '@mui/icons-material/MoreVert';
+import HelpOutlineIcon from '@mui/icons-material/HelpOutline';
+import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
+import RedeemOutlinedIcon from '@mui/icons-material/RedeemOutlined';
+import { matchPath, useLocation, useNavigate } from 'react-router-dom';
+import DashboardSidebarContext from './DashboardSidebarContext';
+import { DRAWER_WIDTH, MINI_DRAWER_WIDTH } from './constants';
+import DashboardSidebarDividerItem from './DashboardSidebarDividerItem';
+import {
+  getDrawerSxTransitionMixin,
+  getDrawerWidthTransitionMixin,
+} from './mixins';
+import { logout } from '../../../api/auth';
+import { getCurrentUser, type CurrentUser } from '../../../api/user';
+
+export interface DashboardSidebarProps {
+  expanded?: boolean;
+  setExpanded: (expanded: boolean) => void;
+  disableCollapsibleSidebar?: boolean;
+  container?: Element;
+}
+
+export default function DashboardSidebar({
+  expanded = true,
+  setExpanded,
+  disableCollapsibleSidebar = false,
+  container,
+}: DashboardSidebarProps) {
+  const theme = useTheme();
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
+
+  const isOverSmViewport = useMediaQuery(theme.breakpoints.up('sm'));
+  const isOverMdViewport = useMediaQuery(theme.breakpoints.up('md'));
+
+  const [isFullyExpanded, setIsFullyExpanded] = React.useState(expanded);
+  const [isFullyCollapsed, setIsFullyCollapsed] = React.useState(!expanded);
+  const [user, setUser] = React.useState<CurrentUser | null>(null);
+
+  // Fetch user data
+  React.useEffect(() => {
+    const fetchUser = async () => {
+      try {
+        const userData = await getCurrentUser();
+        setUser(userData);
+      } catch (error) {
+        console.error('Failed to fetch user data:', error);
+      }
+    };
+    fetchUser();
+  }, []);
+
+  React.useEffect(() => {
+    if (expanded) {
+      const drawerWidthTransitionTimeout = setTimeout(() => {
+        setIsFullyExpanded(true);
+      }, theme.transitions.duration.enteringScreen);
+
+      return () => clearTimeout(drawerWidthTransitionTimeout);
+    }
+
+    setIsFullyExpanded(false);
+
+    return () => {};
+  }, [expanded, theme.transitions.duration.enteringScreen]);
+
+  React.useEffect(() => {
+    if (!expanded) {
+      const drawerWidthTransitionTimeout = setTimeout(() => {
+        setIsFullyCollapsed(true);
+      }, theme.transitions.duration.leavingScreen);
+
+      return () => clearTimeout(drawerWidthTransitionTimeout);
+    }
+
+    setIsFullyCollapsed(false);
+
+    return () => {};
+  }, [expanded, theme.transitions.duration.leavingScreen]);
+
+  const mini = !disableCollapsibleSidebar && !expanded;
+
+  const handleSetSidebarExpanded = React.useCallback(
+    (newExpanded: boolean) => () => {
+      setExpanded(newExpanded);
+    },
+    [setExpanded],
+  );
+
+  const handlePageItemClick = React.useCallback(
+    (_itemId: string, hasNestedNavigation: boolean) => {
+      if (!isOverSmViewport && !hasNestedNavigation) {
+        setExpanded(false);
+      }
+    },
+    [setExpanded, isOverSmViewport],
+  );
+
+  const hasDrawerTransitions =
+    isOverSmViewport && (!disableCollapsibleSidebar || isOverMdViewport);
+
+  const handleLogout = React.useCallback(() => {
+    logout();
+    navigate('/login');
+  }, [navigate]);
+
+  // Get user initials for avatar
+  const getUserInitials = React.useCallback(() => {
+    if (!user) return 'A';
+    if (user.firstName && user.lastName) {
+      return `${user.firstName[0]}${user.lastName[0]}`.toUpperCase();
+    }
+    if (user.name) {
+      const nameParts = user.name.split(' ');
+      if (nameParts.length >= 2) {
+        return `${nameParts[0][0]}${nameParts[1][0]}`.toUpperCase();
+      }
+      return user.name[0].toUpperCase();
+    }
+    if (user.email) {
+      return user.email[0].toUpperCase();
+    }
+    return 'A';
+  }, [user]);
+
+  // Get display name
+  const getDisplayName = React.useCallback(() => {
+    if (!user) return 'Admin';
+    if (user.firstName && user.lastName) {
+      return `${user.firstName} ${user.lastName}`;
+    }
+    if (user.name) return user.name;
+    return 'Admin';
+  }, [user]);
+
+  // Get display email
+  const getDisplayEmail = React.useCallback(() => {
+    if (!user || !user.email) return '';
+    if (user.email.length > 25) {
+      return user.email.substring(0, 22) + '...';
+    }
+    return user.email;
+  }, [user]);
+
+  const getDrawerContent = React.useCallback(
+    (viewport: 'phone' | 'tablet' | 'desktop') => (
+      <React.Fragment>
+        <Toolbar />
+        <Box
+          component="nav"
+          aria-label={`${viewport.charAt(0).toUpperCase()}${viewport.slice(1)}`}
+          sx={{
+            height: '100%',
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'space-between',
+            overflow: 'auto',
+            scrollbarGutter: mini ? 'stable' : 'auto',
+            overflowX: 'hidden',
+            pt: !mini ? 0 : 2,
+            ...(hasDrawerTransitions
+              ? getDrawerSxTransitionMixin(isFullyExpanded, 'padding')
+              : {}),
+          }}
+        >
+          <List
+            dense
+            sx={{
+              padding: mini ? 0 : 0.5,
+              width: mini ? MINI_DRAWER_WIDTH : 'auto',
+            }}
+          >
+            <ListItem disablePadding sx={{ display: 'block', py: 0, px: 1 }}>
+              <ListItemButton 
+                selected={pathname === '/admin'}
+                onClick={() => navigate('/admin')}
+                sx={{ color: 'text.secondary', transition: 'color 0.15s ease', '&.Mui-selected, &:hover': { color: 'primary.main' } }}
+              >
+                <ListItemIcon sx={{ minWidth: 36, color: 'inherit', filter: (theme) => theme.palette.mode === 'dark' ? 'drop-shadow(0 6px 16px rgba(0,0,0,0.6))' : 'drop-shadow(0 6px 12px rgba(0,0,0,0.12))' }}>
+                  <HomeIcon />
+                </ListItemIcon>
+                {!mini && <ListItemText primary="Dashboard" primaryTypographyProps={{ color: 'inherit' }} />}
+              </ListItemButton>
+            </ListItem>
+            <ListItem disablePadding sx={{ display: 'block', py: 0, px: 1 }}>
+              <ListItemButton 
+                selected={!!matchPath('/admin/events', pathname)}
+                onClick={() => navigate('/admin/events')}
+                sx={{ color: 'text.secondary', transition: 'color 0.15s ease', '&.Mui-selected, &:hover': { color: 'primary.main' } }}
+              >
+                <ListItemIcon sx={{ minWidth: 36, color: 'inherit', filter: (theme) => theme.palette.mode === 'dark' ? 'drop-shadow(0 6px 16px rgba(0,0,0,0.6))' : 'drop-shadow(0 6px 12px rgba(0,0,0,0.12))' }}>
+                  <EventIcon />
+                </ListItemIcon>
+                {!mini && <ListItemText primary="Events" primaryTypographyProps={{ color: 'inherit' }} />}
+              </ListItemButton>
+            </ListItem>
+            <DashboardSidebarDividerItem />
+            <ListItem disablePadding sx={{ display: 'block', py: 0, px: 1 }}>
+              <ListItemButton 
+                selected={!!matchPath('/admin/vendor-requests', pathname)}
+                onClick={() => navigate('/admin/vendor-requests')}
+                sx={{ color: 'text.secondary', transition: 'color 0.15s ease', '&.Mui-selected, &:hover': { color: 'primary.main' } }}
+              >
+                <ListItemIcon sx={{ minWidth: 36, color: 'inherit', filter: (theme) => theme.palette.mode === 'dark' ? 'drop-shadow(0 6px 16px rgba(0,0,0,0.6))' : 'drop-shadow(0 6px 12px rgba(0,0,0,0.12))' }}>
+                  <StorefrontIcon />
+                </ListItemIcon>
+                {!mini && <ListItemText primary="Vendor Requests" primaryTypographyProps={{ color: 'inherit' }} />}
+              </ListItemButton>
+            </ListItem>
+            <ListItem disablePadding sx={{ display: 'block', py: 0, px: 1 }}>
+              <ListItemButton 
+                selected={!!matchPath('/admin/loyalty-requests', pathname)}
+                onClick={() => navigate('/admin/loyalty-requests')}
+                sx={{ color: 'text.secondary', transition: 'color 0.15s ease', '&.Mui-selected, &:hover': { color: 'primary.main' } }}
+              >
+                <ListItemIcon sx={{ minWidth: 36, color: 'inherit', filter: (theme) => theme.palette.mode === 'dark' ? 'drop-shadow(0 6px 16px rgba(0,0,0,0.6))' : 'drop-shadow(0 6px 12px rgba(0,0,0,0.12))' }}>
+                  <CardGiftcardIcon />
+                </ListItemIcon>
+                {!mini && <ListItemText primary="Loyalty Requests" primaryTypographyProps={{ color: 'inherit' }} />}
+              </ListItemButton>
+            </ListItem>
+            <ListItem disablePadding sx={{ display: 'block', py: 0, px: 1 }}>
+              <ListItemButton 
+                selected={!!matchPath('/admin/loyalty-partners', pathname)}
+                onClick={() => navigate('/admin/loyalty-partners')}
+                sx={{ color: 'text.secondary', transition: 'color 0.15s ease', '&.Mui-selected, &:hover': { color: 'primary.main' } }}
+              >
+                <ListItemIcon sx={{ minWidth: 36, color: 'inherit', filter: (theme) => theme.palette.mode === 'dark' ? 'drop-shadow(0 6px 16px rgba(0,0,0,0.6))' : 'drop-shadow(0 6px 12px rgba(0,0,0,0.12))' }}>
+                  <RedeemOutlinedIcon />
+                </ListItemIcon>
+                {!mini && <ListItemText primary="Loyalty Partners" primaryTypographyProps={{ color: 'inherit' }} />}
+              </ListItemButton>
+            </ListItem>
+            <ListItem disablePadding sx={{ display: 'block', py: 0, px: 1 }}>
+              <ListItemButton 
+                selected={!!matchPath('/admin/documents', pathname)}
+                onClick={() => navigate('/admin/documents')}
+                sx={{ color: 'text.secondary', transition: 'color 0.15s ease', '&.Mui-selected, &:hover': { color: 'primary.main' } }}
+              >
+                <ListItemIcon sx={{ minWidth: 36, color: 'inherit', filter: (theme) => theme.palette.mode === 'dark' ? 'drop-shadow(0 6px 16px rgba(0,0,0,0.6))' : 'drop-shadow(0 6px 12px rgba(0,0,0,0.12))' }}>
+                  <DescriptionIcon />
+                </ListItemIcon>
+                {!mini && <ListItemText primary="Documents" primaryTypographyProps={{ color: 'inherit' }} />}
+              </ListItemButton>
+            </ListItem>
+          </List>
+          
+          {/* Profile Section at Bottom */}
+          <Box sx={{ mt: 'auto', pb: 2 }}>
+            <Divider sx={{ mb: 2 }} />
+            
+            {/* About and Feedback buttons - only show when expanded */}
+            {!mini && (
+              <List dense sx={{ px: 1, py: 0, mb: 1 }}>
+                <ListItem disablePadding>
+                  <ListItemButton 
+                    onClick={() => navigate('/about')}
+                    sx={{ 
+                      borderRadius: 2,
+                      py: 1,
+                      px: 1.5,
+                      color: 'text.secondary',
+                      bgcolor: (theme) => theme.palette.mode === 'dark' 
+                        ? alpha(theme.palette.primary.main, 0.08)
+                        : alpha(theme.palette.primary.main, 0.05),
+                      border: (theme) => `1px solid ${alpha(theme.palette.primary.main, theme.palette.mode === 'dark' ? 0.2 : 0.1)}`,
+                      transition: 'all 0.2s ease',
+                      '&:hover': {
+                        bgcolor: (theme) => alpha(theme.palette.primary.main, 0.15),
+                        borderColor: 'primary.main',
+                        transform: 'translateX(4px)',
+                      }
+                    }}
+                  >
+                    <ListItemIcon sx={{ minWidth: 36, color: 'inherit' }}>
+                      <InfoOutlinedIcon fontSize="small" />
+                    </ListItemIcon>
+                    <ListItemText 
+                      primary="About" 
+                      primaryTypographyProps={{ 
+                        variant: 'body2',
+                        color: 'inherit'
+                      }} 
+                    />
+                  </ListItemButton>
+                </ListItem>
+                <ListItem disablePadding sx={{ mt: 0.5 }}>
+                  <ListItemButton 
+                    onClick={() => navigate('/feedback')}
+                    sx={{ 
+                      borderRadius: 2,
+                      py: 1,
+                      px: 1.5,
+                      color: 'text.secondary',
+                      bgcolor: (theme) => theme.palette.mode === 'dark' 
+                        ? alpha(theme.palette.primary.main, 0.08)
+                        : alpha(theme.palette.primary.main, 0.05),
+                      border: (theme) => `1px solid ${alpha(theme.palette.primary.main, theme.palette.mode === 'dark' ? 0.2 : 0.1)}`,
+                      transition: 'all 0.2s ease',
+                      '&:hover': {
+                        bgcolor: (theme) => alpha(theme.palette.primary.main, 0.15),
+                        borderColor: 'primary.main',
+                        transform: 'translateX(4px)',
+                      }
+                    }}
+                  >
+                    <ListItemIcon sx={{ minWidth: 36, color: 'inherit' }}>
+                      <HelpOutlineIcon fontSize="small" />
+                    </ListItemIcon>
+                    <ListItemText 
+                      primary="Feedback" 
+                      primaryTypographyProps={{ 
+                        variant: 'body2',
+                        color: 'inherit'
+                      }} 
+                    />
+                  </ListItemButton>
+                </ListItem>
+              </List>
+            )}
+          </Box>
+        </Box>
+      </React.Fragment>
+    ),
+    [mini, hasDrawerTransitions, isFullyExpanded, pathname, navigate],
+  );
+
+  const getDrawerSharedSx = React.useCallback(
+    (isTemporary: boolean) => {
+      const drawerWidth = mini ? MINI_DRAWER_WIDTH : DRAWER_WIDTH;
+
+      return {
+        displayPrint: 'none',
+        width: drawerWidth,
+        flexShrink: 0,
+        ...getDrawerWidthTransitionMixin(expanded),
+        ...(isTemporary ? { position: 'absolute' } : {}),
+        [`& .MuiDrawer-paper`]: {
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          height: '100vh',
+          width: drawerWidth,
+          boxSizing: 'border-box',
+          backgroundImage: 'none',
+          ...getDrawerWidthTransitionMixin(expanded),
+        },
+      };
+    },
+    [expanded, mini],
+  );
+
+  const sidebarContextValue = React.useMemo(() => {
+    return {
+      onPageItemClick: handlePageItemClick,
+      mini,
+      fullyExpanded: isFullyExpanded,
+      fullyCollapsed: isFullyCollapsed,
+      hasDrawerTransitions,
+    };
+  }, [
+    handlePageItemClick,
+    mini,
+    isFullyExpanded,
+    isFullyCollapsed,
+    hasDrawerTransitions,
+  ]);
+
+  return (
+    <DashboardSidebarContext.Provider value={sidebarContextValue}>
+      <Drawer
+        container={container}
+        variant="temporary"
+        open={expanded}
+        onClose={handleSetSidebarExpanded(false)}
+        ModalProps={{
+          keepMounted: true,
+        }}
+        sx={{
+          display: {
+            xs: 'block',
+            sm: disableCollapsibleSidebar ? 'block' : 'none',
+            md: 'none',
+          },
+          ...getDrawerSharedSx(true),
+        }}
+      >
+        {getDrawerContent('phone')}
+      </Drawer>
+      <Drawer
+        variant="permanent"
+        sx={{
+          display: {
+            xs: 'none',
+            sm: disableCollapsibleSidebar ? 'none' : 'block',
+            md: 'none',
+          },
+          ...getDrawerSharedSx(false),
+        }}
+      >
+        {getDrawerContent('tablet')}
+      </Drawer>
+      <Drawer
+        variant="permanent"
+        sx={{
+          display: { xs: 'none', md: 'block' },
+          ...getDrawerSharedSx(false),
+        }}
+      >
+        {getDrawerContent('desktop')}
+      </Drawer>
+      
+    </DashboardSidebarContext.Provider>
+  );
+}

@@ -4,7 +4,7 @@ import bcrypt from 'bcryptjs';
 // Base User schema
 const userSchema = new mongoose.Schema(
   {
-    role: { type: String, enum: ['student', 'staff', 'professor', 'ta', 'admin', 'events_office', 'vendor'], required: true },
+    role: { type: String, enum: ['student', 'staff', 'professor', 'ta', 'admin', 'events_office', 'vendor', 'awg'], required: true },
     email: { type: String, required: true, unique: true, lowercase: true },
     emailVerified: { type: Boolean, default: false },
     passwordHash: { type: String, required: true },
@@ -91,6 +91,18 @@ export const Vendor = User.discriminator('vendor', new mongoose.Schema({
   businessDescription: { type: String },
   taxCard: { type: String }, // File path to uploaded tax card
   logo: { type: String } // File path to uploaded company logo
+}, { toJSON: { virtuals: true } }).add({
+  status: { type: String, enum: ['active', 'blocked'], default: 'active' }
+}));
+
+export const AWG = User.discriminator('awg', new mongoose.Schema({
+  awgName: { type: String, required: true },
+  visionMission: { type: String },
+  academicAdvisor: { 
+    type: mongoose.Schema.Types.ObjectId, 
+    ref: 'User', 
+    required: true 
+  }
 }, { toJSON: { virtuals: true } }).add({
   status: { type: String, enum: ['active', 'blocked'], default: 'active' }
 }));

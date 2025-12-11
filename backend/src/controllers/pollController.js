@@ -237,3 +237,71 @@ export async function deletePoll(req, res, next) {
     next(err);
   }
 }
+
+// Close poll and accept winning vendor application
+export async function resolvePoll(req, res, next) {
+  try {
+    const { pollId } = req.params;
+    const { winningVendorRequestId, responseMessage } = req.body;
+
+    if (!winningVendorRequestId) {
+      return res.status(400).json({ message: 'winningVendorRequestId is required' });
+    }
+
+    const poll = await Poll.findById(pollId).populate('vendorRequests');
+    if (!poll) return res.status(404).json({ message: 'Poll not found' });
+
+    // Verify the winning request is part of this poll
+    const isValidWinner = poll.vendorRequests.some(req => 
+      String(req._id) === String(winningVendorRequestId)
+    );
+    
+    if (!isValidWinner) {
+      return res.status(400).json({ 
+        message: 'Winning vendor request is not part of this poll' 
+      });
+    }
+
+    // Update poll status to closed
+    poll.status = 'closed';
+    poll.resolvedAt = new Date();
+    poll.winningVendorRequest = winningVendorRequestId;
+    await poll.save();
+
+    // Accept the winning vendor application
+    const winningApp = await VendorApplicationRequest.findById(winningVendorRequestId);
+    if (winningApp) {
+      winningApp.status = 'accepted';
+      winningApp.responseMessage = responseMessage || 'Selected through community voting poll';
+      winningApp.reviewedBy = req.user?.id;
+      winningApp.reviewedAt = new Date();
+      await winningApp.save();
+    }
+
+    // Reject all other applications in this poll
+    const losingRequestIds = poll.vendorRequests
+      .map(req => req._id)
+      .filter(id => String(id) !== String(winningVendorRequestId));
+
+    await VendorApplicationRequest.updateMany(
+      { _id: { $in: losingRequestIds } },
+      { 
+        status: 'rejected',
+        responseMessage: responseMessage || 'Not selected in community voting poll',
+        reviewedBy: req.user?.id,
+        reviewedAt: new Date()
+      }
+    );
+
+    console.log(`📊 Poll ${pollId} resolved: Winner ${winningVendorRequestId}, ${losingRequestIds.length} rejected`);
+
+    res.json({ 
+      message: 'Poll resolved successfully',
+      winnerAccepted: 1,
+      othersRejected: losingRequestIds.length,
+      poll: poll
+    });
+  } catch (err) {
+    next(err);
+  }
+}

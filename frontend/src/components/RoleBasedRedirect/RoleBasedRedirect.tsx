@@ -36,6 +36,8 @@ export default function RoleBasedRedirect() {
       return <Navigate to="/events-office" replace />;
     case 'vendor':
       return <Navigate to="/vendor" replace />;
+    case 'awg':
+      return <Navigate to="/awg" replace />;
     default:
       return <Navigate to="/login" replace />;
   }
