@@ -8,8 +8,12 @@ export async function publishWorkshop(eventId: string) {
   return api(`/api/events/${eventId}/publish`, { method: 'POST' })
 }
 
-export async function rejectWorkshop(eventId: string) {
-  return api(`/api/events/${eventId}/reject`, { method: 'POST' })
+export async function rejectWorkshop(eventId: string, reason?: string) {
+  return api(`/api/events/${eventId}/reject`, { 
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ reason })
+  })
 }
 
 export async function makePendingWorkshop(eventId: string) {
@@ -196,11 +200,21 @@ export const updateTrip = (id: string, tripData: Partial<Trip>) =>
     body: JSON.stringify(tripData) 
   });
 
-export async function createEvent(eventData: Omit<Trip, '_id' | 'eventType'>) {
+export async function createEvent(eventData: {
+  eventType: 'trip' | 'workshop' | 'bazaar' | 'booth' | 'conference' | 'awg_event';
+  eventName: string;
+  description: string;
+  startTime: string;
+  endTime: string;
+  registrationDeadline: string;
+  location?: string;
+  capacity?: number;
+  [key: string]: unknown;
+}) {
   return api('/api/events', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ ...eventData, eventType: 'trip' })
+    body: JSON.stringify(eventData)
   });
 }
   

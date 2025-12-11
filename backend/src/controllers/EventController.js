@@ -1,6 +1,6 @@
 import mongoose from 'mongoose';
 import Joi from 'joi';
-import { Event, Workshop, Trip, Bazaar, Booth, Conference } from '../models/Event.js';
+import { Event, Workshop, Trip, Bazaar, Booth, Conference, AWGEvent } from '../models/Event.js';
 import { User } from '../models/User.js';
 import { sendCommentDeletionWarning, sendCertificateEmail } from '../utils/mailer.js';
 import { Notification } from '../models/Notification.js';
@@ -131,7 +131,7 @@ export async function generateEventQRCode(req, res, next) {
 
 // Joi schema for optional query parameters (eventType, ownerId, q, professorName)
 const getEventsSchema = Joi.object({
-  eventType: Joi.string().valid('workshop', 'trip', 'bazaar', 'booth', 'conference').optional(),
+  eventType: Joi.string().valid('workshop', 'trip', 'bazaar', 'booth', 'conference', 'awg_event').optional(),
   ownerId: Joi.string().hex().length(24).optional(),
   professorId: Joi.string().hex().length(24).optional(),
   q: Joi.string().trim().optional(),
@@ -145,7 +145,7 @@ const getEventsSchema = Joi.object({
 
 // Joi schema for event creation
 const createEventSchema = Joi.object({
-  eventType: Joi.string().valid('workshop', 'trip', 'bazaar', 'booth', 'conference').required(),
+  eventType: Joi.string().valid('workshop', 'trip', 'bazaar', 'booth', 'conference', 'awg_event').required(),
   location: Joi.string().required(),
   eventName: Joi.string().required(),
   description: Joi.string().required(),
@@ -164,7 +164,7 @@ const createEventSchema = Joi.object({
   budget: Joi.when('eventType', { is: Joi.valid('workshop', 'conference'), then: Joi.number().required(), otherwise: Joi.forbidden() }),
   fundingSource: Joi.when('eventType', { is: Joi.valid('workshop', 'conference'), then: Joi.string().required(), otherwise: Joi.forbidden() }),
   extraResources: Joi.when('eventType', { is: Joi.valid('workshop', 'conference'), then: Joi.string().allow('').optional(), otherwise: Joi.forbidden() }),
-  capacity: Joi.when('eventType', { is: Joi.valid('workshop', 'trip'), then: Joi.number().required(), otherwise: Joi.forbidden() }),
+  capacity: Joi.when('eventType', { is: Joi.valid('workshop', 'trip', 'awg_event'), then: Joi.number().required(), otherwise: Joi.forbidden() }),
   
   // Trip and Workshop pricing - optional, can be 0 for free events
   // Max $999,999.99 (Stripe limit)
@@ -302,6 +302,27 @@ export async function createEvent(req, res, next) {
         });
         break;
 
+      case 'awg_event':
+        // Only AWG users can create AWG events
+        if (req.user.role !== 'awg') {
+          return res.status(403).json({ message: 'Only AWG users can create AWG events' });
+        }
+        
+        // Get AWG user details for awgName
+        const awgUser = await User.findById(req.user.id);
+        if (!awgUser || !awgUser.awgName) {
+          return res.status(400).json({ message: 'AWG name not found' });
+        }
+        
+        newEvent = new AWGEvent({
+          ...baseEventData,
+          capacity: typeSpecificData.capacity,
+          participants: [],
+          awgName: awgUser.awgName,
+          status: 'pending' // AWG events need approval
+        });
+        break;
+
       default:
         return res.status(400).json({ message: 'Invalid event type' });
     }
@@ -309,10 +330,12 @@ export async function createEvent(req, res, next) {
     // Save the event
     await newEvent.save();
 
-    console.log('[createEvent] Workshop saved:', { id: newEvent._id, ownerId: newEvent.ownerId, status: newEvent.status, eventName: newEvent.eventName });
+    console.log('[createEvent] Event saved:', { id: newEvent._id, ownerId: newEvent.ownerId, status: newEvent.status, eventName: newEvent.eventName, eventType: newEvent.eventType });
 
-    // Create notifications for all eligible users about the new event
-    await createNewEventNotifications(newEvent);
+    // Create notifications for all eligible users about the new event (only for published events)
+    if (newEvent.status === 'published') {
+      await createNewEventNotifications(newEvent);
+    }
 
     // If it's a workshop, update participating professors' participatingWorkshops array
     if (eventType === 'workshop' && typeSpecificData.professorParticipants) {
@@ -342,6 +365,24 @@ export async function createEvent(req, res, next) {
           console.error('❌ Failed to create notification:', notificationError);
           // Don't fail the request if notification creation fails
         }
+      }
+    }
+    
+    // If it's an AWG event, create notification for Events Office
+    if (eventType === 'awg_event') {
+      try {
+        const awgUser = await User.findById(req.user.id);
+        await createNotificationForEventsOffice(
+          'awg_event_pending',
+          'New AWG Event Submission',
+          `${awgUser.awgName} has submitted a new event: "${eventName}" for review.`,
+          newEvent._id,
+          'Event'
+        );
+        console.log('✅ AWG Event notification created for Events Office');
+      } catch (notificationError) {
+        console.error('❌ Failed to create AWG event notification:', notificationError);
+        // Don't fail the request if notification creation fails
       }
     }
 
@@ -868,20 +909,52 @@ export async function publishWorkshop(req, res, next) {
 export async function rejectWorkshop(req, res, next) {
   try {
     const { eventId } = req.params;
+    const { reason } = req.body;
     
     const event = await Event.findById(eventId).populate('ownerId');
     if (!event) {
       return res.status(404).json({ message: 'Event not found' });
     }
     
-    if (event.eventType !== 'workshop') {
-      return res.status(400).json({ message: 'Only workshops can be rejected' });
+    if (event.eventType !== 'workshop' && event.eventType !== 'awg_event') {
+      return res.status(400).json({ message: 'Only workshops and AWG events can be rejected' });
     }
     
     if (event.status === 'published') {
-      return res.status(400).json({ message: 'Cannot reject published workshops' });
+      return res.status(400).json({ message: 'Cannot reject published events' });
     }
     
+    // Handle AWG events - delete them completely
+    if (event.eventType === 'awg_event') {
+      try {
+        const owner = event.ownerId;
+        const ownerName = owner.awgName || owner.email;
+        const eventName = event.eventName;
+        
+        // Delete the event
+        await Event.findByIdAndDelete(eventId);
+        
+        // Send notification to the AWG user
+        const { createNotification } = await import('./NotificationController.js');
+        await createNotification(
+          owner._id,
+          'awg_event_rejected',
+          'AWG Event Rejected',
+          `Your AWG event "${eventName}" has been rejected by the Events Office${reason ? `: ${reason}` : '.'}`,
+          null, // No event reference since it's deleted
+          'Event'
+        );
+        console.log(`✅ Rejection notification sent to AWG: ${ownerName}`);
+        
+        return res.json({ message: 'AWG event rejected and deleted successfully' });
+      } catch (notificationError) {
+        console.error('❌ Failed to send rejection notification:', notificationError);
+        // Event is still deleted even if notification fails
+        return res.json({ message: 'AWG event rejected and deleted successfully' });
+      }
+    }
+    
+    // Handle workshops - mark as rejected
     event.status = 'rejected';
     // Clear edit request when workshop is processed
     event.editRequested = false;
@@ -899,7 +972,7 @@ export async function rejectWorkshop(req, res, next) {
         professor._id,
         'workshop_rejected',
         'Workshop Rejected',
-        `Your workshop "${event.eventName}" has been rejected by the Events Office. Please review and resubmit if needed.`,
+        `Your workshop "${event.eventName}" has been rejected by the Events Office${reason ? `: ${reason}` : '.'}`,
         event._id,
         'Event'
       );

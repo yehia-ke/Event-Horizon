@@ -7,6 +7,7 @@ const notificationSchema = new mongoose.Schema({
   vendorRequest: { type: mongoose.Schema.Types.ObjectId, ref: 'VendorApplicationRequest' },
   loyaltyProgramId: { type: mongoose.Schema.Types.ObjectId, ref: 'LoyaltyProgram' },
   awgRequest: { type: mongoose.Schema.Types.ObjectId, ref: 'AWGRequest' },
+  awgEvent: { type: mongoose.Schema.Types.ObjectId, ref: 'AWGEvent' },
   eventName: { type: String },
   eventType: { type: String },
   eventStartTime: { type: Date },
@@ -33,7 +34,11 @@ const notificationSchema = new mongoose.Schema({
       // AWG notification types
       'awg_request_pending',
       'awg_request_accepted',
-      'awg_request_rejected'
+      'awg_request_rejected',
+      // AWG Event notification types
+      'awg_event_pending',
+      'awg_event_accepted',
+      'awg_event_rejected'
     ], 
     required: true 
   },
@@ -42,7 +47,7 @@ const notificationSchema = new mongoose.Schema({
   // Additional fields from HEAD branch for compatibility
   title: { type: String },
   relatedId: { type: mongoose.Schema.Types.ObjectId, refPath: 'relatedModel' },
-  relatedModel: { type: String, enum: ['Event', 'Workshop', 'User', 'VendorApplicationRequest', 'LoyaltyProgram', 'AWGRequest'] }
+  relatedModel: { type: String, enum: ['Event', 'Workshop', 'User', 'VendorApplicationRequest', 'LoyaltyProgram', 'AWGRequest', 'AWGEvent'] }
 }, { timestamps: true });
 
 // Index for efficient queries - combine both branch indexes

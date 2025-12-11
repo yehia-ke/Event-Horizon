@@ -3,7 +3,7 @@ import mongoose from 'mongoose';
 // Base Event schema
 const eventSchema = new mongoose.Schema(
   {
-    eventType: { type: String, enum: ['workshop', 'trip', 'bazaar', 'booth', 'conference'], required: true },
+    eventType: { type: String, enum: ['workshop', 'trip', 'bazaar', 'booth', 'conference', 'awg_event'], required: true },
     ownerId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
     location: { type: String, required: false }, // Optional in base, required in specific discriminators
     eventName: { type: String, required: true },
@@ -81,4 +81,11 @@ export const Conference = Event.discriminator('conference', new mongoose.Schema(
   capacity: { type: Number, required: true },
   participants: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
   professorParticipants: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }]
+}));
+
+export const AWGEvent = Event.discriminator('awg_event', new mongoose.Schema({
+  location: { type: String, required: true }, // Required for AWG events
+  capacity: { type: Number, required: true },
+  participants: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
+  awgName: { type: String, required: true }
 }));

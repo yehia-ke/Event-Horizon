@@ -103,8 +103,8 @@ export function requireAdminOrEventsOffice(req, res, next) {
 }
 
 export function requireProfessorOrEventsOffice(req, res, next) {
-  if (req.user.role !== 'professor' && req.user.role !== 'events_office') {
-    return res.status(403).json({ message: 'Professor or Events Office access required' });
+  if (req.user.role !== 'professor' && req.user.role !== 'events_office' && req.user.role !== 'awg') {
+    return res.status(403).json({ message: 'Professor, Events Office, or AWG access required' });
   }
   next();
 }

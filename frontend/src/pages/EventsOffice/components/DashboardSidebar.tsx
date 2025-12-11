@@ -287,6 +287,18 @@ export default function DashboardSidebar({
             </ListItem>
             <ListItem disablePadding sx={{ display: 'block', py: 0, px: 1 }}>
               <ListItemButton 
+                selected={!!matchPath('/events-office/awg-events', pathname)}
+                onClick={() => navigate('/events-office/awg-events')}
+                sx={{ color: 'text.secondary', transition: 'color 0.15s ease', '&.Mui-selected, &:hover': { color: 'primary.main' } }}
+              >
+                <ListItemIcon sx={{ minWidth: 36, color: 'inherit', filter: (theme) => theme.palette.mode === 'dark' ? 'drop-shadow(0 6px 16px rgba(0,0,0,0.6))' : 'drop-shadow(0 6px 12px rgba(0,0,0,0.12))' }}>
+                  <EventIcon />
+                </ListItemIcon>
+                {!mini && <ListItemText primary="AWG Events" primaryTypographyProps={{ color: 'inherit' }} />}
+              </ListItemButton>
+            </ListItem>
+            <ListItem disablePadding sx={{ display: 'block', py: 0, px: 1 }}>
+              <ListItemButton 
                 selected={!!matchPath('/events-office/polls', pathname)}
                 onClick={() => navigate('/events-office/polls')}
                 sx={{ color: 'text.secondary', transition: 'color 0.15s ease', '&.Mui-selected, &:hover': { color: 'primary.main' } }}

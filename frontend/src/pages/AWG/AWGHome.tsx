@@ -10,6 +10,8 @@ import GroupIcon from '@mui/icons-material/Group';
 import SchoolIcon from '@mui/icons-material/School';
 import { getCurrentUser, type CurrentUser } from '../../api/user';
 import { getUserById } from '../../api/users';
+import CreateAWGEvent from './components/CreateAWGEvent';
+import MyAWGEvents from './components/MyAWGEvents';
 
 export default function AWGHome() {
   const [user, setUser] = React.useState<CurrentUser | null>(null);
@@ -141,6 +143,19 @@ export default function AWGHome() {
           </CardContent>
         </Card>
 
+        {/* Create Event Section */}
+        <Box>
+          <Typography variant="h5" gutterBottom sx={{ fontWeight: 600, mb: 2 }}>
+            Create Event
+          </Typography>
+          <CreateAWGEvent />
+        </Box>
+
+        {/* My Events Section */}
+        <Box>
+          <MyAWGEvents />
+        </Box>
+
         {/* Welcome Card */}
         <Card>
           <CardContent>
@@ -152,7 +167,7 @@ export default function AWGHome() {
               and engage with the campus community.
             </Typography>
             <Typography variant="body2" color="text.secondary">
-              More features for AWGs will be available soon. Stay tuned for updates!
+              Create events for your AWG and they will be visible to all users once approved by the Events Office.
             </Typography>
           </CardContent>
         </Card>

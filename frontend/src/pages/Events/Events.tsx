@@ -125,7 +125,7 @@ export default function Events() {
     return `${startMonth} ${startDay} - ${endMonth} ${endDay}`
   }
   const [professorFilter, setProfessorFilter] = useState('')
-  const [filterEventType, setFilterEventType] = useState<'' | 'workshop' | 'trip' | 'bazaar' | 'booth' | 'conference'>('')
+  const [filterEventType, setFilterEventType] = useState<'' | 'workshop' | 'trip' | 'bazaar' | 'booth' | 'conference' | 'awg_event'>('')
   const [locationFilter, setLocationFilter] = useState('')
   const [startDateFilter, setStartDateFilter] = useState('') // YYYY-MM-DD
   const [endDateFilter, setEndDateFilter] = useState('') // YYYY-MM-DD
@@ -1136,7 +1136,7 @@ export default function Events() {
 
 
   // Fetch events from MongoDB
-  const fetchEventsFromDB = async (opts?: { q?: string; professorName?: string; eventType?: 'workshop' | 'trip' | 'bazaar' | 'booth' | 'conference'; location?: string; startDate?: string; endDate?: string; sortBy?: 'date:asc' | 'date:desc'; archived?: boolean }) => {
+  const fetchEventsFromDB = async (opts?: { q?: string; professorName?: string; eventType?: 'workshop' | 'trip' | 'bazaar' | 'booth' | 'conference' | 'awg_event'; location?: string; startDate?: string; endDate?: string; sortBy?: 'date:asc' | 'date:desc'; archived?: boolean }) => {
     try {
       setLoading(true)
       // Only include 'archived' filter if explicitly toggled
@@ -1335,9 +1335,10 @@ export default function Events() {
     )
 
     // STATUS FILTER: Only show published/approved events to regular users
-    // Exceptions: Events Office, Admin, and Professors (for their own/participating workshops)
+    // Exceptions: Events Office, Admin, Professors (for their own/participating workshops), and AWG users (for their own events)
     const isAdminOrEventsOffice = currentUserType === 'admin' || currentUserType === 'events_office' || currentUserType === 'eventsoffice'
     const isProfessorOwnerOrParticipant = currentUserType === 'professor' && (isOwner || isProfessorParticipant)
+    const isAwgOwner = currentUserType === 'awg' && event.eventType === 'awg_event' && isOwner
 
     // Debug logging for first event
     if (event._id === events[0]?._id) {
@@ -1348,11 +1349,12 @@ export default function Events() {
         currentUserType,
         isAdminOrEventsOffice,
         isProfessorOwnerOrParticipant,
-        willApplyStatusFilter: !isAdminOrEventsOffice && !isProfessorOwnerOrParticipant
+        isAwgOwner,
+        willApplyStatusFilter: !isAdminOrEventsOffice && !isProfessorOwnerOrParticipant && !isAwgOwner
       })
     }
 
-    if (!isAdminOrEventsOffice && !isProfessorOwnerOrParticipant) {
+    if (!isAdminOrEventsOffice && !isProfessorOwnerOrParticipant && !isAwgOwner) {
       // Regular users (students, staff, TAs, vendors) can only see published events
       // For workshops, also allow 'approved' status (but typically should be published)
       if (event.eventType === 'workshop') {
@@ -1382,6 +1384,11 @@ export default function Events() {
     // For professors, also check if they're in professorParticipants (workshops they're teaching/participating in)
     if (currentUserType === 'professor' && event.eventType === 'workshop') {
       return isRegisteredParticipant || isProfessorParticipant
+    }
+
+    // For AWG users, show AWG events they own
+    if (currentUserType === 'awg' && event.eventType === 'awg_event') {
+      return isOwner
     }
 
     return isRegisteredParticipant
@@ -1656,6 +1663,7 @@ export default function Events() {
                     <MenuItem value="bazaar">Bazaar</MenuItem>
                     <MenuItem value="booth">Booth</MenuItem>
                     <MenuItem value="conference">Conference</MenuItem>
+                    <MenuItem value="awg_event">AWG Event</MenuItem>
                   </TextField>
 
                 </Stack>
