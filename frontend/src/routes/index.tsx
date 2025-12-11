@@ -44,9 +44,12 @@ import LoyaltyProgramRequests from "../pages/LoyaltyProgramRequests/LoyaltyProgr
 import AdminLoyaltyPartners from "../pages/Admin/AdminLoyaltyPartners";
 import EventsOfficeLoyaltyPartners from "../pages/EventsOffice/EventsOfficeLoyaltyPartners";
 import Polls from '../pages/EventsOffice/Polls'
+import AWGRequestsManagement from '../pages/EventsOffice/AWGRequestsManagement'
 import VendorPolls from '../pages/VendorPolls/VendorPolls'
 import About from '../pages/About/About'
 import Feedback from '../pages/Feedback/Feedback'
+import AWGDashboard from '../pages/AWG/AWGDashboard'
+import AWGHome from '../pages/AWG/AWGHome'
 
 // Components
 import RequireAdmin from '../components/RequireAdmin/RequireAdmin'
@@ -102,6 +105,11 @@ const AppRoutes: React.FC = () => {
         <Route index element={<TAHome />} />
         <Route path="favorites" element={<StudentFavorites />} />
       </Route>
+      
+      {/* AWG Dashboard */}
+      <Route path="/awg" element={<ProtectedRoute allowedRoles={['awg']}><AWGDashboard /></ProtectedRoute>}>
+        <Route index element={<AWGHome />} />
+      </Route>
 
       {/* Events Office Dashboard with nested routes */}
       <Route path="/events-office" element={<ProtectedRoute allowedRoles={['events_office']}><EventOfficeDashboard /></ProtectedRoute>}>
@@ -109,6 +117,7 @@ const AppRoutes: React.FC = () => {
         <Route path="vendor-requests" element={<VendorRequests />} />
         <Route path="loyalty-requests" element={<LoyaltyProgramRequests />} />
         <Route path="loyalty-partners" element={<EventsOfficeLoyaltyPartners />} />
+        <Route path="awg-requests" element={<AWGRequestsManagement />} />
         <Route path="sessions" element={<SessionManagement />} />
         <Route path="gym-schedule" element={<GymSchedule />} />
         <Route path="documents" element={<Documents />} />
@@ -135,7 +144,8 @@ const AppRoutes: React.FC = () => {
               'professor',
               'ta',
               'admin',
-              'events_office'
+              'events_office',
+              'awg'
             ]}
           >
             <Events />
@@ -145,10 +155,10 @@ const AppRoutes: React.FC = () => {
 
       {/* legacy standalone vendor route removed (now nested) */}
       <Route path="/workshops/create" element={<ProtectedRoute allowedRoles={['professor']}><WorkshopCreate /></ProtectedRoute>} />
-      <Route path="/court-schedules" element={<ProtectedRoute allowedRoles={['student', 'staff', 'professor', 'ta']}><CourtSchedule /></ProtectedRoute>} />
-      <Route path="/courts/reserve/:type" element={<ProtectedRoute allowedRoles={['student', 'staff', 'professor', 'ta']}><CourtReserveByType /></ProtectedRoute>} />
-      <Route path="/courts/day/:date" element={<ProtectedRoute allowedRoles={['student', 'staff', 'professor', 'ta']}><CourtDayAvailability /></ProtectedRoute>} />
-      <Route path="/gym-schedule" element={<ProtectedRoute allowedRoles={['student', 'staff', 'professor', 'ta']}><GymSchedule publicView /></ProtectedRoute>} />
+      <Route path="/court-schedules" element={<ProtectedRoute allowedRoles={['student', 'staff', 'professor', 'ta', 'awg']}><CourtSchedule /></ProtectedRoute>} />
+      <Route path="/courts/reserve/:type" element={<ProtectedRoute allowedRoles={['student', 'staff', 'professor', 'ta', 'awg']}><CourtReserveByType /></ProtectedRoute>} />
+      <Route path="/courts/day/:date" element={<ProtectedRoute allowedRoles={['student', 'staff', 'professor', 'ta', 'awg']}><CourtDayAvailability /></ProtectedRoute>} />
+      <Route path="/gym-schedule" element={<ProtectedRoute allowedRoles={['student', 'staff', 'professor', 'ta', 'awg']}><GymSchedule publicView /></ProtectedRoute>} />
       <Route path="/loyalty-partners" element={<ProtectedRoute allowedRoles={['student', 'staff', 'ta', 'professor', 'events_office', 'admin']}><LoyaltyPartners /></ProtectedRoute>} />
       <Route path="/about" element={<About />} />
       <Route path="/feedback" element={<Feedback />} />

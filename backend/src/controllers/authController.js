@@ -7,7 +7,7 @@ import { SignupRequest } from '../models/SignupRequest.js';
 import { sendVerificationEmail } from '../utils/mailer.js';
 
 const registerSchema = Joi.object({
-  role: Joi.string().valid('student','staff','professor','ta','admin','events_office','vendor').required(),
+  role: Joi.string().valid('student','staff','professor','ta','admin','events_office','vendor','awg').required(),
   firstName: Joi.string().min(1).max(60).optional(),
   lastName: Joi.string().min(1).max(60).optional(),
   gucId: Joi.string().min(1).max(60).optional(),

@@ -28,6 +28,7 @@ import ArrowBackIosNewRoundedIcon from '@mui/icons-material/ArrowBackIosNewRound
 import ArrowForwardIosRoundedIcon from '@mui/icons-material/ArrowForwardIosRounded';
 import PageContainer from './components/PageContainer';
 import PaymentModal from '../../components/PaymentModal/PaymentModal';
+import AWGManagement from './components/AWGManagement';
 import { getAllEvents, getUserRegistrations, registerForEvent, type Event } from '../../api/events';
 import { getCurrentUser, type CurrentUser } from '../../api/user';
 import { getUserById } from '../../api/users';
@@ -752,6 +753,9 @@ export default function ProfessorHome() {
               </Button>
             </Stack>
           </Box>
+
+          {/* AWG Management Section for Professors */}
+          <AWGManagement />
 
           <Box
             sx={{

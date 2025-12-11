@@ -1,0 +1,182 @@
+import * as React from 'react';
+import Box from '@mui/material/Box';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
+import Typography from '@mui/material/Typography';
+import Stack from '@mui/material/Stack';
+import Alert from '@mui/material/Alert';
+import CircularProgress from '@mui/material/CircularProgress';
+import GroupIcon from '@mui/icons-material/Group';
+import SchoolIcon from '@mui/icons-material/School';
+import { getCurrentUser, type CurrentUser } from '../../api/user';
+import { getUserById } from '../../api/users';
+
+export default function AWGHome() {
+  const [user, setUser] = React.useState<CurrentUser | null>(null);
+  const [advisor, setAdvisor] = React.useState<any>(null);
+  const [loading, setLoading] = React.useState(true);
+  const [error, setError] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    const fetchData = async () => {
+      try {
+        const userData = await getCurrentUser();
+        setUser(userData);
+
+        // Fetch academic advisor details if available
+        if ((userData as any).academicAdvisor) {
+          try {
+            const advisorData = await getUserById((userData as any).academicAdvisor);
+            setAdvisor(advisorData);
+          } catch (err) {
+            console.error('Failed to fetch advisor data:', err);
+          }
+        }
+      } catch (err) {
+        setError('Failed to load AWG information');
+        console.error('Error fetching data:', err);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchData();
+  }, []);
+
+  if (loading) {
+    return (
+      <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '50vh' }}>
+        <CircularProgress />
+      </Box>
+    );
+  }
+
+  if (error) {
+    return (
+      <Box sx={{ p: 3 }}>
+        <Alert severity="error">{error}</Alert>
+      </Box>
+    );
+  }
+
+  const awgName = (user as any)?.awgName || 'AWG';
+  const visionMission = (user as any)?.visionMission;
+
+  return (
+    <Box sx={{ bgcolor: 'background.default', minHeight: '100vh', p: 3 }}>
+      <Stack spacing={3}>
+        {/* Hero Section */}
+        <Box
+          sx={{
+            position: 'relative',
+            borderRadius: 4,
+            overflow: 'hidden',
+            minHeight: 280,
+            background: 'linear-gradient(135deg, #005B41 0%, #004d35 100%)',
+            color: 'common.white',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            textAlign: 'center',
+          }}
+        >
+          <Stack spacing={2} sx={{ p: 4, maxWidth: 700 }}>
+            <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 2 }}>
+              <GroupIcon sx={{ fontSize: 48 }} />
+            </Box>
+            <Typography variant="h3" sx={{ fontWeight: 700 }}>
+              {awgName}
+            </Typography>
+            <Typography variant="h6" sx={{ opacity: 0.9 }}>
+              Active Working Group Dashboard
+            </Typography>
+          </Stack>
+        </Box>
+
+        {/* Vision & Mission Card */}
+        {visionMission && (
+          <Card>
+            <CardContent>
+              <Typography variant="h5" gutterBottom sx={{ fontWeight: 600 }}>
+                Vision & Mission
+              </Typography>
+              <Typography variant="body1" color="text.secondary">
+                {visionMission}
+              </Typography>
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Academic Advisor Card */}
+        <Card>
+          <CardContent>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 2 }}>
+              <SchoolIcon color="primary" />
+              <Typography variant="h5" sx={{ fontWeight: 600 }}>
+                Academic Advisor
+              </Typography>
+            </Box>
+            {advisor ? (
+              <Stack spacing={1}>
+                <Typography variant="body1">
+                  <strong>Name:</strong>{' '}
+                  {advisor.firstName && advisor.lastName
+                    ? `${advisor.firstName} ${advisor.lastName}`
+                    : 'Not available'}
+                </Typography>
+                <Typography variant="body1">
+                  <strong>Email:</strong> {advisor.email}
+                </Typography>
+                {advisor.gucId && (
+                  <Typography variant="body1">
+                    <strong>GUC ID:</strong> {advisor.gucId}
+                  </Typography>
+                )}
+              </Stack>
+            ) : (
+              <Typography variant="body2" color="text.secondary">
+                Academic advisor information not available
+              </Typography>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Welcome Card */}
+        <Card>
+          <CardContent>
+            <Typography variant="h5" gutterBottom sx={{ fontWeight: 600 }}>
+              Welcome to Event Horizon
+            </Typography>
+            <Typography variant="body1" paragraph>
+              As an Active Working Group (AWG), you have access to the Event Horizon platform to manage your group activities
+              and engage with the campus community.
+            </Typography>
+            <Typography variant="body2" color="text.secondary">
+              More features for AWGs will be available soon. Stay tuned for updates!
+            </Typography>
+          </CardContent>
+        </Card>
+
+        {/* Account Information */}
+        <Card>
+          <CardContent>
+            <Typography variant="h6" gutterBottom sx={{ fontWeight: 600 }}>
+              Account Information
+            </Typography>
+            <Stack spacing={1}>
+              <Typography variant="body2" color="text.secondary">
+                <strong>Email:</strong> {user?.email}
+              </Typography>
+              <Typography variant="body2" color="text.secondary">
+                <strong>Role:</strong> AWG (Active Working Group)
+              </Typography>
+              <Typography variant="body2" color="text.secondary">
+                <strong>Status:</strong> Active
+              </Typography>
+            </Stack>
+          </CardContent>
+        </Card>
+      </Stack>
+    </Box>
+  );
+}

@@ -27,6 +27,7 @@ import loyaltyProgramRoutes from './routes/loyaltyProgram.js';
 import salesRoutes from './routes/sales.js';
 import pollsRoutes from './routes/polls.js';
 import documentsRoutes from './routes/documents.js';
+import awgRoutes from './routes/awgRoutes.js';
 
 const app = express();
 
@@ -62,6 +63,7 @@ app.use('/api/loyalty-program', loyaltyProgramRoutes);
 app.use('/api/sales', salesRoutes);
 app.use('/api/polls', pollsRoutes);
 app.use('/api/documents', documentsRoutes);
+app.use('/api/awg', awgRoutes);
 
 // Not found
 app.use((req, res, next) => {
