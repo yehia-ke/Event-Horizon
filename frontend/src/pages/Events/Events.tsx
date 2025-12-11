@@ -38,6 +38,7 @@ import EditIcon from '@mui/icons-material/Edit'
 import ArchiveIcon from '@mui/icons-material/Archive'
 import QrCodeIcon from '@mui/icons-material/QrCode'
 import DownloadIcon from '@mui/icons-material/Download'
+import FlagIcon from '@mui/icons-material/Flag'
 import Accordion from '@mui/material/Accordion'
 import AccordionSummary from '@mui/material/AccordionSummary'
 import AccordionDetails from '@mui/material/AccordionDetails'
@@ -60,6 +61,7 @@ import TableRow from '@mui/material/TableRow'
 import Paper from '@mui/material/Paper'
 import PaymentModal from '../../components/PaymentModal/PaymentModal'
 import { getSalesReport, type SalesReportEvent } from '../../api/sales'
+import { submitEventComplaint } from '../../api/complaints'
 import ExcelJS from 'exceljs'
 import TextareaAutosize from '@mui/material/TextareaAutosize'
 
@@ -168,6 +170,12 @@ export default function Events() {
   const [submittingReview, setSubmittingReview] = useState(false)
   const [reviewError, setReviewError] = useState<string | null>(null)
   const [reviewSuccess, setReviewSuccess] = useState(false)
+  const [showComplaintDialog, setShowComplaintDialog] = useState(false)
+  const [complaintText, setComplaintText] = useState('')
+  const [complaintCategory, setComplaintCategory] = useState<'logistics' | 'content' | 'behavior' | 'safety' | 'accessibility' | 'other'>('other')
+  const [submittingComplaint, setSubmittingComplaint] = useState(false)
+  const [complaintError, setComplaintError] = useState<string | null>(null)
+  const [complaintSuccess, setComplaintSuccess] = useState(false)
   const [deletingCommentId, setDeletingCommentId] = useState<string | null>(null)
   const [professorNames, setProfessorNames] = useState<string[]>([])
   const [loadingProfessors, setLoadingProfessors] = useState(false)
@@ -2802,7 +2810,19 @@ export default function Events() {
               )}
             </Stack>
           </DialogContent>
-          <DialogActions sx={{ justifyContent: 'space-between', alignItems: 'center' }}>
+          <DialogActions sx={{ justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap' }}>
+            <Button
+              variant="contained"
+              color="error"
+              startIcon={<FlagIcon />}
+              onClick={(e) => {
+                e.stopPropagation();
+                setShowComplaintDialog(true);
+              }}
+              sx={{ mr: 'auto' }}
+            >
+              Report Issue
+            </Button>
             <Box sx={{ display: 'flex', gap: 1, flex: 1 }}>
               {isAlreadyRegistered(selectedEvent.eventName) && !registrationSuccess && !unregisterError && !workshopActionSuccess && (
                 <Alert severity="info" sx={{ py: 0, flex: 1 }}>
@@ -3030,6 +3050,120 @@ export default function Events() {
         />
       )}
 
+      {/* Complaint Dialog */}
+      <Dialog
+        open={showComplaintDialog}
+        onClose={() => {
+          setShowComplaintDialog(false);
+          setComplaintText('');
+          setComplaintCategory('other');
+          setComplaintError(null);
+          setComplaintSuccess(false);
+        }}
+        maxWidth="sm"
+        fullWidth
+      >
+        <DialogTitle>Report an Issue</DialogTitle>
+        <DialogContent dividers>
+          {complaintError && (
+            <Alert severity="error" sx={{ mb: 2 }} onClose={() => setComplaintError(null)}>
+              {complaintError}
+            </Alert>
+          )}
+          {complaintSuccess && (
+            <Alert severity="success" sx={{ mb: 2 }}>
+              Complaint submitted successfully!
+            </Alert>
+          )}
+          <Stack spacing={2}>
+            <Typography variant="body2" color="text.secondary">
+              Help us improve by reporting any issues you encountered with this event.
+            </Typography>
+            <TextField
+              select
+              label="Category"
+              value={complaintCategory}
+              onChange={(e) => setComplaintCategory(e.target.value as any)}
+              fullWidth
+              disabled={submittingComplaint || complaintSuccess}
+            >
+              <MenuItem value="logistics">Logistics</MenuItem>
+              <MenuItem value="content">Content</MenuItem>
+              <MenuItem value="behavior">Behavior</MenuItem>
+              <MenuItem value="safety">Safety</MenuItem>
+              <MenuItem value="accessibility">Accessibility</MenuItem>
+              <MenuItem value="other">Other</MenuItem>
+            </TextField>
+            <TextField
+              label="Describe the Issue"
+              multiline
+              rows={6}
+              fullWidth
+              value={complaintText}
+              onChange={(e) => setComplaintText(e.target.value)}
+              placeholder="Please provide details about the issue... (minimum 10 characters)"
+              disabled={submittingComplaint || complaintSuccess}
+              helperText={`${complaintText.length}/1000 characters`}
+            />
+          </Stack>
+        </DialogContent>
+        <DialogActions>
+          <Button
+            onClick={() => {
+              setShowComplaintDialog(false);
+              setComplaintText('');
+              setComplaintCategory('other');
+              setComplaintError(null);
+              setComplaintSuccess(false);
+            }}
+            disabled={submittingComplaint}
+          >
+            Cancel
+          </Button>
+          <Button
+            variant="contained"
+            color="error"
+            onClick={async () => {
+              if (!selectedEvent) return;
+              if (!complaintText.trim()) {
+                setComplaintError('Please describe the issue');
+                return;
+              }
+              if (complaintText.trim().length < 10) {
+                setComplaintError('Complaint must be at least 10 characters long');
+                return;
+              }
+              if (complaintText.length > 1000) {
+                setComplaintError('Complaint must not exceed 1000 characters');
+                return;
+              }
+              try {
+                setSubmittingComplaint(true);
+                setComplaintError(null);
+                await submitEventComplaint(selectedEvent._id, {
+                  complaintText,
+                  category: complaintCategory
+                });
+                setComplaintSuccess(true);
+                setComplaintText('');
+                setTimeout(() => {
+                  setShowComplaintDialog(false);
+                  setComplaintSuccess(false);
+                }, 2000);
+              } catch (err: any) {
+                setComplaintError(err.message || 'Failed to submit complaint');
+              } finally {
+                setSubmittingComplaint(false);
+              }
+            }}
+            disabled={submittingComplaint || complaintSuccess || !complaintText.trim() || complaintText.trim().length < 10}
+            startIcon={submittingComplaint ? <CircularProgress size={20} /> : null}
+          >
+            {submittingComplaint ? 'Submitting...' : 'Submit Report'}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
       {/* Participants Dialog */}
       <Dialog
         open={showParticipants}
@@ -3126,7 +3260,9 @@ export default function Events() {
               <Alert severity="success">
                 Workshop {editingWorkshop ? 'updated' : 'created'} successfully!
               </Alert>
-            )}
+            )
+
+            }
 
             <TextField
               label="Workshop Name"

@@ -254,6 +254,14 @@ export default function NotificationCenter() {
         const bg = resolvePaletteColor(theme.palette.secondary)
         return { background: bg, color: theme.palette.getContrastText(bg) }
       }
+      case 'event_complaint_submitted': {
+        const bg = resolvePaletteColor(theme.palette.error)
+        return { background: bg, color: theme.palette.getContrastText(bg) }
+      }
+      case 'event_complaint_resolved': {
+        const bg = resolvePaletteColor(theme.palette.success)
+        return { background: bg, color: theme.palette.getContrastText(bg) }
+      }
       default: {
         const bg = theme.palette.mode === 'dark' ? theme.palette.grey[900] : theme.palette.grey[700]
         return { background: bg, color: theme.palette.getContrastText(bg) }
@@ -403,6 +411,14 @@ export default function NotificationCenter() {
                               <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium" style={{ ...getBadgeStyle('new_loyalty_partner') }}>
                                 ✨ New Partner
                               </span>
+                            ) : notification.type === 'event_complaint_submitted' ? (
+                              <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium" style={{ ...getBadgeStyle('event_complaint_submitted') }}>
+                                ⚠️ Complaint
+                              </span>
+                            ) : notification.type === 'event_complaint_resolved' ? (
+                              <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium" style={{ ...getBadgeStyle('event_complaint_resolved') }}>
+                                ✅ Resolved
+                              </span>
                             ) : (
                               <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium" style={{ background: theme.palette.grey[900], color: theme.palette.getContrastText(theme.palette.grey[900]) }}>
                                 Notification
@@ -438,6 +454,21 @@ export default function NotificationCenter() {
                               style={{ color: theme.palette.primary.main }}
                             >
                               View Vendor Booth Requests →
+                            </button>
+                          )}
+
+                          {/* View Complaints Button for complaint notifications */}
+                          {notification.type === 'event_complaint_submitted' && notification.eventComplaint && currentUserRole === 'events_office' && (
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                setShowDropdown(false)
+                                navigate('/events-office/complaints')
+                              }}
+                              className="mt-2 text-xs transition-colors"
+                              style={{ color: theme.palette.primary.main }}
+                            >
+                              View Complaints →
                             </button>
                           )}
 

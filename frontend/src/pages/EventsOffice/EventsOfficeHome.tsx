@@ -19,6 +19,7 @@ import EditIcon from '@mui/icons-material/Edit';
 import StoreIcon from '@mui/icons-material/Store';
 import GroupIcon from '@mui/icons-material/Group';
 import DirectionsBusIcon from '@mui/icons-material/DirectionsBus';
+import FlagIcon from '@mui/icons-material/Flag';
 import type { Theme, PaletteColor } from '@mui/material/styles';
 import PageContainer from './components/PageContainer';
 import CreateBazaarModal from '../Bazaar/CreateBazaarModal';
@@ -95,6 +96,13 @@ export default function EventsOfficeHome() {
       description: 'Review loyalty program partner requests',
       icon: <CardGiftcardIcon fontSize="large" />,
       path: '/events-office/loyalty-requests',
+      color: 'error',
+    },
+    {
+      title: 'Event Complaints',
+      description: 'Review and respond to event complaints',
+      icon: <FlagIcon fontSize="large" />,
+      path: '/events-office/complaints',
       color: 'error',
     },
     {

@@ -31,6 +31,7 @@ import HelpOutlineIcon from '@mui/icons-material/HelpOutline';
 import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
 import GroupIcon from '@mui/icons-material/Group';
 import RedeemOutlinedIcon from '@mui/icons-material/RedeemOutlined';
+import ReportProblemIcon from '@mui/icons-material/ReportProblem';
 import { matchPath, useLocation, useNavigate } from 'react-router-dom';
 import DashboardSidebarContext from './DashboardSidebarContext';
 import { DRAWER_WIDTH, MINI_DRAWER_WIDTH } from './constants';
@@ -295,6 +296,18 @@ export default function DashboardSidebar({
                   <EventIcon />
                 </ListItemIcon>
                 {!mini && <ListItemText primary="AWG Events" primaryTypographyProps={{ color: 'inherit' }} />}
+              </ListItemButton>
+            </ListItem>
+            <ListItem disablePadding sx={{ display: 'block', py: 0, px: 1 }}>
+              <ListItemButton 
+                selected={!!matchPath('/events-office/complaints', pathname)}
+                onClick={() => navigate('/events-office/complaints')}
+                sx={{ color: 'text.secondary', transition: 'color 0.15s ease', '&.Mui-selected, &:hover': { color: 'primary.main' } }}
+              >
+                <ListItemIcon sx={{ minWidth: 36, color: 'inherit', filter: (theme) => theme.palette.mode === 'dark' ? 'drop-shadow(0 6px 16px rgba(0,0,0,0.6))' : 'drop-shadow(0 6px 12px rgba(0,0,0,0.12))' }}>
+                  <ReportProblemIcon />
+                </ListItemIcon>
+                {!mini && <ListItemText primary="Complaints" primaryTypographyProps={{ color: 'inherit' }} />}
               </ListItemButton>
             </ListItem>
             <ListItem disablePadding sx={{ display: 'block', py: 0, px: 1 }}>

@@ -51,6 +51,8 @@ import About from '../pages/About/About'
 import Feedback from '../pages/Feedback/Feedback'
 import AWGDashboard from '../pages/AWG/AWGDashboard'
 import AWGHome from '../pages/AWG/AWGHome'
+import ComplaintsPage from '../pages/Complaints/ComplaintsPage'
+import EventComplaints from '../pages/EventsOffice/EventComplaints'
 
 // Components
 import RequireAdmin from '../components/RequireAdmin/RequireAdmin'
@@ -129,6 +131,7 @@ const AppRoutes: React.FC = () => {
         <Route path="bazaars/new" element={<CreateBazaarModalRoute />} />
         <Route path="bazaars/edit/:id" element={<EditBazaar />} />
         <Route path="events" element={<Events />} />
+        <Route path="complaints" element={<EventComplaints />} />
       </Route>
 
       {/* My Conferences - wrapped in dashboard for events_office */}
@@ -164,6 +167,7 @@ const AppRoutes: React.FC = () => {
       <Route path="/loyalty-partners" element={<ProtectedRoute allowedRoles={['student', 'staff', 'ta', 'professor', 'events_office', 'admin']}><LoyaltyPartners /></ProtectedRoute>} />
       <Route path="/about" element={<About />} />
       <Route path="/feedback" element={<Feedback />} />
+      <Route path="/complaints/new" element={<ComplaintsPage />} />
 
       <Route path="*" element={<NotFound />} />
     </Routes>
