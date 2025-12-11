@@ -6,6 +6,7 @@ import Chip from '@mui/material/Chip';
 import Rating from '@mui/material/Rating';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
+import Button from '@mui/material/Button';
 import { alpha } from '@mui/material/styles';
 import CalendarMonthRoundedIcon from '@mui/icons-material/CalendarMonthRounded';
 import PlaceRoundedIcon from '@mui/icons-material/PlaceRounded';
@@ -14,6 +15,7 @@ import FavoriteBorderIcon from '@mui/icons-material/FavoriteBorder';
 import EditIcon from '@mui/icons-material/Edit';
 import ArchiveIcon from '@mui/icons-material/Archive';
 import DeleteIcon from '@mui/icons-material/Delete';
+import GroupsIcon from '@mui/icons-material/Groups';
 import IconButton from '@mui/material/IconButton';
 import type { Event } from '../../api/events';
 
@@ -43,9 +45,10 @@ interface EventCardProps {
   onArchive?: (e: React.MouseEvent) => void;
   canDelete?: boolean;
   onDelete?: (e: React.MouseEvent) => void;
+  onViewAWGProfile?: (e: React.MouseEvent) => void;
 }
 
-export default function EventCard({ event, avgRating, ratingCount = 0, onClick, isFavorited = false, onToggleFavorite, canEdit = false, onEdit, showStatusBadge = false, canArchive = false, onArchive, canDelete = false, onDelete }: EventCardProps) {
+export default function EventCard({ event, avgRating, ratingCount = 0, onClick, isFavorited = false, onToggleFavorite, canEdit = false, onEdit, showStatusBadge = false, canArchive = false, onArchive, canDelete = false, onDelete, onViewAWGProfile }: EventCardProps) {
 
   const getEventImage = (eventType: string): string => {
     const normalizedType = eventType.toLowerCase().replace(/\s+/g, '');
@@ -366,6 +369,40 @@ export default function EventCard({ event, avgRating, ratingCount = 0, onClick, 
           >
             {truncate(event.description, 140)}
           </Typography>
+          {event.eventType === 'awg_event' && onViewAWGProfile && (
+            <Button
+              onClick={onViewAWGProfile}
+              variant="contained"
+              size="small"
+              startIcon={<GroupsIcon />}
+              sx={{
+                mt: 1.5,
+                borderRadius: 3,
+                textTransform: 'none',
+                fontWeight: 700,
+                fontSize: '0.875rem',
+                py: 1,
+                px: 2.5,
+                background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+                boxShadow: '0 4px 12px rgba(102, 126, 234, 0.4)',
+                transition: 'all 0.3s ease',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                '& .MuiButton-startIcon': {
+                  marginRight: '8px',
+                  marginLeft: 0
+                },
+                '&:hover': {
+                  background: 'linear-gradient(135deg, #764ba2 0%, #667eea 100%)',
+                  boxShadow: '0 6px 20px rgba(102, 126, 234, 0.6)',
+                  transform: 'translateY(-2px)',
+                }
+              }}
+            >
+              Check out {(event as any).awgName || 'Club'}
+            </Button>
+          )}
         </CardContent>
       </CardActionArea>
     </Card>

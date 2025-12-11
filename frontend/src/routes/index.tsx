@@ -51,6 +51,7 @@ import About from '../pages/About/About'
 import Feedback from '../pages/Feedback/Feedback'
 import AWGDashboard from '../pages/AWG/AWGDashboard'
 import AWGHome from '../pages/AWG/AWGHome'
+import AWGProfile from '../pages/AWGProfile/AWGProfile'
 
 // Components
 import RequireAdmin from '../components/RequireAdmin/RequireAdmin'
@@ -162,6 +163,7 @@ const AppRoutes: React.FC = () => {
       <Route path="/courts/day/:date" element={<ProtectedRoute allowedRoles={['student', 'staff', 'professor', 'ta', 'awg']}><CourtDayAvailability /></ProtectedRoute>} />
       <Route path="/gym-schedule" element={<ProtectedRoute allowedRoles={['student', 'staff', 'professor', 'ta', 'awg']}><GymSchedule publicView /></ProtectedRoute>} />
       <Route path="/loyalty-partners" element={<ProtectedRoute allowedRoles={['student', 'staff', 'ta', 'professor', 'events_office', 'admin']}><LoyaltyPartners /></ProtectedRoute>} />
+      <Route path="/awg-profile/:awgId" element={<ProtectedRoute allowedRoles={['student', 'staff', 'professor', 'ta', 'admin', 'events_office', 'awg']}><AWGProfile /></ProtectedRoute>} />
       <Route path="/about" element={<About />} />
       <Route path="/feedback" element={<Feedback />} />
 

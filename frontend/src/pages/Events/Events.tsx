@@ -1085,6 +1085,23 @@ export default function Events() {
     link.click()
   }
 
+  // Handle viewing AWG profile
+  const handleViewAWGProfile = (event: Event, e?: React.MouseEvent) => {
+    if (e) {
+      e.stopPropagation()
+    }
+    
+    // Extract AWG name and navigate to profile
+    const awgName = (event as any).awgName
+    if (awgName) {
+      // Convert AWG name to URL-friendly format (e.g., "Vector Game Studio" -> "vgs")
+      const awgId = awgName.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '')
+      // For VGS specifically, use 'vgs' as the ID
+      const profileId = awgName.toLowerCase().includes('vector') || awgName.toLowerCase().includes('vgs') ? 'vgs' : awgId
+      navigate(`/awg-profile/${profileId}`)
+    }
+  }
+
   // Handle favorite toggle
   const handleToggleFavorite = async (eventId: string, e?: React.MouseEvent) => {
     // Prevent card click from firing
@@ -1642,6 +1659,10 @@ export default function Events() {
                     label="Sort By"
                     variant="outlined"
                     size="small"
+                    InputLabelProps={{ shrink: true }}
+                    SelectProps={{
+                      IconComponent: () => null
+                    }}
                     sx={{ minWidth: 150 }}
                   >
                     <MenuItem value="">Default sort</MenuItem>
@@ -1655,6 +1676,10 @@ export default function Events() {
                     label="Event Type"
                     variant="outlined"
                     size="small"
+                    InputLabelProps={{ shrink: true }}
+                    SelectProps={{
+                      IconComponent: () => null
+                    }}
                     sx={{ minWidth: 150 }}
                   >
                     <MenuItem value="">All types</MenuItem>
@@ -1663,7 +1688,7 @@ export default function Events() {
                     <MenuItem value="bazaar">Bazaar</MenuItem>
                     <MenuItem value="booth">Booth</MenuItem>
                     <MenuItem value="conference">Conference</MenuItem>
-                    <MenuItem value="awg_event">AWG Event</MenuItem>
+                    <MenuItem value="awg_event">Clubs</MenuItem>
                   </TextField>
 
                 </Stack>
@@ -2056,6 +2081,7 @@ export default function Events() {
                                 }
                               }
                             }}
+                            onViewAWGProfile={(e) => handleViewAWGProfile(event, e)}
                           />
                         )
                       })}
@@ -2111,6 +2137,7 @@ export default function Events() {
                                               handleOpenEditWorkshop(event)
                                             }}
                                             showStatusBadge={true}
+                                            onViewAWGProfile={(e) => handleViewAWGProfile(event, e)}
                                           />
                                         </Box>
                                       )
@@ -2150,6 +2177,7 @@ export default function Events() {
                                             isFavorited={favoriteEvents.has(event._id)}
                                             onToggleFavorite={(e) => handleToggleFavorite(event._id, e)}
                                             showStatusBadge={true}
+                                            onViewAWGProfile={(e) => handleViewAWGProfile(event, e)}
                                           />
                                         </Box>
                                       )
@@ -2242,6 +2270,7 @@ export default function Events() {
                                         }
                                       }
                                     }}
+                                    onViewAWGProfile={(e) => handleViewAWGProfile(event, e)}
                                   />
                                 </Box>
                               )
@@ -2322,6 +2351,7 @@ export default function Events() {
                                         }
                                       }
                                     }}
+                                    onViewAWGProfile={(e) => handleViewAWGProfile(event, e)}
                                   />
                                 </Box>
                               )
@@ -2544,6 +2574,43 @@ export default function Events() {
                         </a>
                       </Typography>
                     </Stack>
+                  </Box>
+                )}
+
+                {/* AWG Profile Button */}
+                {selectedEvent.eventType === 'awg_event' && (
+                  <Box sx={{ flex: '1 1 100%', display: 'flex', justifyContent: 'center', mt: 2 }}>
+                    <Button
+                      onClick={(e) => handleViewAWGProfile(selectedEvent, e)}
+                      variant="contained"
+                      size="large"
+                      startIcon={<GroupsIcon />}
+                      sx={{
+                        borderRadius: 3,
+                        textTransform: 'none',
+                        fontWeight: 700,
+                        fontSize: '1rem',
+                        py: 1.5,
+                        px: 4,
+                        background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+                        boxShadow: '0 4px 16px rgba(102, 126, 234, 0.5)',
+                        transition: 'all 0.3s ease',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        '& .MuiButton-startIcon': {
+                          marginRight: '8px',
+                          marginLeft: 0
+                        },
+                        '&:hover': {
+                          background: 'linear-gradient(135deg, #764ba2 0%, #667eea 100%)',
+                          boxShadow: '0 6px 24px rgba(102, 126, 234, 0.7)',
+                          transform: 'translateY(-2px)',
+                        }
+                      }}
+                    >
+                      Check out {(selectedEvent as any).awgName || 'Club'}
+                    </Button>
                   </Box>
                 )}
 
