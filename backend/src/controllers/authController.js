@@ -357,5 +357,9 @@ function publicUser(u) {
   if (u.companyName) base.companyName = u.companyName;
   if (u.wallet !== undefined) base.wallet = u.wallet;
   if (u.createdAt) base.createdAt = u.createdAt;
+  // AWG-specific fields
+  if (u.awgName) base.awgName = u.awgName;
+  if (u.visionMission) base.visionMission = u.visionMission;
+  if (u.academicAdvisor) base.academicAdvisor = u.academicAdvisor;
   return base;
 }

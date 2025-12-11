@@ -278,6 +278,11 @@ export default function AWGManagement() {
     }
   };
 
+  // Check if professor already has an accepted AWG
+  const hasAcceptedAWG = requests.some((r) => r.status === 'accepted');
+  // Check if professor has a pending request
+  const hasPendingRequest = requests.some((r) => r.status === 'pending');
+
   return (
     <Box>
       <Box
@@ -296,19 +301,33 @@ export default function AWGManagement() {
             Register and manage Active Working Groups under your supervision
           </Typography>
         </Box>
-        <Button
-          variant="contained"
-          startIcon={<AddIcon />}
-          onClick={() => setDialogOpen(true)}
-          sx={{
-            borderRadius: 2,
-            textTransform: 'none',
-            px: 3,
-          }}
-        >
-          Register New AWG
-        </Button>
+        {!hasAcceptedAWG && !hasPendingRequest && (
+          <Button
+            variant="contained"
+            startIcon={<AddIcon />}
+            onClick={() => setDialogOpen(true)}
+            sx={{
+              borderRadius: 2,
+              textTransform: 'none',
+              px: 3,
+            }}
+          >
+            Register New AWG
+          </Button>
+        )}
       </Box>
+
+      {hasAcceptedAWG && (
+        <Alert severity="info" sx={{ mb: 2, borderRadius: 2 }}>
+          You already have an accepted AWG. Professors can only advise one Active Working Group.
+        </Alert>
+      )}
+
+      {!hasAcceptedAWG && hasPendingRequest && (
+        <Alert severity="info" sx={{ mb: 2, borderRadius: 2 }}>
+          You have a pending AWG registration request. Please wait for approval before creating another.
+        </Alert>
+      )}
 
       {successMessage && (
         <Alert

@@ -45,6 +45,15 @@ export async function createAWGRequest(req, res) {
       return res.status(409).json({ message: 'A pending request with this email already exists' });
     }
 
+    // Check if professor already has an accepted AWG (one professor can only advise one AWG)
+    const existingAcceptedAWG = await AWGRequest.findOne({
+      academicAdvisor: req.user.id,
+      status: 'accepted'
+    });
+    if (existingAcceptedAWG) {
+      return res.status(409).json({ message: 'You can only be the academic advisor of one AWG. You already have an accepted AWG registration.' });
+    }
+
     // Hash the password
     const passwordHash = await bcrypt.hash(password, 10);
 
