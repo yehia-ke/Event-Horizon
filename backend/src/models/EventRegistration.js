@@ -6,7 +6,7 @@ const eventRegistrationSchema = new mongoose.Schema({
   email: { type: String, required: true },
   studentOrStaffId: { type: String, required: true },
   eventName: { type: String, required: true },
-  eventType: { type: String, enum: ['workshop', 'trip'], required: true },
+  eventType: { type: String, enum: ['workshop', 'trip', 'conference', 'awg_event'], required: true },
   registrationDate: { type: Date, default: Date.now },
   // Payment fields
   paymentRequired: { type: Boolean, default: false },

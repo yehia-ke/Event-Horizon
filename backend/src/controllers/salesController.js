@@ -47,8 +47,8 @@ export async function getSalesReport(req, res) {
       let paidCount = 0;
       let totalAttendeeCount = 0;
 
-      // For trips, workshops, and conferences: Get actual payments from Payment model
-      if (event.eventType === 'trip' || event.eventType === 'workshop' || event.eventType === 'conference') {
+      // For trips, workshops, conferences, and AWG events: Get actual payments from Payment model
+      if (event.eventType === 'trip' || event.eventType === 'workshop' || event.eventType === 'conference' || event.eventType === 'awg_event') {
         // Count total registered attendees (paid + unpaid)
         totalAttendeeCount = (event.participants || []).length;
 

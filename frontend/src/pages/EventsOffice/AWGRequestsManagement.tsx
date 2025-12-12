@@ -16,14 +16,21 @@ import {
   DialogActions,
   Tabs,
   Tab,
+  Grid,
+  Divider,
 } from '@mui/material';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import CancelIcon from '@mui/icons-material/Cancel';
+import EventIcon from '@mui/icons-material/Event';
+import LocationOnIcon from '@mui/icons-material/LocationOn';
+import PeopleIcon from '@mui/icons-material/People';
+import AccessTimeIcon from '@mui/icons-material/AccessTime';
 import {
   getAllAWGRequests,
   updateAWGRequestStatus,
   type AWGRequest,
 } from '../../api/awg';
+import { getAllEvents, approveWorkshop, rejectWorkshop } from '../../api/events';
 
 interface TabPanelProps {
   children?: React.ReactNode;
@@ -98,13 +105,20 @@ function RejectDialog({ open, request, onClose, onReject, submitting }: RejectDi
 
 export default function AWGRequestsManagement() {
   const [allRequests, setAllRequests] = React.useState<AWGRequest[]>([]);
+  const [events, setEvents] = React.useState<any[]>([]);
   const [loading, setLoading] = React.useState(true);
+  const [eventsLoading, setEventsLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
   const [successMessage, setSuccessMessage] = React.useState<string | null>(null);
   const [submitting, setSubmitting] = React.useState(false);
   const [rejectDialogOpen, setRejectDialogOpen] = React.useState(false);
+  const [eventRejectDialogOpen, setEventRejectDialogOpen] = React.useState(false);
   const [selectedRequest, setSelectedRequest] = React.useState<AWGRequest | null>(null);
-  const [tabValue, setTabValue] = React.useState(0);
+  const [selectedEvent, setSelectedEvent] = React.useState<any | null>(null);
+  const [eventRejectionReason, setEventRejectionReason] = React.useState('');
+  const [mainTabValue, setMainTabValue] = React.useState(0);
+  const [requestTabValue, setRequestTabValue] = React.useState(0);
+  const [eventTabValue, setEventTabValue] = React.useState(0);
 
   const fetchRequests = React.useCallback(async () => {
     setLoading(true);
@@ -119,9 +133,23 @@ export default function AWGRequestsManagement() {
     }
   }, []);
 
+  const fetchEvents = React.useCallback(async () => {
+    setEventsLoading(true);
+    try {
+      const response = await getAllEvents();
+      const awgEvents = response.filter((event: any) => event.eventType === 'awg_event');
+      setEvents(awgEvents);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to fetch AWG events');
+    } finally {
+      setEventsLoading(false);
+    }
+  }, []);
+
   React.useEffect(() => {
     fetchRequests();
-  }, [fetchRequests]);
+    fetchEvents();
+  }, [fetchRequests, fetchEvents]);
 
   const handleAccept = async (request: AWGRequest) => {
     if (!window.confirm(`Are you sure you want to accept the AWG registration for "${request.awgName}"?`)) {
@@ -171,11 +199,49 @@ export default function AWGRequestsManagement() {
     }
   };
 
-  const getStatusColor = (status: AWGRequest['status']) => {
+  const handleApproveEvent = async (eventId: string) => {
+    try {
+      setSubmitting(true);
+      await approveWorkshop(eventId);
+      setSuccessMessage('AWG event approved successfully!');
+      fetchEvents();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to approve event');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleRejectEventClick = (event: any) => {
+    setSelectedEvent(event);
+    setEventRejectDialogOpen(true);
+    setEventRejectionReason('');
+  };
+
+  const handleRejectEvent = async () => {
+    if (!selectedEvent) return;
+
+    try {
+      setSubmitting(true);
+      await rejectWorkshop(selectedEvent._id, eventRejectionReason);
+      setSuccessMessage('AWG event rejected');
+      setEventRejectDialogOpen(false);
+      setSelectedEvent(null);
+      fetchEvents();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to reject event');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const getStatusColor = (status: AWGRequest['status'] | string) => {
     switch (status) {
       case 'pending':
         return 'warning';
       case 'accepted':
+      case 'approved':
+      case 'published':
         return 'success';
       case 'rejected':
         return 'error';
@@ -184,8 +250,102 @@ export default function AWGRequestsManagement() {
     }
   };
 
+  const formatDate = (dateString: string) => {
+    return new Date(dateString).toLocaleDateString('en-US', {
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit'
+    });
+  };
+
   const pendingRequests = allRequests.filter((r) => r.status === 'pending');
   const processedRequests = allRequests.filter((r) => r.status !== 'pending');
+  const pendingEvents = events.filter(e => e.status === 'pending');
+  const processedEvents = events.filter(e => e.status !== 'pending');
+
+  const renderEventCard = (event: any, showActions: boolean) => (
+    <Grid item xs={12} key={event._id}>
+      <Card sx={{ borderRadius: 3, border: '1px solid', borderColor: 'divider' }}>
+        <CardContent>
+          <Stack spacing={2}>
+            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                <EventIcon color="primary" />
+                <Typography variant="h6">{event.eventName}</Typography>
+              </Box>
+              <Chip
+                label={event.status?.toUpperCase() || 'PENDING'}
+                color={getStatusColor(event.status || 'pending')}
+                size="small"
+              />
+            </Box>
+
+            <Typography variant="body2" color="text.secondary">
+              {event.description}
+            </Typography>
+
+            <Divider />
+
+            <Stack direction="row" spacing={3} flexWrap="wrap">
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                <AccessTimeIcon fontSize="small" color="action" />
+                <Typography variant="body2">
+                  {formatDate(event.startTime)}
+                </Typography>
+              </Box>
+              {event.location && (
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                  <LocationOnIcon fontSize="small" color="action" />
+                  <Typography variant="body2">{event.location}</Typography>
+                </Box>
+              )}
+              {event.capacity && (
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                  <PeopleIcon fontSize="small" color="action" />
+                  <Typography variant="body2">
+                    Capacity: {event.capacity}
+                  </Typography>
+                </Box>
+              )}
+            </Stack>
+
+            {event.awgName && (
+              <Typography variant="body2" color="text.secondary">
+                <strong>AWG:</strong> {event.awgName}
+              </Typography>
+            )}
+
+            {showActions && event.status === 'pending' && (
+              <Stack direction="row" spacing={1} sx={{ mt: 2 }}>
+                <Button
+                  variant="contained"
+                  color="success"
+                  size="small"
+                  startIcon={<CheckCircleIcon />}
+                  onClick={() => handleApproveEvent(event._id)}
+                  disabled={submitting}
+                >
+                  Approve
+                </Button>
+                <Button
+                  variant="outlined"
+                  color="error"
+                  size="small"
+                  startIcon={<CancelIcon />}
+                  onClick={() => handleRejectEventClick(event)}
+                  disabled={submitting}
+                >
+                  Reject
+                </Button>
+              </Stack>
+            )}
+          </Stack>
+        </CardContent>
+      </Card>
+    </Grid>
+  );
 
   const renderRequestCard = (request: AWGRequest, showActions: boolean) => (
     <Card key={request._id}>
@@ -267,7 +427,7 @@ export default function AWGRequestsManagement() {
   return (
     <Box>
       <Typography variant="h4" component="h1" gutterBottom>
-        AWG Registration Requests
+        AWG Management
       </Typography>
 
       {successMessage && (
@@ -283,51 +443,111 @@ export default function AWGRequestsManagement() {
       )}
 
       <Box sx={{ borderBottom: 1, borderColor: 'divider', mb: 2 }}>
-        <Tabs value={tabValue} onChange={(_e, newValue) => setTabValue(newValue)}>
-          <Tab label={`Pending (${pendingRequests.length})`} />
-          <Tab label={`Processed (${processedRequests.length})`} />
+        <Tabs value={mainTabValue} onChange={(_e, newValue) => setMainTabValue(newValue)}>
+          <Tab label={`Registration Requests (${pendingRequests.length} pending)`} />
+          <Tab label={`Event Approvals (${pendingEvents.length} pending)`} />
         </Tabs>
       </Box>
 
-      {loading ? (
-        <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
-          <CircularProgress />
+      {/* Registration Requests Tab */}
+      <TabPanel value={mainTabValue} index={0}>
+        <Box sx={{ borderBottom: 1, borderColor: 'divider', mb: 2 }}>
+          <Tabs value={requestTabValue} onChange={(_e, newValue) => setRequestTabValue(newValue)}>
+            <Tab label={`Pending (${pendingRequests.length})`} />
+            <Tab label={`Processed (${processedRequests.length})`} />
+          </Tabs>
         </Box>
-      ) : (
-        <>
-          <TabPanel value={tabValue} index={0}>
-            {pendingRequests.length === 0 ? (
-              <Card>
-                <CardContent>
-                  <Typography color="text.secondary" align="center">
-                    No pending AWG registration requests.
-                  </Typography>
-                </CardContent>
-              </Card>
-            ) : (
-              <Stack spacing={2}>
-                {pendingRequests.map((request) => renderRequestCard(request, true))}
-              </Stack>
-            )}
-          </TabPanel>
 
-          <TabPanel value={tabValue} index={1}>
-            {processedRequests.length === 0 ? (
-              <Card>
-                <CardContent>
-                  <Typography color="text.secondary" align="center">
-                    No processed AWG registration requests yet.
-                  </Typography>
-                </CardContent>
-              </Card>
-            ) : (
-              <Stack spacing={2}>
-                {processedRequests.map((request) => renderRequestCard(request, false))}
-              </Stack>
-            )}
-          </TabPanel>
-        </>
-      )}
+        {loading ? (
+          <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
+            <CircularProgress />
+          </Box>
+        ) : (
+          <>
+            <TabPanel value={requestTabValue} index={0}>
+              {pendingRequests.length === 0 ? (
+                <Card>
+                  <CardContent>
+                    <Typography color="text.secondary" align="center">
+                      No pending AWG registration requests.
+                    </Typography>
+                  </CardContent>
+                </Card>
+              ) : (
+                <Stack spacing={2}>
+                  {pendingRequests.map((request) => renderRequestCard(request, true))}
+                </Stack>
+              )}
+            </TabPanel>
+
+            <TabPanel value={requestTabValue} index={1}>
+              {processedRequests.length === 0 ? (
+                <Card>
+                  <CardContent>
+                    <Typography color="text.secondary" align="center">
+                      No processed AWG registration requests yet.
+                    </Typography>
+                  </CardContent>
+                </Card>
+              ) : (
+                <Stack spacing={2}>
+                  {processedRequests.map((request) => renderRequestCard(request, false))}
+                </Stack>
+              )}
+            </TabPanel>
+          </>
+        )}
+      </TabPanel>
+
+      {/* Event Approvals Tab */}
+      <TabPanel value={mainTabValue} index={1}>
+        <Box sx={{ borderBottom: 1, borderColor: 'divider', mb: 2 }}>
+          <Tabs value={eventTabValue} onChange={(_e, newValue) => setEventTabValue(newValue)}>
+            <Tab label={`Pending (${pendingEvents.length})`} />
+            <Tab label={`Processed (${processedEvents.length})`} />
+          </Tabs>
+        </Box>
+
+        {eventsLoading ? (
+          <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
+            <CircularProgress />
+          </Box>
+        ) : (
+          <>
+            <TabPanel value={eventTabValue} index={0}>
+              {pendingEvents.length === 0 ? (
+                <Card>
+                  <CardContent>
+                    <Typography color="text.secondary" align="center">
+                      No pending AWG event approvals.
+                    </Typography>
+                  </CardContent>
+                </Card>
+              ) : (
+                <Grid container spacing={2}>
+                  {pendingEvents.map((event) => renderEventCard(event, true))}
+                </Grid>
+              )}
+            </TabPanel>
+
+            <TabPanel value={eventTabValue} index={1}>
+              {processedEvents.length === 0 ? (
+                <Card>
+                  <CardContent>
+                    <Typography color="text.secondary" align="center">
+                      No processed AWG events yet.
+                    </Typography>
+                  </CardContent>
+                </Card>
+              ) : (
+                <Grid container spacing={2}>
+                  {processedEvents.map((event) => renderEventCard(event, false))}
+                </Grid>
+              )}
+            </TabPanel>
+          </>
+        )}
+      </TabPanel>
 
       <RejectDialog
         open={rejectDialogOpen}
@@ -339,6 +559,37 @@ export default function AWGRequestsManagement() {
         onReject={handleReject}
         submitting={submitting}
       />
+
+      {/* Event Rejection Dialog */}
+      <Dialog open={eventRejectDialogOpen} onClose={() => setEventRejectDialogOpen(false)} maxWidth="sm" fullWidth>
+        <DialogTitle>Reject AWG Event</DialogTitle>
+        <DialogContent>
+          <Typography variant="body2" sx={{ mb: 2 }}>
+            You are about to reject the AWG event <strong>{selectedEvent?.eventName}</strong>.
+          </Typography>
+          <TextField
+            label="Rejection Reason (Optional)"
+            value={eventRejectionReason}
+            onChange={(e) => setEventRejectionReason(e.target.value)}
+            multiline
+            rows={3}
+            fullWidth
+          />
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setEventRejectDialogOpen(false)} disabled={submitting}>
+            Cancel
+          </Button>
+          <Button
+            onClick={handleRejectEvent}
+            color="error"
+            variant="contained"
+            disabled={submitting}
+          >
+            {submitting ? <CircularProgress size={24} /> : 'Reject'}
+          </Button>
+        </DialogActions>
+      </Dialog>
     </Box>
   );
 }

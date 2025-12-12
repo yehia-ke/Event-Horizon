@@ -60,7 +60,9 @@ export async function api<T = unknown>(path: string, options: ReqOptions = {}): 
   }
 
   if (!res.ok) {
-    const message = (data as unknown && (data as { message?: string }).message) || res.statusText || 'Request failed'
+    const errorData = data as { message?: string; error?: string }
+    // Prefer the detailed error message over the generic message
+    const message = errorData?.error || errorData?.message || res.statusText || 'Request failed'
     const err = new Error(String(message))
     ;(err as unknown as { status?: number }).status = res.status
     ;(err as unknown as { body?: unknown }).body = data

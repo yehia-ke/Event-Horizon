@@ -12,7 +12,7 @@ export async function registerForEvent(req, res) {
   session.startTransaction();
   
   try {
-    const { name, email, studentOrStaffId, eventName, eventType } = req.body;
+    const { name, email, studentOrStaffId, eventName, eventType, eventId } = req.body;
     const userId = req.user.id;
 
     if (!name || !email || !studentOrStaffId || !eventName || !eventType) {
@@ -20,18 +20,51 @@ export async function registerForEvent(req, res) {
       return res.status(400).json({ message: 'All fields are required' });
     }
 
-    // Check if already registered
-    const existing = await EventRegistration.findOne({ user: userId, eventName, eventType }).session(session);
+    // Find the event - prefer eventId if provided, otherwise fall back to name/type
+    let event;
+    if (eventId && mongoose.Types.ObjectId.isValid(eventId)) {
+      event = await Event.findById(eventId).session(session);
+    } else {
+      event = await Event.findOne({ eventName, eventType }).session(session);
+    }
+    
+    if (!event) {
+      await session.abortTransaction();
+      return res.status(404).json({ message: 'Event not found' });
+    }
+
+    // Check if already registered for THIS specific event
+    const existing = await EventRegistration.findOne({ 
+      user: userId, 
+      eventName: event.eventName, 
+      eventType: event.eventType 
+    }).session(session);
     if (existing) {
       await session.abortTransaction();
       return res.status(400).json({ message: 'Already registered for this event' });
     }
 
-    // Find the event by name and type
-    const event = await Event.findOne({ eventName, eventType }).session(session);
-    if (!event) {
+    // For AWG events, only allow students, staff, TAs, and professors to register
+    if (event.eventType === 'awg_event') {
+      const allowedRoles = ['student', 'staff', 'ta', 'professor'];
+      if (!allowedRoles.includes(req.user?.role)) {
+        await session.abortTransaction();
+        return res.status(403).json({ message: 'Only students, staff, TAs, and professors can join AWG events' });
+      }
+    }
+
+    // Check if registration deadline has passed
+    if (event.registrationDeadline && new Date() > new Date(event.registrationDeadline)) {
       await session.abortTransaction();
-      return res.status(404).json({ message: 'Event not found' });
+      return res.status(400).json({ message: 'Registration deadline has passed for this event' });
+    }
+
+    // Visibility checks: ensure the requesting user is allowed to see/interact with this event
+    const userRole = req.user?.role;
+    // If the event explicitly excludes this user's role, deny access
+    if (userRole && Array.isArray(event.excludedUserTypes) && event.excludedUserTypes.includes(userRole)) {
+      await session.abortTransaction();
+      return res.status(403).json({ message: 'You are not authorized to access this event' });
     }
 
     // CHECK IF EVENT REQUIRES PAYMENT (workshops and trips with price > 0)
@@ -58,6 +91,67 @@ export async function registerForEvent(req, res) {
     if (event.participants && event.participants.includes(userId)) {
       await session.abortTransaction();
       return res.status(400).json({ message: 'Already registered for this event' });
+    }
+
+    // CHECK FOR SCHEDULE CONFLICTS - find events user is registered for on the same day
+    const eventStartDate = event.startTime || event.date || event.departureDate;
+    if (eventStartDate) {
+      // Get all user's registered events
+      const userRegistrations = await EventRegistration.find({ user: userId }).session(session);
+      const registeredEventNames = userRegistrations.map(reg => ({ name: reg.eventName, type: reg.eventType }));
+      
+      // Find all registered events
+      const registeredEvents = await Event.find({
+        $or: registeredEventNames.map(e => ({ eventName: e.name, eventType: e.type }))
+      }).session(session);
+
+      // Check for same-day conflicts
+      const conflicts = [];
+      const newEventDate = new Date(eventStartDate);
+      const newEventDateOnly = new Date(newEventDate.getFullYear(), newEventDate.getMonth(), newEventDate.getDate());
+
+      for (const regEvent of registeredEvents) {
+        const regEventDate = regEvent.startTime || regEvent.date || regEvent.departureDate;
+        if (regEventDate) {
+          const regDate = new Date(regEventDate);
+          const regDateOnly = new Date(regDate.getFullYear(), regDate.getMonth(), regDate.getDate());
+          
+          // Same day?
+          if (regDateOnly.getTime() === newEventDateOnly.getTime()) {
+            // Check for time overlap if both have startTime and duration
+            let timeConflict = false;
+            if (event.startTime && regEvent.startTime && event.duration && regEvent.duration) {
+              const newStart = new Date(event.startTime);
+              const newEnd = new Date(newStart.getTime() + event.duration * 60 * 60 * 1000);
+              const regStart = new Date(regEvent.startTime);
+              const regEnd = new Date(regStart.getTime() + regEvent.duration * 60 * 60 * 1000);
+              
+              // Check if times overlap
+              if (newStart < regEnd && newEnd > regStart) {
+                timeConflict = true;
+              }
+            }
+
+            conflicts.push({
+              eventName: regEvent.eventName,
+              eventType: regEvent.eventType,
+              date: regEventDate,
+              timeConflict: timeConflict || !event.startTime // If no time info, assume potential conflict
+            });
+          }
+        }
+      }
+
+      // If conflicts found, return warning (but allow registration to proceed if user confirms)
+      if (conflicts.length > 0) {
+        await session.abortTransaction();
+        return res.status(409).json({ 
+          message: 'Schedule conflict detected',
+          conflicts: conflicts,
+          warning: true,
+          details: `You are already registered for ${conflicts.length} event(s) on the same day: ${conflicts.map(c => c.eventName).join(', ')}`
+        });
+      }
     }
 
     // Create the registration record
@@ -188,18 +282,22 @@ export async function cancelRegistration(req, res) {
     }
 
     // Check if there are at least 2 weeks (14 days) until the event
-    const now = new Date();
-    const eventDateTime = new Date(eventDate);
-    const timeDiff = eventDateTime - now;
-    const daysDiff = timeDiff / (1000 * 60 * 60 * 24);
+    // AWG events are exempt from this restriction for more flexibility
+    const isAWGEvent = event.eventType === 'awg_event';
+    if (!isAWGEvent) {
+      const now = new Date();
+      const eventDateTime = new Date(eventDate);
+      const timeDiff = eventDateTime - now;
+      const daysDiff = timeDiff / (1000 * 60 * 60 * 24);
 
-    if (daysDiff < 14) {
-      await session.abortTransaction();
-      return res.status(400).json({ 
-        message: 'Cancellation not allowed. You can only cancel registrations at least 2 weeks before the event.',
-        daysUntilEvent: Math.floor(daysDiff),
-        eventDate: eventDateTime
-      });
+      if (daysDiff < 14) {
+        await session.abortTransaction();
+        return res.status(400).json({ 
+          message: 'Cancellation not allowed. You can only cancel registrations at least 2 weeks before the event.',
+          daysUntilEvent: Math.floor(daysDiff),
+          eventDate: eventDateTime
+        });
+      }
     }
 
     // Get the user

@@ -23,6 +23,7 @@ export default function AWGHome() {
     const fetchData = async () => {
       try {
         const userData = await getCurrentUser();
+        console.log('AWG User Data:', userData);
         setUser(userData);
 
         // Fetch academic advisor details if available
@@ -32,11 +33,17 @@ export default function AWGHome() {
             setAdvisor(advisorData);
           } catch (err) {
             console.error('Failed to fetch advisor data:', err);
+            // Don't fail if advisor can't be fetched
           }
         }
       } catch (err) {
-        setError('Failed to load AWG information');
-        console.error('Error fetching data:', err);
+        console.error('Error fetching AWG data:', err);
+        // Check if it's an authentication error
+        if ((err as any)?.status === 401 || (err as any)?.status === 403) {
+          setError('Please log in to access AWG information');
+        } else {
+          setError(`Failed to load AWG information: ${(err as Error).message}`);
+        }
       } finally {
         setLoading(false);
       }

@@ -223,7 +223,8 @@ export async function registerForEvent(registrationData: {
   email: string;
   studentOrStaffId: string;
   eventName: string;
-  eventType: 'workshop' | 'trip';
+  eventType: 'workshop' | 'trip' | 'awg_event';
+  eventId?: string;
 }) {
   return api('/api/events/register', {
     method: 'POST',

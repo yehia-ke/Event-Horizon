@@ -29,6 +29,7 @@ import pollsRoutes from './routes/polls.js';
 import documentsRoutes from './routes/documents.js';
 import awgRoutes from './routes/awgRoutes.js';
 import complaintRoutes from './routes/complaintRoutes.js';
+import chatbotRoutes from './routes/chatbotRoutes.js';
 
 const app = express();
 
@@ -66,6 +67,7 @@ app.use('/api/polls', pollsRoutes);
 app.use('/api/documents', documentsRoutes);
 app.use('/api/awg', awgRoutes);
 app.use('/api', complaintRoutes);
+app.use('/api/chatbot', chatbotRoutes);
 
 // Not found
 app.use((req, res, next) => {

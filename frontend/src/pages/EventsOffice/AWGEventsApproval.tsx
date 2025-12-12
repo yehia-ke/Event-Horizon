@@ -60,8 +60,19 @@ export default function AWGEventsApproval() {
     try {
       setLoading(true);
       const response = await getAllEvents();
+      console.log('[AWGEventsApproval] Total events fetched:', response.length);
+      console.log('[AWGEventsApproval] All events:', response.map((e: any) => ({ 
+        name: e.eventName, 
+        type: e.eventType, 
+        status: e.status 
+      })));
       // Filter only AWG events
       const awgEvents = response.filter((event: any) => event.eventType === 'awg_event');
+      console.log('[AWGEventsApproval] AWG events after filter:', awgEvents.length);
+      console.log('[AWGEventsApproval] AWG events:', awgEvents.map((e: any) => ({ 
+        name: e.eventName, 
+        status: e.status 
+      })));
       setEvents(awgEvents);
     } catch (err: unknown) {
       const errorMessage = err instanceof Error && 'response' in err 
