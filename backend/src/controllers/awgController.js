@@ -68,20 +68,25 @@ export async function createAWGRequest(req, res) {
     });
 
     // Notify all Events Office users about the new request
-    const eventsOfficeUsers = await User.find({ role: 'events_office' });
-    
-    await Promise.all(
-      eventsOfficeUsers.map(user =>
-        createNotification(
-          user._id,
-          'awg_request_pending',
-          'New AWG Registration Request',
-          `A professor has submitted a registration request for AWG "${awgName}"`,
-          awgRequest._id,
-          'AWGRequest'
+    try {
+      const eventsOfficeUsers = await User.find({ role: 'events_office' });
+      
+      await Promise.all(
+        eventsOfficeUsers.map(user =>
+          createNotification(
+            user._id,
+            'awg_request_pending',
+            'New AWG Registration Request',
+            `A professor has submitted a registration request for AWG "${awgName}"`,
+            awgRequest._id,
+            'AWGRequest'
+          )
         )
-      )
-    );
+      );
+    } catch (notificationError) {
+      // Log notification error but don't fail the request
+      console.error('Error creating notifications for Events Office:', notificationError);
+    }
 
     res.status(201).json({ 
       message: 'AWG registration request submitted successfully',
@@ -190,14 +195,18 @@ export async function updateAWGRequestStatus(req, res) {
       await request.save();
 
       // Notify the academic advisor (professor)
-      await createNotification(
-        request.academicAdvisor._id,
-        'awg_request_accepted',
-        'AWG Registration Approved',
-        `Your AWG registration request for "${request.awgName}" has been approved. The AWG can now log in.`,
-        awgUser._id,
-        'User'
-      );
+      try {
+        await createNotification(
+          request.academicAdvisor._id,
+          'awg_request_accepted',
+          'AWG Registration Approved',
+          `Your AWG registration request for "${request.awgName}" has been approved. The AWG can now log in.`,
+          awgUser._id,
+          'User'
+        );
+      } catch (notificationError) {
+        console.error('Error creating notification for professor:', notificationError);
+      }
 
       res.status(200).json({ 
         message: 'AWG request accepted and user created successfully',
@@ -215,14 +224,18 @@ export async function updateAWGRequestStatus(req, res) {
       await request.save();
 
       // Notify the academic advisor (professor)
-      await createNotification(
-        request.academicAdvisor._id,
-        'awg_request_rejected',
-        'AWG Registration Rejected',
-        `Your AWG registration request for "${request.awgName}" has been rejected. ${rejectionReason ? `Reason: ${rejectionReason}` : ''}`,
-        request._id,
-        'AWGRequest'
-      );
+      try {
+        await createNotification(
+          request.academicAdvisor._id,
+          'awg_request_rejected',
+          'AWG Registration Rejected',
+          `Your AWG registration request for "${request.awgName}" has been rejected. ${rejectionReason ? `Reason: ${rejectionReason}` : ''}`,
+          request._id,
+          'AWGRequest'
+        );
+      } catch (notificationError) {
+        console.error('Error creating notification for professor:', notificationError);
+      }
 
       res.status(200).json({ 
         message: 'AWG request rejected',
