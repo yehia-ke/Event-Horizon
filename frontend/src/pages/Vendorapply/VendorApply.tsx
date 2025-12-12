@@ -204,6 +204,17 @@ export default function VendorApplyPage() {
                     label="Special Requirements (optional)"
                     value={specialRequirements}
                     onChange={(e) => setSpecialRequirements(e.target.value)}
+                    sx={{
+                      '& .MuiInputBase-root': {
+                        minHeight: '120px',
+                        alignItems: 'flex-start'
+                      },
+                      '& .MuiInputBase-input': {
+                        position: 'relative !important',
+                        display: 'block !important',
+                        minHeight: '100px'
+                      }
+                    }}
                   />
 
                   <Box>
@@ -313,6 +324,17 @@ export default function VendorApplyPage() {
                     label="Message (optional)"
                     value={message}
                     onChange={(e) => setMessage(e.target.value)}
+                    sx={{
+                      '& .MuiInputBase-root': {
+                        minHeight: '120px',
+                        alignItems: 'flex-start'
+                      },
+                      '& .MuiInputBase-input': {
+                        position: 'relative !important',
+                        display: 'block !important',
+                        minHeight: '100px'
+                      }
+                    }}
                   />
 
                   <Stack direction="row" spacing={2} sx={{ mt: 2 }}>

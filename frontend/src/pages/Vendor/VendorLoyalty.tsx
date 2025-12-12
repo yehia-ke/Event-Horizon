@@ -556,6 +556,17 @@ export default function VendorLoyalty() {
                           multiline
                           minRows={2}
                           fullWidth
+                          sx={{
+                            '& .MuiInputBase-root': {
+                              minHeight: '120px',
+                              alignItems: 'flex-start'
+                            },
+                            '& .MuiInputBase-input': {
+                              position: 'relative !important',
+                              display: 'block !important',
+                              minHeight: '100px'
+                            }
+                          }}
                         />
                       </Grid>
                       <Grid item xs={12}>
@@ -569,6 +580,17 @@ export default function VendorLoyalty() {
                           multiline
                           minRows={3}
                           fullWidth
+                          sx={{
+                            '& .MuiInputBase-root': {
+                              minHeight: '150px',
+                              alignItems: 'flex-start'
+                            },
+                            '& .MuiInputBase-input': {
+                              position: 'relative !important',
+                              display: 'block !important',
+                              minHeight: '130px'
+                            }
+                          }}
                         />
                       </Grid>
                     </Grid>

@@ -986,6 +986,17 @@ export default function VendorBoothApplyPage({ onSuccess }: VendorBoothApplyPage
                     value={specialRequirements}
                     onChange={(e) => setSpecialRequirements(e.target.value)}
                     placeholder="Any special setup requirements, equipment needs, etc."
+                    sx={{
+                      '& .MuiInputBase-root': {
+                        minHeight: '150px',
+                        alignItems: 'flex-start'
+                      },
+                      '& .MuiInputBase-input': {
+                        position: 'relative !important',
+                        display: 'block !important',
+                        minHeight: '130px'
+                      }
+                    }}
                   />
 
                   <TextField
@@ -996,6 +1007,17 @@ export default function VendorBoothApplyPage({ onSuccess }: VendorBoothApplyPage
                     value={requestMessage}
                     onChange={(e) => setRequestMessage(e.target.value)}
                     placeholder="Additional message or information for the events office"
+                    sx={{
+                      '& .MuiInputBase-root': {
+                        minHeight: '150px',
+                        alignItems: 'flex-start'
+                      },
+                      '& .MuiInputBase-input': {
+                        position: 'relative !important',
+                        display: 'block !important',
+                        minHeight: '130px'
+                      }
+                    }}
                   />
 
                   <Stack direction="row" spacing={2} sx={{ mt: 2 }}>

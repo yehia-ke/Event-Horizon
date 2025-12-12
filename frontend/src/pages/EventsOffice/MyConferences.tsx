@@ -150,11 +150,11 @@ function ManageConferences({ isOpen, onClose, selectedConference }: ManageConfer
               </Grid>
 
               <Grid size={12}>
-                <TextField label="Short Description" fullWidth multiline rows={3} value={form.description || ''} onChange={e => setForm({ ...form, description: e.target.value })} size="small" />
+                <TextField label="Short Description" fullWidth multiline rows={3} value={form.description || ''} onChange={e => setForm({ ...form, description: e.target.value })} size="small" sx={{ '& .MuiInputBase-input': { position: 'relative !important', display: 'block !important' } }} />
               </Grid>
 
               <Grid size={12}>
-                <TextField label="Full Agenda" fullWidth multiline rows={4} value={form.fullAgenda || ''} onChange={e => setForm({ ...form, fullAgenda: e.target.value })} size="small" />
+                <TextField label="Full Agenda" fullWidth multiline rows={4} value={form.fullAgenda || ''} onChange={e => setForm({ ...form, fullAgenda: e.target.value })} size="small" sx={{ '& .MuiInputBase-input': { position: 'relative !important', display: 'block !important' } }} />
               </Grid>
 
               <Grid size={12}>

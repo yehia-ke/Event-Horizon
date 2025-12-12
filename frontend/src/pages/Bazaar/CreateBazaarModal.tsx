@@ -214,6 +214,17 @@ export default function CreateBazaarModal({ open, onClose, onSuccess }: Props) {
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder='Describe purpose, target audience, and special notes'
                   size='small'
+                  sx={{
+                    '& .MuiInputBase-root': {
+                      minHeight: '150px',
+                      alignItems: 'flex-start'
+                    },
+                    '& .MuiInputBase-input': {
+                      position: 'relative !important',
+                      display: 'block !important',
+                      minHeight: '130px'
+                    }
+                  }}
                 />
               </Grid>
 

@@ -371,6 +371,17 @@ export default function AWGEventsApproval() {
             rows={4}
             fullWidth
             placeholder="Provide a reason for rejection..."
+            sx={{
+              '& .MuiInputBase-root': {
+                minHeight: '180px',
+                alignItems: 'flex-start'
+              },
+              '& .MuiInputBase-input': {
+                position: 'relative !important',
+                display: 'block !important',
+                minHeight: '160px'
+              }
+            }}
           />
         </DialogContent>
         <DialogActions sx={{ p: 2.5 }}>

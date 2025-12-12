@@ -84,6 +84,17 @@ function RejectDialog({ open, request, onClose, onReject, submitting }: RejectDi
           multiline
           rows={3}
           fullWidth
+          sx={{
+            '& .MuiInputBase-root': {
+              minHeight: '150px',
+              alignItems: 'flex-start'
+            },
+            '& .MuiInputBase-input': {
+              position: 'relative !important',
+              display: 'block !important',
+              minHeight: '130px'
+            }
+          }}
         />
       </DialogContent>
       <DialogActions>
@@ -574,6 +585,17 @@ export default function AWGRequestsManagement() {
             multiline
             rows={3}
             fullWidth
+            sx={{
+              '& .MuiInputBase-root': {
+                minHeight: '150px',
+                alignItems: 'flex-start'
+              },
+              '& .MuiInputBase-input': {
+                position: 'relative !important',
+                display: 'block !important',
+                minHeight: '130px'
+              }
+            }}
           />
         </DialogContent>
         <DialogActions>

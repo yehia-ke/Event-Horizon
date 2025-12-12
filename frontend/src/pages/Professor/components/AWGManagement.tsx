@@ -155,6 +155,15 @@ function AWGRegistrationForm({ open, onClose, onSuccess }: AWGRegistrationFormPr
                 '& .MuiOutlinedInput-root': {
                   borderRadius: 2,
                 },
+                '& .MuiInputBase-root': {
+                  minHeight: '150px',
+                  alignItems: 'flex-start'
+                },
+                '& .MuiInputBase-input': {
+                  position: 'relative !important',
+                  display: 'block !important',
+                  minHeight: '130px'
+                }
               }}
             />
 

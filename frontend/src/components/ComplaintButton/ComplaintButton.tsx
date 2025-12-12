@@ -146,6 +146,17 @@ export default function ComplaintButton({
             margin="normal"
             disabled={loading || success}
             helperText={`${complaintText.length}/1000 characters (minimum 10)`}
+            sx={{
+              '& .MuiInputBase-root': {
+                minHeight: '200px',
+                alignItems: 'flex-start'
+              },
+              '& .MuiInputBase-input': {
+                position: 'relative !important',
+                display: 'block !important',
+                minHeight: '180px'
+              }
+            }}
           />
         </DialogContent>
         <DialogActions>

@@ -582,6 +582,17 @@ export default function VendorRequests() {
                 placeholder="Enter a message to send to the vendor..."
                 fullWidth
                 variant="outlined"
+                sx={{
+                  '& .MuiInputBase-root': {
+                    minHeight: '150px',
+                    alignItems: 'flex-start'
+                  },
+                  '& .MuiInputBase-input': {
+                    position: 'relative !important',
+                    display: 'block !important',
+                    minHeight: '130px'
+                  }
+                }}
               />
 
               {processError && (

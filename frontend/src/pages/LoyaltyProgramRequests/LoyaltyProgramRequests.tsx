@@ -512,6 +512,17 @@ export default function LoyaltyProgramRequests() {
               multiline
               minRows={4}
               fullWidth
+              sx={{
+                '& .MuiInputBase-root': {
+                  minHeight: '180px',
+                  alignItems: 'flex-start'
+                },
+                '& .MuiInputBase-input': {
+                  position: 'relative !important',
+                  display: 'block !important',
+                  minHeight: '160px'
+                }
+              }}
             />
             <Stack direction="row" spacing={2} justifyContent="flex-end" mt={1}>
               <Button onClick={() => setShowRejectModal(false)} variant="outlined">Cancel</Button>

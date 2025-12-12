@@ -296,6 +296,17 @@ export default function EventComplaints() {
                     onChange={(e) => setResolutionText(e.target.value)}
                     placeholder="Describe how this issue was resolved..."
                     disabled={updatingStatus}
+                    sx={{
+                      '& .MuiInputBase-root': {
+                        minHeight: '150px',
+                        alignItems: 'flex-start'
+                      },
+                      '& .MuiInputBase-input': {
+                        position: 'relative !important',
+                        display: 'block !important',
+                        minHeight: '130px'
+                      }
+                    }}
                   />
                 )}
               </Stack>

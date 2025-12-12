@@ -94,6 +94,17 @@ const ComplaintsPage: React.FC = () => {
           value={complaint}
           onChange={(e) => setComplaint(e.target.value)}
           placeholder="Please provide details about your complaint..."
+          sx={{
+            '& .MuiInputBase-root': {
+              minHeight: '200px',
+              alignItems: 'flex-start'
+            },
+            '& .MuiInputBase-input': {
+              position: 'relative !important',
+              display: 'block !important',
+              minHeight: '180px'
+            }
+          }}
         />
 
         <Stack direction="row" spacing={2}>

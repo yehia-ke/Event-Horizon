@@ -242,6 +242,15 @@ export default function Feedback() {
                         borderColor: alpha(theme.palette.primary.main, 0.5),
                       },
                     },
+                    '& .MuiInputBase-root': {
+                      minHeight: '200px',
+                      alignItems: 'flex-start'
+                    },
+                    '& .MuiInputBase-input': {
+                      position: 'relative !important',
+                      display: 'block !important',
+                      minHeight: '180px'
+                    }
                   }}
                 />
 

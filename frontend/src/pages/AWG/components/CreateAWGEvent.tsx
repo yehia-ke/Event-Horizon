@@ -248,6 +248,12 @@ export default function CreateAWGEvent() {
                   fullWidth
                   variant="outlined"
                   InputLabelProps={{ shrink: true }}
+                  sx={{
+                    '& .MuiInputBase-input': {
+                      position: 'relative !important',
+                      display: 'block !important'
+                    }
+                  }}
                 />
               </Grid>
               <Grid item xs={12} sm={6}>
@@ -261,6 +267,12 @@ export default function CreateAWGEvent() {
                   fullWidth
                   variant="outlined"
                   InputLabelProps={{ shrink: true }}
+                  sx={{
+                    '& .MuiInputBase-input': {
+                      position: 'relative !important',
+                      display: 'block !important'
+                    }
+                  }}
                 />
               </Grid>
             </Grid>
@@ -276,6 +288,12 @@ export default function CreateAWGEvent() {
               variant="outlined"
               InputLabelProps={{ shrink: true }}
               helperText="Must be before the event start time"
+              sx={{
+                '& .MuiInputBase-input': {
+                  position: 'relative !important',
+                  display: 'block !important'
+                }
+              }}
             />
 
             <TextField
@@ -289,6 +307,12 @@ export default function CreateAWGEvent() {
               variant="outlined"
               inputProps={{ min: 1 }}
               helperText="Maximum number of participants"
+              sx={{
+                '& .MuiInputBase-input': {
+                  position: 'relative !important',
+                  display: 'block !important'
+                }
+              }}
             />
 
             <Alert severity="info">

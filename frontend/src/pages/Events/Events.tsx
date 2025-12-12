@@ -3446,6 +3446,17 @@ export default function Events() {
               placeholder="Please provide details about the issue... (minimum 10 characters)"
               disabled={submittingComplaint || complaintSuccess}
               helperText={`${complaintText.length}/1000 characters`}
+              sx={{
+                '& .MuiInputBase-root': {
+                  minHeight: '200px',
+                  alignItems: 'flex-start'
+                },
+                '& .MuiInputBase-input': {
+                  position: 'relative !important',
+                  display: 'block !important',
+                  minHeight: '180px'
+                }
+              }}
             />
           </Stack>
         </DialogContent>
