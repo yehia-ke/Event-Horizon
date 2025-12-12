@@ -11,6 +11,7 @@ export interface DashboardLayoutProps {
 
 export default function DashboardLayout({ children }: DashboardLayoutProps) {
   const [dashboardPath, setDashboardPath] = React.useState('/student');
+  const [userRole, setUserRole] = React.useState<string | undefined>(undefined);
 
   React.useEffect(() => {
     const fetchUserRole = async () => {
@@ -18,24 +19,41 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
         const user = await getCurrentUser();
         if (user?.role) {
           setDashboardPath(`/${user.role}`);
+          setUserRole(user.role);
         }
       } catch (error) {
         console.error('Failed to fetch user role:', error);
+        setUserRole('student'); // fallback to student on error
       }
     };
     fetchUserRole();
   }, []);
 
   const navLinks = React.useMemo(
-    () => [
-      { label: 'Dashboard', path: dashboardPath },
-      { label: 'Events', path: '/events' },
-      { label: 'Vendor Polls', path: '/vendor-polls' },
-      { label: 'Gym Schedule', path: '/gym-schedule' },
-      { label: 'Courts', path: '/court-schedules' },
-      { label: 'Rewards', path: '/loyalty-partners' },
-    ],
-    [dashboardPath],
+    () => {
+      const links = [
+        { label: 'Dashboard', path: dashboardPath },
+        { label: 'Events', path: '/events' },
+      ];
+
+      // AWG users should not see Vendor Polls and Rewards
+      // Only add these links once we know the user role
+      if (userRole !== undefined && userRole !== 'awg') {
+        links.push({ label: 'Vendor Polls', path: '/vendor-polls' });
+      }
+
+      links.push(
+        { label: 'Gym Schedule', path: '/gym-schedule' },
+        { label: 'Courts', path: '/court-schedules' }
+      );
+
+      if (userRole !== undefined && userRole !== 'awg') {
+        links.push({ label: 'Rewards', path: '/loyalty-partners' });
+      }
+
+      return links;
+    },
+    [dashboardPath, userRole],
   );
 
   return (

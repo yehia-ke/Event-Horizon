@@ -27,6 +27,7 @@ export default function AWGDashboard() {
     () => [
       { label: 'Dashboard', path: dashboardPath },
       { label: 'Events', path: '/events' },
+      { label: 'Gym Schedule', path: '/gym-schedule' },
       { label: 'Courts', path: '/court-schedules' },
     ],
     [dashboardPath],

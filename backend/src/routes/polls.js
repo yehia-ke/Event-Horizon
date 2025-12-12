@@ -1,6 +1,6 @@
 import express from 'express';
 import { authenticateToken, requireEventsOffice } from '../middleware/auth.js';
-import { createPollFromVendorApplications, listPolls, getPollById, deletePoll, voteOnPoll, resolvePoll } from '../controllers/PollController.js';
+import { createPollFromVendorApplications, listPolls, getPollById, deletePoll, voteOnPoll, resolvePoll } from '../controllers/pollController.js';
 
 const router = express.Router();
 
