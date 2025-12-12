@@ -15,6 +15,7 @@ import LocationOnIcon from '@mui/icons-material/LocationOn';
 import PeopleIcon from '@mui/icons-material/People';
 import AccessTimeIcon from '@mui/icons-material/AccessTime';
 import { getAllEvents } from '../../../api/events';
+import { getCurrentUser } from '../../../api/user';
 
 export default function MyAWGEvents() {
   const [events, setEvents] = useState<any[]>([]);
@@ -28,9 +29,26 @@ export default function MyAWGEvents() {
   const fetchEvents = async () => {
     try {
       setLoading(true);
-      const response = await getAllEvents();
+      const [allEvents, currentUser] = await Promise.all([
+        getAllEvents(),
+        getCurrentUser()
+      ]);
+      
+      // Get user ID - it's stored as 'id' not '_id'
+      const currentUserId = String(currentUser?.id || '');
+      
       // Filter only AWG events created by current user
-      const myAwgEvents = response.filter((event: any) => event.eventType === 'awg_event');
+      // ownerId is populated as an object, so we need to access ownerId._id
+      const myAwgEvents = allEvents.filter((event: any) => {
+        const isAWGEvent = event.eventType === 'awg_event';
+        // Handle both cases: ownerId as string or as object with _id
+        const eventOwnerId = typeof event.ownerId === 'object' 
+          ? String(event.ownerId?._id || '') 
+          : String(event.ownerId || '');
+        const match = eventOwnerId === currentUserId;
+        
+        return isAWGEvent && match;
+      });
       setEvents(myAwgEvents);
     } catch (err: unknown) {
       const errorMessage = err instanceof Error && 'response' in err 
