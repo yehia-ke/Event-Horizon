@@ -45,7 +45,6 @@ import AdminLoyaltyPartners from "../pages/Admin/AdminLoyaltyPartners";
 import EventsOfficeLoyaltyPartners from "../pages/EventsOffice/EventsOfficeLoyaltyPartners";
 import Polls from '../pages/EventsOffice/Polls'
 import AWGRequestsManagement from '../pages/EventsOffice/AWGRequestsManagement'
-import AWGEventsApproval from '../pages/EventsOffice/AWGEventsApproval'
 import VendorPolls from '../pages/VendorPolls/VendorPolls'
 import About from '../pages/About/About'
 import Feedback from '../pages/Feedback/Feedback'
@@ -120,7 +119,6 @@ const AppRoutes: React.FC = () => {
         <Route path="loyalty-requests" element={<LoyaltyProgramRequests />} />
         <Route path="loyalty-partners" element={<EventsOfficeLoyaltyPartners />} />
         <Route path="awg-requests" element={<AWGRequestsManagement />} />
-        <Route path="awg-events" element={<AWGEventsApproval />} />
         <Route path="sessions" element={<SessionManagement />} />
         <Route path="gym-schedule" element={<GymSchedule />} />
         <Route path="documents" element={<Documents />} />

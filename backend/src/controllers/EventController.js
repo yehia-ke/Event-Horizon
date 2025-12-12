@@ -39,6 +39,34 @@ async function createNewEventNotifications(event) {
   }
 }
 
+// Helper function to create notifications for Events Office
+async function createNotificationForEventsOffice(type, title, message, eventId, eventModel) {
+  try {
+    // Find all Events Office users
+    const eventsOfficeUsers = await User.find({ role: 'events_office' }).select('_id');
+    
+    if (eventsOfficeUsers.length === 0) {
+      console.log('No Events Office users found to notify');
+      return;
+    }
+
+    // Create notifications for all Events Office users
+    const notifications = eventsOfficeUsers.map(user => ({
+      user: user._id,
+      event: eventId,
+      message,
+      type,
+      isRead: false
+    }));
+    
+    await Notification.insertMany(notifications);
+    console.log(`Created ${notifications.length} notifications for Events Office: ${title}`);
+  } catch (error) {
+    console.error('Error creating Events Office notifications:', error);
+    throw error;
+  }
+}
+
 // Archive an event (Events Office only)
 export async function archiveEvent(req, res, next) {
   try {
@@ -410,11 +438,20 @@ export async function registerForEvent(req, res, next) {
     let event = await Workshop.findById(eventId);
     if (!event) event = await Trip.findById(eventId);
     if (!event) event = await Conference.findById(eventId);
+    if (!event) event = await AWGEvent.findById(eventId);
     if (!event) return res.status(404).json({ success: false, message: 'Event not found' });
 
-    // Only allow registration for events with capacity and participants (workshop/trip/conference)
+    // Only allow registration for events with capacity and participants (workshop/trip/conference/awg_event)
     if (!('capacity' in event) || !('participants' in event)) {
       return res.status(400).json({ success: false, message: 'Registration not supported for this event type' });
+    }
+
+    // For AWG events, only allow students, staff, TAs, and professors to register
+    if (event.eventType === 'awg_event') {
+      const allowedRoles = ['student', 'staff', 'ta', 'professor'];
+      if (!allowedRoles.includes(req.user?.role)) {
+        return res.status(403).json({ success: false, message: 'Only students, staff, TAs, and professors can join AWG events' });
+      }
     }
 
     // Visibility checks: ensure the requesting user is allowed to see / interact with this event
@@ -460,7 +497,7 @@ export async function registerForEvent(req, res, next) {
   }
 }
 
-// Unregister from event (workshop/trip/conference)
+// Unregister from event (workshop/trip/conference/awg_event)
 export async function unregisterForEvent(req, res, next) {
   try {
     const userId = req.user?.id;
@@ -471,6 +508,7 @@ export async function unregisterForEvent(req, res, next) {
     let event = await Workshop.findById(eventId);
     if (!event) event = await Trip.findById(eventId);
     if (!event) event = await Conference.findById(eventId);
+    if (!event) event = await AWGEvent.findById(eventId);
     if (!event) return res.status(404).json({ success: false, message: 'Event not found' });
 
     if (!('capacity' in event) || !('participants' in event)) {

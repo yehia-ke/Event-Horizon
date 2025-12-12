@@ -17,6 +17,7 @@ import DialogContent from '@mui/material/DialogContent'
 import DialogActions from '@mui/material/DialogActions'
 import Divider from '@mui/material/Divider'
 import Alert from '@mui/material/Alert'
+import Snackbar from '@mui/material/Snackbar'
 import CircularProgress from '@mui/material/CircularProgress'
 import CalendarMonthRoundedIcon from '@mui/icons-material/CalendarMonthRounded'
 import PlaceRoundedIcon from '@mui/icons-material/PlaceRounded'
@@ -38,6 +39,9 @@ import EditIcon from '@mui/icons-material/Edit'
 import ArchiveIcon from '@mui/icons-material/Archive'
 import QrCodeIcon from '@mui/icons-material/QrCode'
 import DownloadIcon from '@mui/icons-material/Download'
+import GroupsIcon from '@mui/icons-material/Groups'
+import WarningIcon from '@mui/icons-material/Warning'
+import Paper from '@mui/material/Paper'
 import Accordion from '@mui/material/Accordion'
 import AccordionSummary from '@mui/material/AccordionSummary'
 import AccordionDetails from '@mui/material/AccordionDetails'
@@ -57,7 +61,6 @@ import TableCell from '@mui/material/TableCell'
 import TableContainer from '@mui/material/TableContainer'
 import TableHead from '@mui/material/TableHead'
 import TableRow from '@mui/material/TableRow'
-import Paper from '@mui/material/Paper'
 import PaymentModal from '../../components/PaymentModal/PaymentModal'
 import { getSalesReport, type SalesReportEvent } from '../../api/sales'
 import ExcelJS from 'exceljs'
@@ -162,6 +165,12 @@ export default function Events() {
     amount: number
     registrationData: { name: string; email: string; studentOrStaffId: string }
   } | null>(null)
+  const [showRegistrationForm, setShowRegistrationForm] = useState(false)
+  const [registrationFormData, setRegistrationFormData] = useState({
+    name: '',
+    universityId: '',
+    phoneNumber: ''
+  })
   const [showReviewForm, setShowReviewForm] = useState(false)
   const [reviewRating, setReviewRating] = useState<number | null>(null)
   const [reviewText, setReviewText] = useState('')
@@ -171,6 +180,14 @@ export default function Events() {
   const [deletingCommentId, setDeletingCommentId] = useState<string | null>(null)
   const [professorNames, setProfessorNames] = useState<string[]>([])
   const [loadingProfessors, setLoadingProfessors] = useState(false)
+  const [showSuccessSnackbar, setShowSuccessSnackbar] = useState(false)
+  const [successMessage, setSuccessMessage] = useState('')
+  const [scheduleConflict, setScheduleConflict] = useState<{
+    conflicts: Array<{ eventName: string; eventType: string; date: string; timeConflict: boolean }>;
+    details: string;
+  } | null>(null)
+  const [showConflictDialog, setShowConflictDialog] = useState(false)
+  const [pendingRegistration, setPendingRegistration] = useState<any>(null)
   const [vendorNames, setVendorNames] = useState<string[]>([])
   const [loadingVendors, setLoadingVendors] = useState(false)
   const [showParticipants, setShowParticipants] = useState(false)
@@ -622,7 +639,12 @@ export default function Events() {
 
   // Check if event requires registration
   const requiresRegistration = (eventType: string) => {
-    return ['trip', 'workshop', 'conference'].includes(eventType.toLowerCase())
+    return ['trip', 'workshop', 'conference', 'awg_event'].includes(eventType.toLowerCase())
+  }
+
+  // Check if user can register for AWG events (only students, staff, TAs, professors)
+  const canRegisterForAWGEvent = () => {
+    return ['student', 'staff', 'ta', 'professor'].includes(currentUserType || '')
   }
 
   // Check if event has ended
@@ -715,13 +737,107 @@ export default function Events() {
     return false
   }
 
+  // Check for schedule conflicts before registration
+  const checkScheduleConflict = async () => {
+    if (!selectedEvent) return null
+
+    try {
+      const user = await getCurrentUser()
+      if (!user) return null
+
+      // Get user's registrations
+      const registrations = await getUserRegistrations()
+      const registeredEventNames = (registrations as Array<{ eventName?: string; eventType?: string }>)
+        .map(reg => ({ name: reg.eventName, type: reg.eventType }))
+        .filter(e => e.name && e.type)
+
+      // Find all registered events
+      const allEvents = await getAllEvents()
+      const registeredEvents = allEvents.filter(event => 
+        registeredEventNames.some(r => r.name === event.eventName && r.type === event.eventType)
+      )
+
+      // Check for same-day conflicts
+      const conflicts: any[] = []
+      const newEventDate = new Date(selectedEvent.startTime || selectedEvent.date || selectedEvent.departureDate)
+      const newEventDateOnly = new Date(newEventDate.getFullYear(), newEventDate.getMonth(), newEventDate.getDate())
+
+      for (const regEvent of registeredEvents) {
+        const regEventDate = new Date(regEvent.startTime || regEvent.date || regEvent.departureDate)
+        const regDateOnly = new Date(regEventDate.getFullYear(), regEventDate.getMonth(), regEventDate.getDate())
+        
+        // Same day?
+        if (regDateOnly.getTime() === newEventDateOnly.getTime()) {
+          let timeConflict = false
+          if (selectedEvent.startTime && regEvent.startTime && selectedEvent.duration && regEvent.duration) {
+            const newStart = new Date(selectedEvent.startTime)
+            const newEnd = new Date(newStart.getTime() + (selectedEvent.duration || 0) * 60 * 60 * 1000)
+            const regStart = new Date(regEvent.startTime)
+            const regEnd = new Date(regStart.getTime() + (regEvent.duration || 0) * 60 * 60 * 1000)
+            
+            if (newStart < regEnd && newEnd > regStart) {
+              timeConflict = true
+            }
+          }
+
+          conflicts.push({
+            eventName: regEvent.eventName,
+            eventType: regEvent.eventType,
+            date: regEventDate,
+            timeConflict: timeConflict || !selectedEvent.startTime
+          })
+        }
+      }
+
+      return conflicts.length > 0 ? conflicts : null
+    } catch (error) {
+      console.error('Failed to check schedule conflicts:', error)
+      return null
+    }
+  }
+
   // Handle registration
   const handleRegister = async () => {
     if (!selectedEvent) return
 
+    // Check for schedule conflicts first
+    setIsRegistering(true)
+    const conflicts = await checkScheduleConflict()
+    setIsRegistering(false)
+
+    if (conflicts && conflicts.length > 0) {
+      // Show conflict dialog immediately
+      setScheduleConflict({
+        conflicts: conflicts,
+        details: `You are already registered for ${conflicts.length} event(s) on the same day: ${conflicts.map((c: any) => c.eventName).join(', ')}`
+      })
+      setShowConflictDialog(true)
+      return
+    }
+
+    // For AWG events, show registration form instead of auto-registering
+    if (selectedEvent.eventType === 'awg_event') {
+      const user = await getCurrentUser()
+      if (!user) {
+        setRegistrationError('Please log in to join events.')
+        return
+      }
+      
+      // Pre-fill form with user data
+      setRegistrationFormData({
+        name: `${user.firstName || ''} ${user.lastName || ''}`.trim() || user.name || '',
+        universityId: user.gucId || user.studentOrStaffId || '',
+        phoneNumber: user.phoneNumber || ''
+      })
+      setShowRegistrationForm(true)
+      return
+    }
+
     setIsRegistering(true)
     setRegistrationError(null)
     setRegistrationSuccess(false)
+
+    let registrationData: { name: string; email: string; studentOrStaffId: string } | null = null
 
     try {
       const user = await getCurrentUser()
@@ -737,7 +853,7 @@ export default function Events() {
         throw new Error('Missing required user information. Please update your profile.')
       }
 
-      const registrationData = { name, email, studentOrStaffId }
+      registrationData = { name, email, studentOrStaffId }
 
       // Check if event has a price (trip)
       if ('price' in selectedEvent && selectedEvent.price && selectedEvent.price > 0) {
@@ -759,7 +875,8 @@ export default function Events() {
         email: registrationData.email,
         studentOrStaffId: registrationData.studentOrStaffId,
         eventName: selectedEvent.eventName,
-        eventType: selectedEvent.eventType as 'workshop' | 'trip'
+        eventType: selectedEvent.eventType as 'workshop' | 'trip' | 'awg_event',
+        eventId: selectedEvent._id
       })
       if (response) {
         setRegistrationSuccess(true)
@@ -767,12 +884,167 @@ export default function Events() {
 
         // Refresh events list
         refreshEvents()
+        
+        // Show success notification
+        setSuccessMessage(`Successfully registered for ${selectedEvent.eventName}!`)
+        setShowSuccessSnackbar(true)
       }
     } catch (error) {
+      // Check if it's a schedule conflict (409 status)
+      const err = error as any
+      if (err.status === 409 && err.body?.warning && err.body?.conflicts) {
+        // Show conflict warning dialog
+        setScheduleConflict({
+          conflicts: err.body.conflicts,
+          details: err.body.details
+        })
+        if (registrationData) {
+          setPendingRegistration({
+            name: registrationData.name,
+            email: registrationData.email,
+            studentOrStaffId: registrationData.studentOrStaffId,
+            eventName: selectedEvent.eventName,
+            eventType: selectedEvent.eventType
+          })
+        }
+        setShowConflictDialog(true)
+        setIsRegistering(false)
+        return
+      }
       setRegistrationError(error instanceof Error ? error.message : 'Registration failed')
     } finally {
       setIsRegistering(false)
     }
+  }
+
+  // Handle registration form submission for AWG events
+  const handleSubmitRegistrationForm = async () => {
+    if (!selectedEvent) return
+
+    // Validate form data
+    if (!registrationFormData.name.trim()) {
+      setRegistrationError('Please enter your name')
+      return
+    }
+    if (!registrationFormData.universityId.trim()) {
+      setRegistrationError('Please enter your university ID')
+      return
+    }
+    if (!registrationFormData.phoneNumber.trim()) {
+      setRegistrationError('Please enter your phone number')
+      return
+    }
+
+    setIsRegistering(true)
+    setRegistrationError(null)
+
+    try {
+      const user = await getCurrentUser()
+      if (!user) {
+        throw new Error('Please log in to join events.')
+      }
+
+      console.log('Submitting registration:', {
+        name: registrationFormData.name,
+        email: user.email,
+        studentOrStaffId: registrationFormData.universityId,
+        eventName: selectedEvent.eventName,
+        eventType: 'awg_event'
+      })
+
+      const response = await registerForEvent({
+        name: registrationFormData.name,
+        email: user.email || '',
+        studentOrStaffId: registrationFormData.universityId,
+        eventName: selectedEvent.eventName,
+        eventType: 'awg_event',
+        eventId: selectedEvent._id
+      })
+
+      console.log('Registration response:', response)
+
+      if (response) {
+        setRegistrationSuccess(true)
+        const eventKey = selectedEvent.eventName.toLowerCase().trim()
+        setRegisteredEvents(prev => new Set([...prev, eventKey]))
+        
+        // Add to registrationMap if we have the registration ID
+        if (response.registration?._id) {
+          setRegistrationMap(prev => {
+            const newMap = new Map(prev)
+            newMap.set(eventKey, response.registration._id)
+            return newMap
+          })
+        }
+        
+        setShowRegistrationForm(false)
+        
+        // Reset form
+        setRegistrationFormData({
+          name: '',
+          universityId: '',
+          phoneNumber: ''
+        })
+
+        // Refresh events list
+        refreshEvents()
+
+        // Show success notification
+        setSuccessMessage(`Successfully registered for ${selectedEvent.eventName}! You will receive a notification shortly.`)
+        setShowSuccessSnackbar(true)
+      }
+    } catch (error) {
+      console.error('Registration error:', error)
+      
+      // Check if it's a schedule conflict (409 status)
+      const err = error as any
+      if (err.status === 409 && err.body?.warning && err.body?.conflicts) {
+        // Show conflict warning dialog
+        setScheduleConflict({
+          conflicts: err.body.conflicts,
+          details: err.body.details
+        })
+        setPendingRegistration({
+          name: registrationFormData.name,
+          email: user.email || '',
+          studentOrStaffId: registrationFormData.universityId,
+          eventName: selectedEvent.eventName,
+          eventType: 'awg_event'
+        })
+        setShowConflictDialog(true)
+        setIsRegistering(false)
+        setShowRegistrationForm(false)
+        return
+      }
+      
+      const errorMessage = error instanceof Error ? error.message : 'Registration failed'
+      setRegistrationError(errorMessage)
+    } finally {
+      setIsRegistering(false)
+    }
+  }
+
+  // Handle confirming registration despite schedule conflicts
+  const handleConfirmRegistrationWithConflict = async () => {
+    if (!pendingRegistration) return
+
+    setIsRegistering(true)
+    setShowConflictDialog(false)
+
+    // Note: In a full implementation, you would modify the backend to accept a "force" parameter
+    // For now, we'll just show the user they need to manually manage conflicts
+    setRegistrationError('Please contact the Events Office to register for conflicting events, or cancel one of your existing registrations.')
+    setIsRegistering(false)
+    setPendingRegistration(null)
+    setScheduleConflict(null)
+  }
+
+  // Handle canceling registration when conflict detected
+  const handleCancelConflictRegistration = () => {
+    setShowConflictDialog(false)
+    setPendingRegistration(null)
+    setScheduleConflict(null)
+    setIsRegistering(false)
   }
 
   // Handle review submission
@@ -875,17 +1147,16 @@ export default function Events() {
       })
 
       // Show success message
-      setRegistrationSuccess(true)
-      setRegistrationError((result as any)?.message || 'Registration cancelled successfully')
+      const eventName = selectedEvent.eventName
+      const isAWGEvent = selectedEvent.eventType === 'awg_event'
+      setSuccessMessage(isAWGEvent 
+        ? `You have successfully left ${eventName}.` 
+        : `Registration cancelled for ${eventName}. ${result && (result as any).message ? (result as any).message : ''}`
+      )
+      setShowSuccessSnackbar(true)
 
       // Refresh events list
       refreshEvents()
-
-      // Clear success message after 3 seconds
-      setTimeout(() => {
-        setRegistrationSuccess(false)
-        setRegistrationError(null)
-      }, 3000)
     } catch (error) {
       setUnregisterError(error instanceof Error ? error.message : 'Failed to cancel registration')
     } finally {
@@ -2233,6 +2504,7 @@ export default function Events() {
                               const showBadge = isAdminOrEventsOffice && isWorkshop
                               const canArchive = isAdminOrEventsOffice && !event.archived
                               const canDelete = isAdminOrEventsOffice && !hasRegistrations(event)
+                              const canComplain = ['student', 'staff', 'professor', 'ta'].includes(currentUserType || '')
                               return (
                                 <Box key={event._id} sx={{ flex: '1 1 280px', minWidth: 0 }}>
                                   <EventCard
@@ -2319,6 +2591,7 @@ export default function Events() {
                               const showBadge = isAdminOrEventsOffice && isWorkshop
                               const canArchive = isAdminOrEventsOffice && !event.archived
                               const canDelete = isAdminOrEventsOffice && !hasRegistrations(event)
+                              const canComplain = ['student', 'staff', 'professor', 'ta'].includes(currentUserType || '')
                               return (
                                 <Box key={event._id} sx={{ flex: '1 1 280px', minWidth: 0 }}>
                                   <EventCard
@@ -3041,7 +3314,8 @@ export default function Events() {
               {requiresRegistration(selectedEvent.eventType) &&
                 isAlreadyRegistered(selectedEvent.eventName) &&
                 !registrationSuccess &&
-                !(selectedEvent.eventType === 'workshop' && selectedEvent.ownerId?._id === currentUserId) && (
+                !(selectedEvent.eventType === 'workshop' && selectedEvent.ownerId?._id === currentUserId) &&
+                !(selectedEvent.eventType === 'awg_event' && selectedEvent.ownerId?._id === currentUserId) && (
                   <Button
                     variant="outlined"
                     color="error"
@@ -3049,21 +3323,22 @@ export default function Events() {
                     disabled={isUnregistering}
                     startIcon={isUnregistering ? <CircularProgress size={16} /> : <CancelIcon />}
                   >
-                    {isUnregistering ? 'Cancelling...' : 'Cancel Registration'}
+                    {isUnregistering ? 'Cancelling...' : selectedEvent.eventType === 'awg_event' ? 'Leave Event' : 'Cancel Registration'}
                   </Button>
                 )}
               {requiresRegistration(selectedEvent.eventType) &&
                 !isAlreadyRegistered(selectedEvent.eventName) &&
                 !isRegistrationDeadlinePassed(selectedEvent.registrationDeadline) &&
                 !registrationSuccess &&
-                !(selectedEvent.eventType === 'workshop' && selectedEvent.ownerId?._id === currentUserId) && (
+                !(selectedEvent.eventType === 'workshop' && selectedEvent.ownerId?._id === currentUserId) &&
+                !(selectedEvent.eventType === 'awg_event' && !canRegisterForAWGEvent()) && (
                   <Button
                     variant="contained"
                     onClick={handleRegister}
                     disabled={isRegistering}
                     startIcon={isRegistering ? <CircularProgress size={16} /> : null}
                   >
-                    {isRegistering ? 'Registering...' : 'Register Now'}
+                    {isRegistering ? 'Registering...' : selectedEvent.eventType === 'awg_event' ? 'Join Event' : 'Register Now'}
                   </Button>
                 )}
             </Box>
@@ -3592,6 +3867,177 @@ export default function Events() {
           </Button>
         </DialogActions>
       </Dialog>
+
+      {/* AWG Event Registration Form Modal */}
+      <Dialog 
+        open={showRegistrationForm} 
+        onClose={() => !isRegistering && setShowRegistrationForm(false)}
+        maxWidth="sm"
+        fullWidth
+      >
+        <DialogTitle sx={{ 
+          background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+          color: 'white',
+          fontWeight: 600
+        }}>
+          Join {selectedEvent?.eventName || 'Event'}
+        </DialogTitle>
+        <DialogContent sx={{ pt: 3 }}>
+          {registrationError && (
+            <Alert severity="error" sx={{ mb: 2 }}>
+              {registrationError}
+            </Alert>
+          )}
+          
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
+            Please fill in your details to join this event.
+          </Typography>
+
+          <Stack spacing={2.5}>
+            <TextField
+              label="Full Name"
+              value={registrationFormData.name}
+              onChange={(e) => setRegistrationFormData({ ...registrationFormData, name: e.target.value })}
+              fullWidth
+              required
+              disabled={isRegistering}
+            />
+            
+            <TextField
+              label="University ID"
+              value={registrationFormData.universityId}
+              onChange={(e) => setRegistrationFormData({ ...registrationFormData, universityId: e.target.value })}
+              fullWidth
+              required
+              disabled={isRegistering}
+              placeholder="e.g., 12345678"
+            />
+            
+            <TextField
+              label="Phone Number"
+              value={registrationFormData.phoneNumber}
+              onChange={(e) => setRegistrationFormData({ ...registrationFormData, phoneNumber: e.target.value })}
+              fullWidth
+              required
+              disabled={isRegistering}
+              placeholder="e.g., +20 123 456 7890"
+            />
+          </Stack>
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 3 }}>
+          <Button
+            onClick={() => setShowRegistrationForm(false)}
+            disabled={isRegistering}
+          >
+            Cancel
+          </Button>
+          <Button
+            onClick={handleSubmitRegistrationForm}
+            disabled={isRegistering}
+            variant="contained"
+            sx={{
+              background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+              '&:hover': {
+                background: 'linear-gradient(135deg, #764ba2 0%, #667eea 100%)',
+              }
+            }}
+          >
+            {isRegistering ? <CircularProgress size={24} sx={{ color: 'white' }} /> : 'Join Event'}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* Schedule Conflict Warning Dialog */}
+      <Dialog
+        open={showConflictDialog}
+        onClose={handleCancelConflictRegistration}
+        maxWidth="sm"
+        fullWidth
+      >
+        <DialogTitle sx={{ 
+          background: 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)',
+          color: 'white',
+          fontWeight: 600,
+          display: 'flex',
+          alignItems: 'center',
+          gap: 1
+        }}>
+          <WarningIcon />
+          Schedule Conflict Detected
+        </DialogTitle>
+        <DialogContent sx={{ pt: 3 }}>
+          <Alert severity="warning" sx={{ mb: 2 }}>
+            {scheduleConflict?.details}
+          </Alert>
+          
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+            You are already registered for the following event(s) on the same day:
+          </Typography>
+
+          <Stack spacing={1.5}>
+            {scheduleConflict?.conflicts.map((conflict, index) => (
+              <Paper key={index} elevation={1} sx={{ p: 2, bgcolor: 'warning.lighter' }}>
+                <Typography variant="subtitle2" fontWeight={600} color="warning.dark">
+                  {conflict.eventName}
+                </Typography>
+                <Typography variant="caption" color="text.secondary">
+                  Type: {conflict.eventType} • Date: {new Date(conflict.date).toLocaleDateString()}
+                </Typography>
+                {conflict.timeConflict && (
+                  <Chip 
+                    label="Time Overlap" 
+                    size="small" 
+                    color="warning" 
+                    sx={{ mt: 1 }}
+                  />
+                )}
+              </Paper>
+            ))}
+          </Stack>
+
+          <Alert severity="info" sx={{ mt: 3 }}>
+            <Typography variant="body2">
+              <strong>Recommendation:</strong> Please consider your schedule carefully. Attending multiple events on the same day may be challenging.
+            </Typography>
+          </Alert>
+
+          <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>
+            You can cancel one of your existing registrations from the event details page, or contact the Events Office for assistance.
+          </Typography>
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 3 }}>
+          <Button
+            onClick={handleCancelConflictRegistration}
+            variant="contained"
+            color="primary"
+          >
+            Got It
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* Success Snackbar */}
+      <Snackbar
+        open={showSuccessSnackbar}
+        autoHideDuration={6000}
+        onClose={() => setShowSuccessSnackbar(false)}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+      >
+        <Alert 
+          onClose={() => setShowSuccessSnackbar(false)} 
+          severity="success" 
+          variant="filled"
+          sx={{ 
+            width: '100%',
+            boxShadow: '0 8px 32px rgba(0, 0, 0, 0.2)',
+            '& .MuiAlert-icon': {
+              fontSize: '28px'
+            }
+          }}
+        >
+          {successMessage}
+        </Alert>
+      </Snackbar>
     </DashboardLayout>
   )
 }

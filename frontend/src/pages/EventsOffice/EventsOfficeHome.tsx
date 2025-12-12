@@ -19,6 +19,7 @@ import EditIcon from '@mui/icons-material/Edit';
 import StoreIcon from '@mui/icons-material/Store';
 import GroupIcon from '@mui/icons-material/Group';
 import DirectionsBusIcon from '@mui/icons-material/DirectionsBus';
+import SchoolIcon from '@mui/icons-material/School';
 import type { Theme, PaletteColor } from '@mui/material/styles';
 import PageContainer from './components/PageContainer';
 import CreateBazaarModal from '../Bazaar/CreateBazaarModal';
@@ -61,6 +62,13 @@ export default function EventsOfficeHome() {
       icon: <GroupIcon fontSize="large" />,
       path: '/my-conferences',
       color: 'success',
+    },
+    {
+      title: 'AWG Requests',
+      description: 'Review and approve AWG registration requests',
+      icon: <SchoolIcon fontSize="large" />,
+      path: '/events-office/awg-requests',
+      color: 'warning',
     },
     {
       title: 'Vendor Requests',
