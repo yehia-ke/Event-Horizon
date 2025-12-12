@@ -74,14 +74,14 @@ export default function AWGHome() {
   return (
     <Box sx={{ bgcolor: 'background.default', minHeight: '100vh', p: 3 }}>
       <Stack spacing={3}>
-        {/* Hero Section */}
+        {/* Hero Section with Background */}
         <Box
           sx={{
             position: 'relative',
             borderRadius: 4,
             overflow: 'hidden',
             minHeight: 280,
-            background: 'linear-gradient(135deg, #005B41 0%, #004d35 100%)',
+            background: 'linear-gradient(135deg, rgba(0, 91, 65, 0.9) 0%, rgba(0, 77, 53, 0.95) 100%), url("https://images.unsplash.com/photo-1523240795612-9a054b0db644?w=1200&auto=format&fit=crop") center/cover',
             color: 'common.white',
             display: 'flex',
             alignItems: 'center',
@@ -89,7 +89,7 @@ export default function AWGHome() {
             textAlign: 'center',
           }}
         >
-          <Stack spacing={2} sx={{ p: 4, maxWidth: 700 }}>
+          <Stack spacing={2} sx={{ p: 4, maxWidth: 700, position: 'relative', zIndex: 1 }}>
             <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 2 }}>
               <GroupIcon sx={{ fontSize: 48 }} />
             </Box>
@@ -101,6 +101,42 @@ export default function AWGHome() {
             </Typography>
           </Stack>
         </Box>
+
+        {/* Welcome Card - First */}
+        <Card>
+          <CardContent>
+            <Typography variant="h5" gutterBottom sx={{ fontWeight: 600 }}>
+              Welcome to Event Horizon
+            </Typography>
+            <Typography variant="body1" paragraph>
+              As an Active Working Group (AWG), you have access to the Event Horizon platform to manage your group activities
+              and engage with the campus community.
+            </Typography>
+            <Typography variant="body2" color="text.secondary">
+              Create events for your AWG and they will be visible to all users once approved by the Events Office.
+            </Typography>
+          </CardContent>
+        </Card>
+
+        {/* Account Information - Second */}
+        <Card>
+          <CardContent>
+            <Typography variant="h6" gutterBottom sx={{ fontWeight: 600 }}>
+              Account Information
+            </Typography>
+            <Stack spacing={1}>
+              <Typography variant="body2" color="text.secondary">
+                <strong>Email:</strong> {user?.email}
+              </Typography>
+              <Typography variant="body2" color="text.secondary">
+                <strong>Role:</strong> AWG (Active Working Group)
+              </Typography>
+              <Typography variant="body2" color="text.secondary">
+                <strong>Status:</strong> Active
+              </Typography>
+            </Stack>
+          </CardContent>
+        </Card>
 
         {/* Vision & Mission Card */}
         {visionMission && (
@@ -162,42 +198,6 @@ export default function AWGHome() {
         <Box>
           <MyAWGEvents />
         </Box>
-
-        {/* Welcome Card */}
-        <Card>
-          <CardContent>
-            <Typography variant="h5" gutterBottom sx={{ fontWeight: 600 }}>
-              Welcome to Event Horizon
-            </Typography>
-            <Typography variant="body1" paragraph>
-              As an Active Working Group (AWG), you have access to the Event Horizon platform to manage your group activities
-              and engage with the campus community.
-            </Typography>
-            <Typography variant="body2" color="text.secondary">
-              Create events for your AWG and they will be visible to all users once approved by the Events Office.
-            </Typography>
-          </CardContent>
-        </Card>
-
-        {/* Account Information */}
-        <Card>
-          <CardContent>
-            <Typography variant="h6" gutterBottom sx={{ fontWeight: 600 }}>
-              Account Information
-            </Typography>
-            <Stack spacing={1}>
-              <Typography variant="body2" color="text.secondary">
-                <strong>Email:</strong> {user?.email}
-              </Typography>
-              <Typography variant="body2" color="text.secondary">
-                <strong>Role:</strong> AWG (Active Working Group)
-              </Typography>
-              <Typography variant="body2" color="text.secondary">
-                <strong>Status:</strong> Active
-              </Typography>
-            </Stack>
-          </CardContent>
-        </Card>
       </Stack>
     </Box>
   );
