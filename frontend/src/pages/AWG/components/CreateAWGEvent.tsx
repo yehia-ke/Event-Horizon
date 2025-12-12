@@ -188,7 +188,13 @@ export default function CreateAWGEvent() {
               onChange={handleInputChange}
               required
               fullWidth
-              placeholder="e.g., Tech Workshop 2025"
+              variant="outlined"
+              sx={{
+                '& .MuiInputBase-input': {
+                  position: 'relative !important',
+                  display: 'block !important'
+                }
+              }}
             />
 
             <TextField
@@ -200,7 +206,18 @@ export default function CreateAWGEvent() {
               fullWidth
               multiline
               rows={4}
-              placeholder="Describe your event..."
+              variant="outlined"
+              sx={{
+                '& .MuiInputBase-root': {
+                  minHeight: '200px',
+                  alignItems: 'flex-start'
+                },
+                '& .MuiInputBase-input': {
+                  position: 'relative !important',
+                  display: 'block !important',
+                  minHeight: '180px'
+                }
+              }}
             />
 
             <TextField
@@ -210,7 +227,13 @@ export default function CreateAWGEvent() {
               onChange={handleInputChange}
               required
               fullWidth
-              placeholder="e.g., Main Hall, Building C"
+              variant="outlined"
+              sx={{
+                '& .MuiInputBase-input': {
+                  position: 'relative !important',
+                  display: 'block !important'
+                }
+              }}
             />
 
             <Grid container spacing={2}>
@@ -223,6 +246,7 @@ export default function CreateAWGEvent() {
                   onChange={handleInputChange}
                   required
                   fullWidth
+                  variant="outlined"
                   InputLabelProps={{ shrink: true }}
                 />
               </Grid>
@@ -235,6 +259,7 @@ export default function CreateAWGEvent() {
                   onChange={handleInputChange}
                   required
                   fullWidth
+                  variant="outlined"
                   InputLabelProps={{ shrink: true }}
                 />
               </Grid>
@@ -248,6 +273,7 @@ export default function CreateAWGEvent() {
               onChange={handleInputChange}
               required
               fullWidth
+              variant="outlined"
               InputLabelProps={{ shrink: true }}
               helperText="Must be before the event start time"
             />
@@ -260,6 +286,7 @@ export default function CreateAWGEvent() {
               onChange={handleInputChange}
               required
               fullWidth
+              variant="outlined"
               inputProps={{ min: 1 }}
               helperText="Maximum number of participants"
             />
