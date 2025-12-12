@@ -58,20 +58,24 @@ export async function createAWGEvent(req, res) {
     });
 
     // Notify all Events Office users about the new event request
-    const eventsOfficeUsers = await User.find({ role: 'events_office' });
-    
-    await Promise.all(
-      eventsOfficeUsers.map(user =>
-        createNotification(
-          user._id,
-          'awg_event_pending',
-          'New AWG Event Request',
-          `${awgUser.awgName} has submitted an event request for "${value.eventName}"`,
-          awgEvent._id,
-          'AWGEvent'
+    try {
+      const eventsOfficeUsers = await User.find({ role: 'events_office' });
+      
+      await Promise.all(
+        eventsOfficeUsers.map(user =>
+          createNotification(
+            user._id,
+            'awg_event_pending',
+            'New AWG Event Request',
+            `${awgUser.awgName} has submitted an event request for "${value.eventName}"`,
+            awgEvent._id,
+            'AWGEvent'
+          )
         )
-      )
-    );
+      );
+    } catch (notificationError) {
+      console.error('Error creating notifications for Events Office:', notificationError);
+    }
 
     res.status(201).json({
       message: 'AWG event created and submitted for approval',
@@ -165,22 +169,26 @@ export async function updateAWGEventStatus(req, res) {
     await event.save();
 
     // Notify the AWG user
-    const notificationTitle = status === 'accepted' 
-      ? 'AWG Event Approved' 
-      : 'AWG Event Rejected';
-    
-    const notificationMessage = status === 'accepted'
-      ? `Your event "${event.eventName}" has been approved and is now live!`
-      : `Your event "${event.eventName}" has been rejected. ${rejectionReason ? `Reason: ${rejectionReason}` : ''}`;
+    try {
+      const notificationTitle = status === 'accepted' 
+        ? 'AWG Event Approved' 
+        : 'AWG Event Rejected';
+      
+      const notificationMessage = status === 'accepted'
+        ? `Your event "${event.eventName}" has been approved and is now live!`
+        : `Your event "${event.eventName}" has been rejected. ${rejectionReason ? `Reason: ${rejectionReason}` : ''}`;
 
-    await createNotification(
-      event.createdBy._id,
-      status === 'accepted' ? 'awg_event_accepted' : 'awg_event_rejected',
-      notificationTitle,
-      notificationMessage,
-      event._id,
-      'AWGEvent'
-    );
+      await createNotification(
+        event.createdBy._id,
+        status === 'accepted' ? 'awg_event_accepted' : 'awg_event_rejected',
+        notificationTitle,
+        notificationMessage,
+        event._id,
+        'AWGEvent'
+      );
+    } catch (notificationError) {
+      console.error('Error creating notification for AWG:', notificationError);
+    }
 
     res.status(200).json({
       message: `AWG event ${status}`,
